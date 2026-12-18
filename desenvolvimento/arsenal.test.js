@@ -8,7 +8,7 @@ const zone = { x: 200, y: 104 };
 
 test('quatro entregas diferentes em locais livres, com aviso antes da coleta', () => {
   const supplies = new Supplies(), events = [], guns = new Set();
-  for (let n = 0; n < 4; n++) {
+  for (let n = 0; n < G.GUNS.length - 1; n++) {
     supplies.update(supplies.timer, 2, zone, events);
     const i = supplies.items.at(-1);
     assert.equal(i.fall, G.DROP_TIME);
@@ -23,8 +23,8 @@ test('quatro entregas diferentes em locais livres, com aviso antes da coleta', (
     supplies.take(p, events);
     assert.equal(supplies.items.length, 0);
   }
-  assert.equal(guns.size, 4);
-  assert.equal(events.filter(e => e.t === 'land').length, 4);
+  assert.equal(guns.size, G.GUNS.length - 1);
+  assert.equal(events.filter(e => e.t === 'land').length, G.GUNS.length - 1);
 });
 
 test('coleta exclusiva, troca e descarte preservam munição restante', () => {
@@ -47,7 +47,7 @@ test('cada especial volta à pistola sem consumir o pente dela', () => {
     const p = { ...player(), special: id, gun: id, rounds: 1 };
     const shots = [];
     fire(p, b => shots.push(b), []);
-    assert.equal(shots.length, id === 1 ? 6 : 1);
+    assert.equal(shots.length, G.GUNS[id].pellets || 1);
     assert.equal(p.gun, 0);
     assert.equal(p.special, 0);
     assert.equal(p.ammo, G.MAG_SIZE);

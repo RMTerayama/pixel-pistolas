@@ -3,7 +3,7 @@ function actionSound(ac, cue, pan = 0, volume = 1) {
   if (!ac || volume <= 0) return;
   const out = ac.createStereoPanner();
   out.pan.value = Math.max(-0.92, Math.min(0.92, pan));
-  out.connect(ac.destination);
+  out.connect(Painel.output(ac));
   const now = ac.currentTime;
   function pulse(delay, length, pitch, end, gain, type = 'sine') {
     const t = now + delay, env = ac.createGain();

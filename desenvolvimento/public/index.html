@@ -82,6 +82,20 @@
   #roomMods label { display:flex; align-items:center; gap:8px; margin:0; font-size:14px; color:#dceafe; cursor:pointer; }
   #roomMods label.off { opacity:.4; cursor:not-allowed; }
   #roomMods input { width:auto; margin:0; accent-color:#67f1c7; }
+  .settingsRow{display:grid;grid-template-columns:1fr 1.35fr 1.35fr;gap:6px}
+  .settingsRow select{font-size:14px;padding:6px 3px}
+  #waiting {width:min(730px,95vw);background:linear-gradient(125deg,#172640,#101326)}
+  #waiting header {border-bottom:1px solid #3d5175;padding-bottom:12px}
+  .split {display:grid;grid-template-columns: 1.1fr 1fr;gap:24px}
+  @media(max-width:600px){.split{grid-template-columns:1fr}}
+  #preview {width:100%;image-rendering:pixelated;border:2px solid #495778}
+  #roster div {padding:8px;background:#101829;margin-top:4px;border-left:4px solid;font-size:14px}
+  #waiting button,#leaveRoom button {font-size:14px}
+  #settings input {width:auto;vertical-align:middle;accent-color:#67f1c7;margin:7px}
+  #settings label {font-size:14px;color:#dceafe}
+  #settings {border:0;border-top:1px solid #455576;margin:16px 0 0;padding:10px 0}
+  #settings legend,#rosterTitle {color:#67f1c7;font-size:13px;letter-spacing:2px}
+  #waiting select:disabled{opacity:.85}
 </style>
 </head>
 <body>
@@ -89,7 +103,7 @@
   <form class="box" id="form">
     <section>
     <h1>PIXEL PISTOLAS</h1>
-    <div class="sub">Arena LAN · Treino solo automático</div>
+    <div class="sub">Arena LAN · 8 mapas · 10 armas · Hordas cooperativas</div>
     <label for="name">Seu nome</label>
     <input id="name" maxlength="12" autocomplete="off" autofocus placeholder="ex: Atirador99">
     <div id="skin-editor"></div>
@@ -104,6 +118,11 @@
       <p><strong style="color:#68ffd9">SMG</strong>32 tiros rápidos</p>
       <p><strong style="color:#ff8bc8">PRECISÃO</strong>82 de dano por tiro</p>
       <p><strong style="color:#bc9bff">RICOCHETE</strong>até 2 rebotes</p>
+      <p><strong style="color:#83bfff">FUZIL</strong>24 tiros automáticos</p>
+      <p><strong style="color:#ffba6a">REVÓLVER</strong>58 de dano por tiro</p>
+      <p><strong style="color:#bafa76">BESTA</strong>atravessa até 3 alvos</p>
+      <p><strong style="color:#ff7587">GÊMEAS</strong>dois tiros por vez</p>
+      <p><strong style="color:#58f5ff">PLASMA</strong>2 alvos e 3 rebotes</p>
     </div>
     </section>
     <div class="ctrl">
@@ -115,7 +134,7 @@
       <b>SHIFT</b> em movimento — arrancada a cada 3s<br>
       <b>G</b> granada • abre passagens por 15s<br>
       <b>F</b> ou <b>botão do meio</b> faca — 50 de dano de perto<br>
-      <b>R</b> recarregar &nbsp; <b>TAB</b> placar &nbsp; <b>ESC</b> sair da sala<br>
+      <b>R</b> recarregar &nbsp; <b>TAB</b> placar &nbsp; <b>ESC</b> menu • <b>M</b> minimapa<br>
       <b>1</b> GG &nbsp; <b>2</b> risada &nbsp; <b>3</b> provocar &nbsp; <b>4</b> dancinha<br>
       Partida: depende do modo escolhido na sala • no fim, vote no próximo mapa (teclas numéricas ou clique)
       <hr style="border:1px solid #39334c">
@@ -145,13 +164,19 @@
   <form id="createRoom">
     <label for="roomName">Nome da sala</label>
     <input id="roomName" maxlength="24" placeholder="Ex. Turma da tarde" autocomplete="off" required>
-    <label for="roomMap">Mapa inicial</label>
+    <div id="rulesPanel"><label for="roomMap">Mapa inicial</label>
     <select id="roomMap"></select>
     <label for="roomMode">Modo de jogo</label>
     <select id="roomMode"></select>
     <p id="modeDesc"></p>
     <fieldset id="roomMods"><legend>Modificadores</legend></fieldset>
-    <p>Seus amigos verão a sala na lista. Enquanto você estiver só, pode treinar com o Faísca.</p>
+      <label for="startGun">Arma inicial</label><select id="startGun"></select>
+      <div class="settingsRow">
+        <label>Vagas<select id="capacity"><option>2</option><option>4</option><option>6</option><option>8</option><option>12</option><option selected>16</option></select></label>
+        <label>Tempo<select id="duration"><option value="0">Padrão</option><option value="180">3 min</option><option value="300">5 min</option><option value="420">7 min</option><option value="600">10 min</option></select></label>
+        <label>Meta<select id="goal"><option value="1">Normal</option><option value="0.5">Metade</option><option value="2">Dobro</option></select></label>
+      </div></div>
+    <p>Os jogadores se reúnem no lobby. Quem cria a sala pode ajustar as regras antes de começar.</p>
     <button type="submit">CRIAR E ENTRAR</button>
   </form>
   <section id="browseRooms">
@@ -161,17 +186,39 @@
   </section>
   <div id="roomError" role="alert"></div>
 </dialog>
+<dialog id="waiting" aria-labelledby="lobbyName">
+  <header><h2 id="lobbyName"></h2><span id="role"></span></header>
+  <div class="split">
+    <section><canvas id="preview" width="640" height="384"></canvas>
+      <p id="rosterTitle"></p><div id="roster"></div></section>
+    <section><div id="options"></div><p id="hint"></p>
+      <button type="submit" id="launch">INICIAR PARTIDA</button>
+      <button class="secondary" id="exitLobby">Sair da sala</button></section>
+  </div>
+</dialog>
 <dialog id="leaveRoom" aria-labelledby="leaveTitle">
-  <h2 id="leaveTitle">Sair da sala?</h2>
+  <h2 id="leaveTitle">Menu da partida</h2>
+  <fieldset id="settings"><legend>PREFERÊNCIAS</legend>
+    <label>Volume <input type="range" id="volume" min="0" max="100"></label>
+    <label><input type="checkbox" id="radar">Minimapa de aliados e objetivos (M)</label>
+    <label><input type="checkbox" id="reverse">Atirar com o botão esquerdo e mirar com o direito</label>
+    <label><input type="checkbox" id="lightFx">Reduzir tremor e efeitos</label>
+    <label><input type="checkbox" id="numbers">Mostrar dano causado</label>
+  </fieldset>
+  <button class="secondary" id="backLobby" hidden>Encerrar partida e voltar ao lobby</button>
   <p id="currentRoom"></p>
   <footer><button id="continueGame" class="secondary">Continuar</button><button id="leaveGame">Sair da sala</button></footer>
 </dialog>
 
 <script src="shared.js"></script>
+<script src="ambiente.js"></script>
+<script src="painel.js"></script>
 <script src="visuals.js"></script>
 <script src="skins.js"></script>
 <script src="action.js"></script>
 <script src="rooms.js"></script>
+<script src="audio.js"></script>
+<script src="interpolacao.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

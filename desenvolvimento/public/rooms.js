@@ -15,6 +15,9 @@ function roomMenu(enter, exit) {
     label.append(box, m.name);
     modsEl.append(label);
   }
+  const gun=el('startGun'),capacity=el('capacity'),duration=el('duration'),goal=el('goal');
+  G.GUNS.forEach((item,i)=>gun.append(new Option(item.name,i)));
+  modsEl.addEventListener('change',syncMode);
   function syncMode() {
     const allowed = G.modsFor(modeEl.value);
     el('modeDesc').textContent = G.modeOf(modeEl.value).desc;
@@ -23,12 +26,20 @@ function roomMenu(enter, exit) {
       if (box.disabled) box.checked = false;
       box.parentElement.classList.toggle('off', box.disabled);
     }
-    localStorage.setItem('pp_mode', modeEl.value);
+    const def=G.modeOf(modeEl.value);
+    gun.disabled=modeEl.disabled || def.id==='corrida' || !!modsEl.querySelector('input[value=faca]:checked');
+    if(def.id==='corrida' || modsEl.querySelector('input[value=faca]:checked')) gun.value='0';
+    duration.disabled=modeEl.disabled || !def.time;
+    goal.disabled=modeEl.disabled || ['corrida','zombie'].includes(def.id);
+    if(!def.time) duration.value='0';
+    if(['corrida','zombie'].includes(def.id)) goal.value='1';
+    if(+goal.value!==1) el('modeDesc').textContent='Meta ajustada para '+Math.ceil(def.limit*goal.value)+' '+def.unit+'.';
+    if(!modeEl.disabled) localStorage.setItem('pp_mode', modeEl.value);
   }
   modeEl.value = G.modeOf(localStorage.getItem('pp_mode')).id;
-  modeEl.onchange = syncMode;
+  modeEl.onchange = goal.onchange = syncMode;
   syncMode();
-  const chosenGame = () => ({ mode: modeEl.value, map: +mapEl.value, mods: [...modsEl.querySelectorAll('input:checked')].map(b => b.value) });
+  const chosenGame = () => ({ mode: modeEl.value, gun:+gun.value, capacity:+capacity.value, time:+duration.value, goal:+goal.value, map: +mapEl.value, mods: [...modsEl.querySelectorAll('input:checked')].map(b => b.value) });
   const modsText = ids => (ids || []).map(id => (G.MODS.find(m => m.id === id) || {}).name).filter(Boolean).join(', ');
   function open(create) {
     clearInterval(timer); request?.abort();
@@ -74,8 +85,8 @@ function roomMenu(enter, exit) {
           button.onclick = () => select({ mode: 'join', id: r.id });
           list.append(button);
         }
-        button.querySelector('small').textContent = r.count + (r.count === 1 ? ' jogador' : ' jogadores') + ' · ' + (r.mode || 'Todos contra todos') +
-          (r.mods && r.mods.length ? ' (' + modsText(r.mods) + ')' : '') + ' · ' + r.map + (r.results ? ' · Votação' : '');
+        button.querySelector('small').textContent = r.count + '/' + (r.game.capacity||16) + (r.count === 1 ? ' jogador' : ' jogadores') + ' · ' + (r.mode || 'Todos contra todos') +
+          (r.mods && r.mods.length ? ' (' + modsText(r.mods) + ')' : '') + ' · ' + r.map + (r.waiting ? ' · Lobby' : r.results ? ' · Votação' : ' · Em jogo');
         old.delete(r.id);
       }
       for (const node of old.values()) node.remove();
@@ -112,8 +123,44 @@ function roomMenu(enter, exit) {
     sessionStorage.removeItem('pp_browse');
     open(false);
   }
+  const waiting = el('waiting');
+  waiting.oncancel = e => e.preventDefault();
+  el('exitLobby').onclick = exit;
+  el('launch').onclick = () => NET.send({t:'start',game:chosenGame()});
+  el('backLobby').onclick = () => NET.send({t:'returnLobby'});
+  el('rulesPanel').addEventListener('change', () => {
+    if (waiting.open) NET.send({t:'configure',game:chosenGame()});
+  });
   return {
-    leave,
+    leave, waiting,
+    lobby(m) {
+      const admin = m.admin === m.me;
+      el('backLobby').hidden = !admin;
+      if (!m.waiting) { waiting.close(); return; }
+      leave.close();
+      el('options').append(el('rulesPanel'));
+      el('lobbyName').textContent = m.name;
+      el('role').textContent = admin ? '★ ADMIN' : 'LOBBY';
+      el('rosterTitle').textContent = 'NA SALA  /  '+m.members.length;
+      el('roster').replaceChildren(...m.members.map(p=>{
+        const row=document.createElement('div');
+        row.style.borderColor=p.color;
+        row.textContent=(p.id===m.admin?'★ ':'')+p.name+(p.id===m.me?'  · você':'');
+        return row;
+      }));
+      modeEl.value=m.game.mode; mapEl.value=m.game.map;
+      modeEl.disabled=mapEl.disabled=modsEl.disabled=!admin;
+      for(const b of modsEl.querySelectorAll('input')) b.checked=m.game.mods.includes(b.value);
+      gun.value=m.game.gun||0; goal.value=m.game.goal||1; duration.value=m.game.time||0;
+      capacity.disabled=!admin;capacity.value=m.game.capacity||16;
+      for(const opt of capacity.options) opt.disabled=+opt.value<m.members.length;
+      syncMode();
+      el('launch').hidden=!admin;
+      el('hint').textContent=!admin ? 'Aguardando o administrador iniciar…' :
+        m.members.length===1 && m.game.mode!=='zombie' ? 'Sozinho, você treina com o Faísca até alguém entrar.' : 'Todos entram juntos. Esc abre as preferências.';
+      Ambiente.preview(el('preview'),m.game.map);
+      if(!waiting.open) waiting.showModal();
+    },
     error(text) {
       busy = false;
       if (!dialog.open) open(false);

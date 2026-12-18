@@ -11,14 +11,25 @@ function forGame(G) {
     const allowed = G.modsFor(mode);
     const mods = Array.isArray(game && game.mods) ? [...new Set(game.mods)].filter(m => allowed.includes(m)) : [];
     const map = Number.isInteger(game && game.map) && game.map >= 0 && game.map < G.MAPS.length ? game.map : 0;
-    return { mode, mods, map };
+    const config = { mode, mods, map };
+    const def = G.modeOf(mode);
+    if (def.time && [180,300,420,600].includes(game?.time)) config.time=game.time;
+    if (!['corrida','zombie'].includes(mode) && [0.5,2].includes(game?.goal)) config.goal=game.goal;
+    if (mode !== 'corrida' && !mods.includes('faca') && Number.isInteger(game?.gun) && game.gun>0 && game.gun<G.GUNS.length)
+      config.gun=game.gun;
+    if ([2,4,6,8,12,16].includes(game?.capacity)) config.capacity=game.capacity;
+    return config;
   }
 
   // ctx = { players: Map, emit(evento), spawn(jogador), clear() }
   // practice = treino com o bot: sempre "todos contra todos", mas mantém os modificadores.
   function createRules(game, ctx, practice = false) {
     game = normalize(game);
-    const def = practice ? G.MODES[0] : G.modeOf(game.mode);
+    const def = { ...(practice ? G.MODES[0] : G.modeOf(game.mode)) };
+    if (!practice) {
+      def.time=game.time || def.time;
+      def.limit=Math.ceil(def.limit*(game.goal || 1));
+    }
     const id = def.id, teams = def.teams;
     const mods = new Set(game.mods);
     const knifeOnly = mods.has('faca');
@@ -30,7 +41,7 @@ function forGame(G) {
     const count = t => all().filter(p => p.team === t).length;
     const colorOf = p => (teams && (p.team === 0 || p.team === 1) ? G.TEAMS[p.team].color : p.color);
     const frozen = () => rounds && round && round.phase !== 'live';
-    const friendly = (a, b) => teams && !!a && !!b && a !== b && a.team === b.team;
+    const friendly = (a, b) => id === 'zombie' ? !!(a?.sock && b?.sock && a !== b) : teams && !!a && !!b && a !== b && a.team === b.team;
 
     // ---------- times ----------
     function assign(p, wanted) {
@@ -185,7 +196,7 @@ function forGame(G) {
         equip(p);
         if (round && round.phase === 'prep') p.spawnProt = Math.max(p.spawnProt, round.t);
       },
-      canRespawn: () => !rounds,
+      canRespawn: () => !rounds && id !== 'zombie',
       canFire: p => !knifeOnly && !(corrida && p.level >= FINAL) && !frozen(),
       canMelee: () => !frozen(),
       canThrow: () => !knifeOnly && !frozen(),
