@@ -498,14 +498,13 @@ function buildMap() {
       g.fillRect(x + ((ty % 2) ? 11 : 4), y + 9, 1, 4);
     } else {
       const v = rnd(tx, ty);
-      const lane = ty === 11 || ty === 12 || tx === 19 || tx === 20;
-      g.fillStyle = lane ? '#304447' : (tx + ty) % 2 ? '#233e3b' : '#203936';
+      // faixas de rua definidas pelo mapa (pares [primeira, última] linha/coluna)
+      const row = G.LANES.rows.find(([a, b]) => ty >= a && ty <= b), col = G.LANES.cols.find(([a, b]) => tx >= a && tx <= b);
+      g.fillStyle = row || col ? '#304447' : (tx + ty) % 2 ? '#233e3b' : '#203936';
       g.fillRect(x, y, TILE, TILE);
-      if (lane) {
-        g.fillStyle = '#486261';
-        if (ty === 11 || ty === 12) g.fillRect(x + 4, y + (ty === 11 ? 1 : 14), 8, 1);
-        if (tx === 19 || tx === 20) g.fillRect(x + (tx === 19 ? 1 : 14), y + 4, 1, 8);
-      }
+      g.fillStyle = '#486261';
+      if (row) { if (ty === row[0]) g.fillRect(x + 4, y + 1, 8, 1); if (ty === row[1]) g.fillRect(x + 4, y + 14, 8, 1); }
+      if (col) { if (tx === col[0]) g.fillRect(x + 1, y + 4, 1, 8); if (tx === col[1]) g.fillRect(x + 14, y + 4, 1, 8); }
       g.fillStyle = '#324635';
       for (let i = 0; i < 3; i++) g.fillRect(x + Math.floor(rnd(tx + i, ty * 3) * 15), y + Math.floor(rnd(tx * 7, ty + i) * 15), 1, 1);
       if (v > 0.9) { g.fillStyle = '#3f5a3d'; g.fillRect(x + 6, y + 7, 1, 2); g.fillRect(x + 8, y + 6, 1, 3); g.fillRect(x + 10, y + 8, 1, 1); }
@@ -625,7 +624,7 @@ function drawPlayer(p, t) {
   const step = jz ? 1 : moving ? (Math.floor(t * 8) % 2) : 0;
   // personagem personalizado (skins.js); se faltar, usa o boneco simples antigo
   const flashT = window.FX && FX.flashOf ? FX.flashOf(p.id) : 0;
-  if (!(window.SKINS && SKINS.draw(ctx, p, px, py, { moving, t, jz, flip, flash: flashT }))) {
+  if (!(window.SKINS && SKINS.draw(ctx, p, px, py, { moving, t, jz, flip, flash: flashT, team: teamColor(p) }))) {
     ctx.fillStyle = '#222';
     ctx.fillRect(px - 3, py + 3, 2, 3 - step); ctx.fillRect(px + 1, py + 3, 2, 2 + step);
     ctx.fillStyle = shade(p.c, 0.6); ctx.fillRect(px - 4, py - 3, 8, 7);

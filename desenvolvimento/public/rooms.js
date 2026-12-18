@@ -4,6 +4,10 @@ function roomMenu(enter, exit) {
   let timer, request, busy = false;
   // modo e modificadores da sala nova (definidos em shared.js)
   const G = window.GAME, modeEl = el('roomMode'), modsEl = el('roomMods');
+  const mapEl = el('roomMap');
+  G.MAPS.forEach((m, i) => mapEl.append(new Option(m.name, i)));
+  mapEl.value = String(Math.min(G.MAPS.length - 1, Math.max(0, +localStorage.getItem('pp_map') || 0)));
+  mapEl.onchange = () => localStorage.setItem('pp_map', mapEl.value);
   for (const m of G.MODES) modeEl.append(new Option(m.name, m.id));
   for (const m of G.MODS) {
     const label = document.createElement('label'), box = document.createElement('input');
@@ -24,7 +28,7 @@ function roomMenu(enter, exit) {
   modeEl.value = G.modeOf(localStorage.getItem('pp_mode')).id;
   modeEl.onchange = syncMode;
   syncMode();
-  const chosenGame = () => ({ mode: modeEl.value, mods: [...modsEl.querySelectorAll('input:checked')].map(b => b.value) });
+  const chosenGame = () => ({ mode: modeEl.value, map: +mapEl.value, mods: [...modsEl.querySelectorAll('input:checked')].map(b => b.value) });
   const modsText = ids => (ids || []).map(id => (G.MODS.find(m => m.id === id) || {}).name).filter(Boolean).join(', ');
   function open(create) {
     clearInterval(timer); request?.abort();

@@ -117,7 +117,7 @@
       <b>F</b> ou <b>botão do meio</b> faca — 50 de dano de perto<br>
       <b>R</b> recarregar &nbsp; <b>TAB</b> placar &nbsp; <b>ESC</b> sair da sala<br>
       <b>1</b> GG &nbsp; <b>2</b> risada &nbsp; <b>3</b> provocar &nbsp; <b>4</b> dancinha<br>
-      Partida: depende do modo escolhido na sala • no fim, vote no próximo mapa (1-3 ou clique)
+      Partida: depende do modo escolhido na sala • no fim, vote no próximo mapa (teclas numéricas ou clique)
       <hr style="border:1px solid #39334c">
       <b>E</b> pegar caixa ou arma no chão<br>
       <b>Q</b> alternar entre pistola e arma especial<br>
@@ -145,6 +145,8 @@
   <form id="createRoom">
     <label for="roomName">Nome da sala</label>
     <input id="roomName" maxlength="24" placeholder="Ex. Turma da tarde" autocomplete="off" required>
+    <label for="roomMap">Mapa inicial</label>
+    <select id="roomMap"></select>
     <label for="roomMode">Modo de jogo</label>
     <select id="roomMode"></select>
     <p id="modeDesc"></p>

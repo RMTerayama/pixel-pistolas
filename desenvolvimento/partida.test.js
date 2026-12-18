@@ -64,3 +64,78 @@ test('nascimento usa os pontos do mapa atual', t => {
     assert.equal(G.MAP[Math.floor(s.y / G.TILE)][Math.floor(s.x / G.TILE)], 'S', G.mapName);
   }
 });
+
+const createMatch = require('./partida');
+const half = G.MAP_W * G.TILE / 2;
+const center = ([x, y]) => ({ x: x * G.TILE + 8, y: y * G.TILE + 8 });
+
+test('todos os mapas: bases, nascimentos por lado, itens e faixas válidos', t => {
+  t.after(() => G.loadMap(0));
+  assert(G.MAPS.length >= 6);
+  G.MAPS.forEach((def, i) => {
+    G.loadMap(i);
+    const name = def.name;
+    assert.equal(def.bases.length, 2, name);
+    const [red, blue] = G.BASES.map(center);
+    assert(red.x < half && blue.x > half, `${name}: bases fora do lado do time`);
+    for (const b of [red, blue]) assert(!G.boxHitsWall(b.x, b.y, G.RADIUS), `${name}: base encostada na parede`);
+    let left = 0, right = 0;
+    def.rows.forEach(row => [...row].forEach((c, x) => { if (c === 'S') x < G.MAP_W / 2 ? left++ : right++; }));
+    assert(left >= 4 && right >= 4, `${name}: nascimentos ${left}/${right}`);
+    assert.equal(def.zones.length, 4, name);
+    assert.equal(def.pickups.length, 5, `${name}: 4 curas + raio por último`);
+    assert(def.sites.length >= 8, name);
+    for (const [x, y] of [...def.zones, ...def.pickups, ...def.sites, ...def.bases])
+      assert(x > 0 && y > 0 && x < G.MAP_W - 1 && y < G.MAP_H - 1, `${name}: ${x},${y} fora do mapa`);
+    for (const s of G.SITES.map(center)) assert(!G.boxHitsWall(s.x, s.y, 7), `${name}: entrega encostada ${s.x},${s.y}`);
+    for (const [a, b] of [...G.LANES.rows, ...G.LANES.cols]) assert(Number.isInteger(a) && b >= a, name);
+  });
+});
+
+test('sala criada no mapa escolhido; mapa inválido volta para a Arena', () => {
+  const open = game => createMatch(() => {}, game).info();
+  assert.equal(open({ map: 4 }).map, 'Mercado');
+  assert.equal(open({ map: 5, mode: 'bandeira' }).map, 'Estacionamento');
+  assert.equal(open({ map: 42 }).map, 'Arena');
+  assert.equal(open(undefined).map, 'Arena');
+});
+
+test('treino solo respeita o mapa escolhido', () => {
+  let state;
+  const match = createMatch((sock, s) => { state = JSON.parse(s); }, { map: 5, mode: 'times', mods: ['vidabaixa'] });
+  match.join({ name: 'Solo' }, {});
+  match.tick(1 / 60, Date.now());
+  assert.equal(state.practice, true);
+  assert.equal(state.map, 5);
+  assert.equal(state.md.id, 'ffa');
+  assert.equal(state.md.hp, 50);
+});
+
+test('fim de partida oferece todos os outros mapas na votação', () => {
+  let state;
+  const match = createMatch((sock, s) => { if (sock.id === 0) state = JSON.parse(s); }, { map: 2 });
+  match.join({ name: 'A' }, { id: 0 }); match.join({ name: 'B' }, { id: 1 });
+  match.tick(1 / 60, Date.now());
+  match.tick(G.MODES[0].time + 1, Date.now());
+  assert.equal(state.match[0], 2);
+  assert.deepEqual(state.res.choices, G.MAPS.map((_, i) => i).filter(i => i !== 2));
+});
+
+test('bandeira e eliminação em cada mapa: bandeiras nas bases e cada time do seu lado', () => {
+  for (let i = 0; i < G.MAPS.length; i++) for (const mode of ['bandeira', 'eliminacao']) {
+    let state;
+    const match = createMatch((sock, s) => { if (sock.id === 0) state = JSON.parse(s); }, { map: i, mode });
+    const ps = [0, 1, 2, 3].map(id => match.join({ name: 'J' + id }, { id }));
+    match.tick(1 / 60, Date.now());
+    const where = `${G.MAPS[i].name}/${mode}`;
+    for (const p of ps) assert.equal(p.x < half ? 0 : 1, p.team, `${where}: ${p.name} nasceu no lado errado`);
+    if (mode === 'bandeira') {
+      G.loadMap(i);
+      state.md.fl.forEach(([x, y, carrier, home], team) => {
+        const base = center(G.BASES[team]);
+        assert.deepEqual([x, y, carrier, home], [base.x, base.y, 0, 1], where);
+      });
+      G.loadMap(0);
+    }
+  }
+});

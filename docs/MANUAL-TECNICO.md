@@ -1,0 +1,239 @@
+# Pixel Pistolas: manual técnico
+
+Este manual descreve o jogo atual, em `desenvolvimento/`. A versão antiga da raiz (`server.js`, `public/`) atende só a sala original e não é coberta aqui. Para uso, controles e regras, veja o [README](../README.md).
+
+## 1. Arquitetura
+
+O servidor é autoritativo: só ele decide dano, mortes, placar e regras dos modos. Cliente e servidor rodam **a mesma física de movimento** (`shared.js`). Assim o cliente prevê o próprio boneco sem esperar a rede e corrige quando chega o estado oficial.
+
+```
+navegador ──HTTP──▶ server.js ──▶ public/*  (arquivos estáticos)
+navegador ◀─WebSocket─▶ server.js ──▶ lobby.js ──▶ partida.js (uma por sala)
+                                                     ├─ modos.js    regras do modo
+                                                     ├─ combate.js  nascimento e direção do dano
+                                                     ├─ arsenal.js  caixas, tiros e balas
+                                                     ├─ paredes.js  paredes quebradas
+                                                     └─ treino.js   bot Faísca
+```
+
+Não há dependências externas: o servidor HTTP e o WebSocket (RFC 6455) são implementados à mão em `server.js`.
+
+### Responsabilidade de cada arquivo
+
+**Servidor (`desenvolvimento/`)**
+
+| Arquivo | Responsabilidade |
+|---|---|
+| `server.js` | HTTP estático de `public/`, rota `/salas` (lista JSON), WebSocket mínimo, laço de 60 Hz que chama `tick()` de cada sala, desconexão por inatividade (8 s). |
+| `lobby.js` | Cria, encontra e fecha salas (`create`, `join`, `resume`). Valida o nome da sala; a sala fecha quando sai o último humano. |
+| `partida.js` | Uma partida por sala: jogadores, comandos de entrada, dano, faca, granadas, balas, zona, curas, relógio, fim de partida, votação de mapa, treino com bot e montagem do estado enviado aos clientes. |
+| `modos.js` | Regras de cada modo de jogo e dos modificadores, como ganchos chamados pela partida (ver seção 5). Também valida `game` (`normalize`). |
+| `combate.js` | `pickSpawn` (nascimento longe de rivais, granadas e de quem te matou; lado do time) e `bearing` (direção do dano para o indicador). |
+| `arsenal.js` | `Supplies` (sorteio e entrega das caixas, coleta, descarte ao morrer), `fire` (disparo, dispersão, chumbos) e `advance` (bala com ricochete). |
+| `paredes.js` | Paredes abertas pela granada e reconstrução gradual (15 s mais um intervalo por tile). |
+| `treino.js` | Bot Faísca: busca em largura até o jogador, mira, tiro e faca. |
+
+**Cliente (`desenvolvimento/public/`)**
+
+| Arquivo | Responsabilidade |
+|---|---|
+| `shared.js` | Código comum a Node e navegador: constantes, bits de entrada, armas, faca, **mapas**, **modos**, **modificadores**, times, `step()` (física) e `loadMap()`. |
+| `game.js` | Rede, predição, reconciliação, interpolação, entrada (teclado e mouse), desenho do mapa, jogadores, bandeiras, zona, HUD e placar (Tab), e sons básicos. |
+| `visuals.js` | Efeitos (partículas, marcas no chão, anúncios), painel da partida, tela de resultado, votação de mapa e emotes. Exposto em `window.FX`; um erro nele não derruba o jogo. |
+| `skins.js` | Personagens: opções, normalização e migração do visual, desenho dos sprites com cache e editor da tela inicial. Exposto em `window.SKINS`. |
+| `action.js` | Sons posicionais de ação (recarga, granada, passos, faca) via WebAudio. |
+| `rooms.js` | Diálogos de criar e entrar em sala: mapa inicial, modo, modificadores, lista de salas. |
+| `index.html` | Tela inicial, controles, diálogos e ordem de carga dos scripts. |
+
+**Raiz**
+
+| Arquivo | Responsabilidade |
+|---|---|
+| `salas.js` | Versões de `desenvolvimento/`: `testar`, `publicar` e `iniciar` (ver seção 8). |
+
+## 2. Simulação e rede
+
+- **Passo fixo:** cada comando de entrada vale `C.STEP = 1/60` s de movimento. O cliente agrupa os passos acumulados e envia em lotes (`{t:'in', c:[...]}`).
+- **Orçamento:** o servidor dá a cada jogador um "orçamento" de tempo que cresce com o relógio real (máximo 0,25 s). Comandos além disso são descartados, o que impede andar mais rápido mandando comandos demais.
+- **Física compartilhada:** `G.step(estado, bits, dt)` move `{x, y, jump, jcd, dc, hv}` com colisão por caixa (`boxHitsWall`). O dash e o pulo também estão nela. `hv` (carregando bandeira) reduz a velocidade e bloqueia o dash.
+- **Servidor:** um `setInterval` de 1000/60 ms chama `tick(dt, agora)` em cada sala. `update()` simula e `broadcast()` envia o estado a todos os jogadores.
+- **Predição e reconciliação:** o cliente aplica os próprios comandos na hora. A cada estado, parte da posição oficial e reaplica os comandos ainda não confirmados (`q` = último comando confirmado). Diferenças pequenas são suavizadas.
+- **Interpolação:** os outros jogadores e as balas são desenhados com 50 ms de atraso (`INTERP_MS`), entre dois estados recebidos.
+- **Relógio:** o cliente estima a diferença para o relógio do servidor usando `ts` dos estados. O ping vem de `ping`/`pong` a cada segundo.
+
+### Bits de entrada (`G.B`)
+
+`U 1, D 2, L 4, R 8, FIRE 16, AIM 32, JUMP 64, RELOAD 128, THROW 256, DASH 512, TAKE 1024, SWAP 2048, KNIFE 4096`
+
+Um comando é `[seq, bits, ângulo, alcance?]`. O alcance só vem com `THROW`.
+
+## 3. Protocolo WebSocket
+
+Todas as mensagens são JSON com o campo `t`.
+
+### Cliente → servidor
+
+| `t` | Campos | Quando |
+|---|---|---|
+| `join` | `name`, `token` (identifica a aba), `room`, `skin` (até 10 inteiros), `color` | Ao conectar. `room = {mode:'create', name, game}`, `{mode:'join', id}` ou `{mode:'resume', name, game}`. Sem `room`, entra na sala "Principal" (clientes antigos). |
+| `in` | `c`: lista de comandos (máx. 30 por mensagem) | A cada quadro com comandos. |
+| `vote` | `map`: índice do mapa | Tela de resultado. |
+| `emote` | `i`: 0 a 3 | Teclas 1 a 4 (máximo 1 a cada 1,2 s). |
+| `ping` | `ts` | A cada segundo. |
+| `err` | `msg` | Erro de JavaScript no navegador; aparece no console do servidor como `[erro no navegador de ...]`. |
+
+`game = {mode, mods, map}` é validado por `modos.normalize`. Um modo desconhecido vira `ffa`, modificadores não permitidos são descartados e um mapa inválido vira 0 (Arena).
+
+### Servidor → cliente
+
+| `t` | Campos |
+|---|---|
+| `welcome` | `id`, `name` (pode ganhar sufixo se o nome estiver em uso), `build` (versão), `map`, `room: {id, name, game}` |
+| `state` | Estado completo, 60 vezes por segundo (abaixo) |
+| `pong` | `ts` |
+| `roomError` | `text`: sala fechou, nome inválido ou em uso |
+
+### Campos do `state`
+
+| Campo | Conteúdo |
+|---|---|
+| `q` | Último comando deste jogador aplicado pelo servidor |
+| `ts` | Relógio do servidor (ms) |
+| `p` | Jogadores: `id, n` (nome), `c` (cor), `sk` (visual), `x, y, a` (ângulo), `hp, al` (vivo), `k, d` (abates e mortes; no treino, os do treino), `dc` (recarga do dash), `shield, am` (munição da pistola), `rl` (recarregando), `reloadLeft, rs` (segundos para renascer), `m` (mirando), `j, jc` (pulo e recarga), `sp` (proteção de nascimento), `ip` (protegido por inatividade), `gc` (recarga da granada), `boost, kn` (recarga da faca), `gun, special, rounds`, `tm` (time 0/1), `sc` (pontuação do modo), `kf` (só faca na mão), `hv` (carregando bandeira) |
+| `b` | Balas: `[id, x, y, vx, vy, arma]` |
+| `drops` | Armas e caixas no chão: `[x, y, arma, munição, queda, vida, usada]` |
+| `nextDrop` | Segundos até a próxima caixa |
+| `walls` | Paredes abertas: `[id do tile, décimos de segundo até reconstruir]` |
+| `g` | Granadas: `[x, y, pavio]` |
+| `practice` | Treino com o bot |
+| `zone` | `[x, y, espera, tempo, progresso do escudo, cor de quem domina, 1 se dá pontos]` |
+| `items` | Curas e raio: `[x, y, é raio, recarga]` |
+| `map` | Índice do mapa atual |
+| `match` | `[fase (0 jogo, 1 treino, 2 resultado), tempo, meta, segundos para a próxima partida]` |
+| `res` | Só na fase de resultado: `reason, why, mode, map, win {n, c, team?}, ts, unit, rows[], choices[], votes[], mine` |
+| `md` | Dados do modo: `id, mods, hp` (vida máxima), `pr` (treino), `ts` (placar dos times), `fl` (bandeiras `[x, y, portador, em casa, segundos para voltar]`), `rd` (eliminação: `[rodada, fase 0/1/2, segundos, último vencedor]`) |
+| `e` | Eventos deste tick (abaixo) |
+
+### Eventos (`state.e`)
+
+| `t` | Significado |
+|---|---|
+| `shot`, `spark` | Disparo; bala batendo na parede |
+| `hit` | Dano: `id` (vítima), `owner`, `amount`, `angle`, `blast`, `knife` |
+| `kill` | Abate: `killer, kc, victim, vc` (cores do time nos modos com times), `blast`, `knife` |
+| `slash` | Golpe de faca (`hit` se acertou alguém) |
+| `throw`, `blast` | Granada lançada; explosão |
+| `jump`, `dash` | Pulo; arrancada (com início e fim) |
+| `incoming`, `land`, `equip` | Caixa anunciada; caixa no chão; arma pega (também ao subir de arma na corrida) |
+| `pickup`, `shield` | Cura ou raio; escudo ganho na zona |
+| `flag` | Bandeira: `act` = `take`, `drop`, `capture` ou `return`; `team` (dono da bandeira), `name`, `by` |
+| `round` | Eliminação: `act` = `prep`, `go` ou `end`; `n`, `team` (vencedor, -1 se empate), `timeUp` |
+| `msg` | Texto para o feed (entrou, saiu, trocou de time...) |
+| `emote` | Emote de um jogador |
+| `matchstart`, `matchend` | Nova partida (`map`, `mode`); fim (`winner`, `wc`, `reason`) |
+
+### HTTP
+
+- `GET /salas` devolve a lista de salas com jogadores: `{id, name, game, count, map, mapIndex, results, mode, mods}`.
+- Os demais caminhos servem arquivos de `public/` (`/` vira `index.html`).
+
+## 4. Mapas
+
+Os mapas ficam em `C.MAPS` (`shared.js`). **A Arena é sempre o índice 0, e mapas novos entram no fim da lista**, porque salas e votos guardam o índice.
+
+| Campo | Regra |
+|---|---|
+| `name` | Nome exibido |
+| `rows` | 24 strings de 40 caracteres: `#` parede, `.` chão, `S` nascimento. Borda toda de parede e chão todo conectado. Pelo menos 4 `S` em cada metade (esquerda: colunas 0–19). |
+| `zones` | 4 posições da zona (escudo ou domínio), usadas em rodízio |
+| `pickups` | 5 posições: 4 curas e, **por último, o raio** de tiro rápido |
+| `bases` | `[vermelha, azul]`; a vermelha na metade esquerda e a azul na direita |
+| `sites` | Cerca de 10 pontos de entrega das caixas, com 7 px livres em volta |
+| `lanes` | Opcional. `{rows: [[a, b]...], cols: [[a, b]...]}`: faixas de rua desenhadas no chão (linha na primeira e na última linha/coluna de cada par). Sem `lanes`, vale o padrão da Arena (linhas 11–12, colunas 19–20). |
+
+As coordenadas estão em tiles. `loadMap()` passa zones, pickups, sites e bases por `snapFloor` (chão mais próximo) e expõe `G.ZONES`, `G.PICKUPS`, `G.SITES`, `G.BASES` e `G.LANES`. A troca de mapa reaproveita o mesmo array `MAP`, então quem guardou a referência continua vendo o mapa certo. As paredes quebradas são devolvidas antes da troca (`walls.reset()`).
+
+**Mapa inicial:** `game.map` escolhido ao criar a sala. `partida.js` chama `G.loadMap(game.map)` antes de criar zona, curas e bases. O treino com o bot usa o mesmo mapa.
+
+**Votação:** no fim da partida, `choices` traz todos os mapas exceto o atual. A tela mostra até 3 opções em cartões grandes; acima disso, uma grade de 3 colunas. As teclas 1–9 votam (com até 9 opções). Com mais de 9 mapas seria preciso paginar ou limitar as opções.
+
+## 5. Modos e modificadores
+
+As definições estão em `C.MODES` e `C.MODS` (`shared.js`). Cada modo tem `id, name, short, teams, limit, time` (0 = sem relógio), `unit, desc` e, no domínio, `zone`. `C.modsFor(id)` diz quais modificadores valem no modo; na `corrida`, só `umtiro` e `vidabaixa`.
+
+`modos.js → createRules(game, ctx, practice)` devolve o objeto `rules`, que a partida consulta:
+
+| Gancho | Uso na partida |
+|---|---|
+| `start()` | Nova partida: zera placar, equilibra times, posiciona bandeiras, prepara a rodada 1 |
+| `join(p, ghost)`, `joined(p)`, `leave(p)` | Entrada (time, pontos guardados de quem reconecta), espera na eliminação, bandeira solta ao sair |
+| `beforeSpawn`, `spawned`, `canRespawn` | Rebalanceamento, arma da corrida, proteção na preparação, sem renascer na eliminação |
+| `canFire`, `canMelee`, `canThrow`, `canSwap`, `knifeHand` | O que cada jogador pode fazer agora |
+| `friendly(a, b)`, `colorOf(p)` | Fogo amigo e cor no feed |
+| `onKill(k, v, como)` | Placar dos times, subida e queda de arma na corrida, bandeira caída |
+| `hold(dono, dentro, dt)` | Pontos do domínio |
+| `update(dt)` | Bandeiras e rodadas |
+| `finished()`, `rank`, `score`, `winner`, `why`, `teamScores`, `state()` | Fim da partida, ordem do resultado, pontuação mostrada e dados `md` |
+| Propriedades | `hp, lethal, supplies, infinite, strictSides, zonePoints, zoneTime, zoneGap` |
+
+No **treino** (sozinho com o bot), `practice = true`: vale sempre "todos contra todos", mas com os modificadores da sala. Quando entra o segundo humano, o bot sai e começa uma partida nova com o modo da sala.
+
+## 6. Personagens (skins)
+
+- O visual é uma lista de **10 inteiros**, na ordem dos eixos de `OPTIONS` em `skins.js`: pele, cabelo, cor do cabelo, barba, roupa, calça, acessório, chapéu, calçado, costas.
+- O servidor aceita até 10 valores, cada um limitado a 0–31 (`partida.js → join`). Por isso cada eixo tem no máximo 32 opções e só cabem 10 eixos sem mudar o protocolo. **Eixos novos sempre entram no fim.**
+- `norm(sk, id)` normaliza o visual:
+  - Com 7 a 9 valores (formato antigo), `migrate` converte: os cabelos 6–8 (boné, gorro, bandana) viram chapéu 1–3 sobre cabelo curto, e os cabelos 9–11 passam a 6–8. Os eixos novos começam em 0.
+  - Valores fora da faixa dão a volta.
+  - Sem visual ou com menos de 7 valores, usa `hashSkin(id)`, um sorteio estável pelo id.
+- O sprite é desenhado numa grade 18 × 30 (meio pixel do mundo), com contorno, e fica em cache (até 600 entradas). A chave do cache inclui o visual, a cor, o quadro da animação, o lado, o flash e a cor do time.
+- Nos modos com times, `SKINS.draw` recebe `team` e desenha uma faixa no ombro e no braço sem trocar a cor da roupa.
+- **Cores da roupa:** a lista `COLORS` existe em `skins.js` e em `partida.js` e **precisa ficar igual nos dois**. O servidor só aceita cores da lista e evita repetir a cor de outro jogador.
+- O editor salva o visual em `localStorage` (`pp_skin`, `pp_color`).
+- Em Node, `skins.js` exporta só a parte de dados (`OPTIONS, N, norm, migrate, hashSkin`), usada nos testes.
+
+## 7. Outras chaves de `localStorage`/`sessionStorage`
+
+| Chave | Conteúdo |
+|---|---|
+| `pp_name` | Último nome usado |
+| `pp_mode`, `pp_map` | Último modo e mapa escolhidos ao criar sala |
+| `pp_token` (sessão) | Identifica a aba, para trocar uma conexão velha pela nova |
+| `pp_build`, `pp_autojoin`, `pp_room` (sessão) | Recarga automática ao detectar versão nova; `pp_room` guarda `{name, game}` da sala |
+| `pp_browse` (sessão) | Abrir a lista de salas depois de sair de uma |
+
+## 8. Versões com `salas.js`
+
+| Comando | O que faz |
+|---|---|
+| `testar` | Calcula o digest (SHA-256 de nomes e conteúdos) de `desenvolvimento/` e copia para `.salas/<digest>`. Roda `node --check` em cada `.js` e `node --test` na cópia, sobe a cópia na porta 37300 (`PP_TEST=1`) e confere que `/` responde. Grava o digest em `.salas/validada`. |
+| `publicar` | Exige que o digest atual de `desenvolvimento/` seja igual ao validado e grava em `.salas/ativa`. |
+| `iniciar` | Supervisor: sobe `.salas/<ativa>/server.js` na porta 37310 (`PP_TEST=0`) e reinicia quando `.salas/ativa` muda. |
+
+- O servidor recebe a versão em `PP_BUILD` e a envia no `welcome`. Se o cliente já viu outra versão nesta aba, recarrega e entra de novo na mesma sala (`pp_autojoin`, `pp_room`).
+- `server.js` executado direto, sem `PP_TEST=0`, sobe em modo de teste (127.0.0.1:37300).
+- Qualquer arquivo novo em `desenvolvimento/`, inclusive testes, muda o digest.
+
+## 9. Testes
+
+Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem navegador.
+
+| Arquivo | Cobre |
+|---|---|
+| `arena.test.js` | Dash bloqueado e recarga; destruição e reconstrução de paredes |
+| `arsenal.test.js` | Entregas de caixas, coleta e troca de armas, munição, ricochete |
+| `combate.test.js` | Nascimento longe do agressor e de granadas; direção do dano |
+| `faca.test.js` | Alcance, arco, recarga, abate e esquiva da faca |
+| `lobby.test.js` | Salas independentes, treino, fechamento, retomada |
+| `modos.test.js` | Validação de `game`; treino solo; times (divisão, fogo amigo, vitória, rebalanceamento); domínio; corrida; eliminação; bandeira; modificadores |
+| `partida.test.js` | Formato e conectividade de todos os mapas; bases, nascimentos por lado e itens; mapa inicial e retorno à Arena; treino no mapa escolhido; votação com todos os outros mapas; bandeira e eliminação em cada mapa |
+| `skins.test.js` | Eixos e limites; migração do visual antigo; normalização e sorteio |
+
+## 10. Limitações conhecidas
+
+- No máximo **10 eixos** de visual, com **32 opções** cada, sem mudar o protocolo (`join` e a validação em `partida.js`).
+- **Votação de mapa:** as teclas 1–9 alcançam até 9 opções. Com mais mapas, é preciso paginar ou sortear um subconjunto.
+- **Emotes:** só 4 (o servidor aceita `i < 4`), e as teclas 1–4 também votam na tela de resultado.
+- A lista `COLORS` é duplicada em `skins.js` e `partida.js`.
+- A partida da sala principal recomeça a cada publicação, porque o servidor reinicia.
+- O bot só existe no treino e não conhece bandeiras nem zonas de domínio.

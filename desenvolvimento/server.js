@@ -1,5 +1,6 @@
 // Pixel Pistolas - servidor LAN (sem dependências)
-// Uso: node server.js   (porta padrão 3000, ou PORT=xxxx)
+// Normalmente iniciado pelo salas.js. Direto: node server.js sobe a sala de teste (127.0.0.1:37300);
+// PP_TEST=0 sobe a sala principal (0.0.0.0:37310). PP_BUILD identifica a versão para o cliente.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
