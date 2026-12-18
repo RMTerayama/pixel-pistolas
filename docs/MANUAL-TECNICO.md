@@ -78,7 +78,7 @@ Todas as mensagens são JSON com o campo `t`.
 | `join` | `name`, `token` (identifica a aba), `room`, `skin` (até 10 inteiros), `color` | Ao conectar. `room = {mode:'create', name, game}`, `{mode:'join', id}` ou `{mode:'resume', name, game}`. Sem `room`, entra na sala "Principal" (clientes antigos). |
 | `in` | `c`: lista de comandos (máx. 30 por mensagem) | A cada quadro com comandos. |
 | `vote` | `map`: índice do mapa | Tela de resultado. |
-| `emote` | `i`: 0 a 3 | Teclas 1 a 4 (máximo 1 a cada 1,2 s). |
+| `emote` | `i`: índice em `C.EMOTES` (0 a 11; os 3 últimos são ícones desenhados em `visuals.js → ICONS`) | Roda na tecla T ou teclas 1 a 9 (máximo 1 a cada `C.EMOTE_CD` = 1,2 s). Novos emotes entram sempre no fim da lista. |
 | `ping` | `ts` | A cada segundo. |
 | `err` | `msg` | Erro de JavaScript no navegador; aparece no console do servidor como `[erro no navegador de ...]`. |
 
@@ -99,7 +99,7 @@ Todas as mensagens são JSON com o campo `t`.
 |---|---|
 | `q` | Último comando deste jogador aplicado pelo servidor |
 | `ts` | Relógio do servidor (ms) |
-| `p` | Jogadores: `id, n` (nome), `c` (cor), `sk` (visual), `x, y, a` (ângulo), `hp, al` (vivo), `k, d` (abates e mortes; no treino, os do treino), `dc` (recarga do dash), `shield, am` (munição da pistola), `rl` (recarregando), `reloadLeft, rs` (segundos para renascer), `m` (mirando), `j, jc` (pulo e recarga), `sp` (proteção de nascimento), `ip` (protegido por inatividade), `gc` (recarga da granada), `boost, kn` (recarga da faca), `gun, special, rounds`, `tm` (time 0/1), `sc` (pontuação do modo), `kf` (só faca na mão), `hv` (carregando bandeira) |
+| `p` | Jogadores: `id, n` (nome), `c` (cor), `sk` (visual), `x, y, a` (ângulo), `hp, al` (vivo), `k, d` (abates e mortes; no treino, os do treino), `dc` (recarga do dash), `shield, am` (munição da pistola), `rl` (recarregando), `reloadLeft, rs` (segundos para renascer), `m` (mirando), `j, jc` (pulo e recarga), `sp` (proteção de nascimento), `ip` (protegido por inatividade), `zz` (dorminhoco: `C.SLEEP` s sem tecla, botão nem giro da mira), `gc` (recarga da granada), `boost, kn` (recarga da faca), `gun, special, rounds`, `tm` (time 0/1), `sc` (pontuação do modo), `kf` (só faca na mão), `hv` (carregando bandeira) |
 | `b` | Balas: `[id, x, y, vx, vy, arma]` |
 | `drops` | Armas e caixas no chão: `[x, y, arma, munição, queda, vida, usada]` |
 | `nextDrop` | Segundos até a próxima caixa |
@@ -110,7 +110,7 @@ Todas as mensagens são JSON com o campo `t`.
 | `items` | Curas e raio: `[x, y, é raio, recarga]` |
 | `map` | Índice do mapa atual |
 | `match` | `[fase (0 jogo, 1 treino, 2 resultado), tempo, meta, segundos para a próxima partida]` |
-| `res` | Só na fase de resultado: `reason, why, mode, map, win {n, c, team?}, ts, unit, rows[], choices[], votes[], mine` |
+| `res` | Só na fase de resultado: `reason, why, mode, map, win {n, c, team?}, ts, unit, rows[], choices[], votes[], mine, awards[]` (prêmios do vexame: `{t, d, n, c}`, ver `awardsOf` em `partida.js`) |
 | `md` | Dados do modo: `id, mods, hp` (vida máxima), `pr` (treino), `ts` (placar dos times), `fl` (bandeiras `[x, y, portador, em casa, segundos para voltar]`), `rd` (eliminação: `[rodada, fase 0/1/2, segundos, último vencedor]`) |
 | `e` | Eventos deste tick (abaixo) |
 
@@ -119,8 +119,8 @@ Todas as mensagens são JSON com o campo `t`.
 | `t` | Significado |
 |---|---|
 | `shot`, `spark` | Disparo; bala batendo na parede |
-| `hit` | Dano: `id` (vítima), `owner`, `amount`, `angle`, `blast`, `knife` |
-| `kill` | Abate: `killer, kc, victim, vc` (cores do time nos modos com times), `blast`, `knife` |
+| `hit` | Dano: `id` (vítima), `owner`, `amount`, `angle`, `blast`, `knife`, `sh` (dano que o escudo segurou; o cliente toca o "TONG!") |
+| `kill` | Abate: `killer, kc, victim, vc` (cores do time nos modos com times), `blast`, `knife`, `revenge` (1 vingança, 2+ vingança dupla), `king` (a vítima era a única líder em abates), `lost` (sequência perdida, quando ≥ 3), `slept` (a vítima estava dormindo) |
 | `slash` | Golpe de faca (`hit` se acertou alguém) |
 | `throw`, `blast` | Granada lançada; explosão |
 | `jump`, `dash` | Pulo; arrancada (com início e fim) |
@@ -129,7 +129,9 @@ Todas as mensagens são JSON com o campo `t`.
 | `flag` | Bandeira: `act` = `take`, `drop`, `capture` ou `return`; `team` (dono da bandeira), `name`, `by` |
 | `round` | Eliminação: `act` = `prep`, `go` ou `end`; `n`, `team` (vencedor, -1 se empate), `timeUp` |
 | `msg` | Texto para o feed (entrou, saiu, trocou de time...) |
-| `emote` | Emote de um jogador |
+| `emote` | Emote de um jogador: `id, i` |
+| `chorus` | Coro: o mesmo emote `i` de duas pessoas ou mais (`ids`) em até `C.CHORUS` s; no máximo um por emote a cada 2,5 s. No treino a Faísca repete o emote do jogador (50%, entre 0,25 e 0,75 s depois) |
+| `say` | Fala livre num balão: `id, text` (a Faísca no treino; no máximo 1 a cada 2,5 s) |
 | `matchstart`, `matchend` | Nova partida (`map`, `mode`); fim (`winner`, `wc`, `reason`) |
 
 ### HTTP
@@ -223,11 +225,13 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `arena.test.js` | Dash bloqueado e recarga; destruição e reconstrução de paredes |
 | `arsenal.test.js` | Entregas de caixas, coleta e troca de armas, munição, ricochete |
 | `combate.test.js` | Nascimento longe do agressor e de granadas; direção do dano |
+| `emotes.test.js` | Lista e limites dos emotes, intervalo por jogador, coro, coro da Faísca no treino |
 | `faca.test.js` | Alcance, arco, recarga, abate e esquiva da faca |
 | `lobby.test.js` | Salas independentes, treino, fechamento, retomada |
 | `modos.test.js` | Validação de `game`; treino solo; times (divisão, fogo amigo, vitória, rebalanceamento); domínio; corrida; eliminação; bandeira; modificadores |
 | `partida.test.js` | Formato e conectividade de todos os mapas; bases, nascimentos por lado e itens; mapa inicial e retorno à Arena; treino no mapa escolhido; votação com todos os outros mapas; bandeira e eliminação em cada mapa |
 | `skins.test.js` | Eixos e limites; migração do visual antigo; normalização e sorteio |
+| `zoeira.test.js` | Vingança e vingança dupla; derrubar o rei; sequência perdida; escudo no `hit`; prêmios do vexame; falas da Faísca; dorminhoco |
 
 ## 10. Limitações conhecidas
 

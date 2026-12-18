@@ -55,6 +55,10 @@
   const lastDust = new Map(), lastJz = new Map();
   const streak = new Map(), multi = new Map(), lastKillAt = new Map();
   const banners = [];
+  const chalks = [];         // contorno de giz de quem caiu
+  const dizzy = new Map();   // id -> estrelinhas depois de dar de cara na parede
+  const zs = [];             // "z" subindo de quem dorme no ponto
+  let lastLeader = null;     // para as palmas quando o líder muda
   let hitmarker = 0, hitmarkerKill = false, dmg = 0, killFlash = 0, beat = 0, decayT = 0;
   let killedBy = null, clock = 0;
 
@@ -139,6 +143,13 @@
     while (banners.length > 3) banners.shift();
   }
 
+  // som de zoeira posicionado em relação a mim (action.js)
+  function jeer(cue, x, latest, myId, volume = 0.9) {
+    if (typeof actionSound !== 'function') return;
+    const me = findP(latest, myId);
+    actionSound(ac, cue, me && x !== undefined ? (x - me.x) / 120 : 0, volume);
+  }
+
   function onEvent(e, myId, latest) {
     if (!G) G = window.GAME;
     const myName = (findP(latest, myId) || {}).n;
@@ -165,6 +176,19 @@
         break;
       case 'kill': {
         splat(e.x, e.y, 26, 9);
+        chalks.push({ x: Math.round(e.x), y: Math.round(e.y), flip: Math.random() < 0.5, life: 7, max: 7 });
+        if (chalks.length > 12) chalks.shift();
+        // zoeira: o anúncio mais forte leva o som
+        if (e.king) { banner(`${e.killer} DERRUBOU O REI!`, '#f1c40f', true, 'king'); jeer('king', e.x, latest, myId); }
+        if (e.revenge) {
+          banner(`${e.killer}  ${e.revenge >= 2 ? 'VINGANÇA DUPLA!' : 'VINGANÇA!'}`, e.kc, true, 'rev' + e.killer);
+          if (!e.king) jeer('revenge', e.x, latest, myId);
+        }
+        if (e.lost) {
+          banner(`${e.victim} perdeu a sequência de ${e.lost}`, '#9a93ad', false, 'lost' + e.victim);
+          if (!e.king && !e.revenge) jeer('trombone', e.x, latest, myId, 0.8);
+        }
+        if (e.blast && e.killer === e.victim) jeer('boo', e.x, latest, myId, 0.8);
         souls.push({ x: e.x, y: e.y, life: 1.3 });
         debris.push({ x: e.x, y: e.y - 8, z: 8, vx: (Math.random() - 0.5) * 70, vy: (Math.random() - 0.5) * 30, vz: 70, rot: 0, vr: (Math.random() - 0.5) * 20, c: e.vc });
         flashes.push({ x: e.x, y: e.y, r: 50, life: 0.25, max: 0.25, col: '255,80,80' });
@@ -204,14 +228,23 @@
         for (let i = 0; i < 5; i++) ghosts.push({ x: e.x + (e.endX - e.x) * i / 5, y: e.y + (e.endY - e.y) * i / 5, c, life: 0.12 + i * 0.05 });
         for (let i = 0; i < 6; i++) dust.push({ x: e.x + (Math.random() - 0.5) * 6, y: e.y + 5, life: 0.4, vx: (Math.random() - 0.5) * 20, vy: -8 });
         tone(900, 300, 0.12, 0.05, 'triangle');
+        // arrancada completa anda ~45 px; menos que isso = parou na parede
+        if (Math.hypot(e.endX - e.x, e.endY - e.y) < 42) { dizzy.set(e.id, 1.3); jeer('boing', e.endX, latest, myId, 0.7); }
         break;
       }
+      case 'say':                      // fala livre (Faísca no treino)
+        balloons.set(e.id, { i: -1, text: e.text, col: '#ff8a3d', life: 2.4, max: 2.4 });
+        tone(620, 880, 0.06, 0.04, 'square'); tone(880, 520, 0.08, 0.04, 'square', 0.07);
+        break;
+      case 'chorus':
+        chorusFx(e, lastInfo);
+        break;
       case 'emote':
         balloons.set(e.id, { i: e.i, life: 2.6, max: 2.6 });
         emoteSound(e.i, e.id === myId);
         break;
       case 'matchstart':
-        streak.clear(); multi.clear(); lastKillAt.clear(); banners.length = 0;
+        streak.clear(); multi.clear(); lastKillAt.clear(); banners.length = 0; lastLeader = null; chalks.length = 0;
         banner(e.mode ? `${e.mode.toUpperCase()} • ${e.map}` : `NOVA PARTIDA • ${e.map}`, '#9fe8ff');
         fanfare(3);
         break;
@@ -258,6 +291,23 @@
       dg.globalCompositeOperation = 'source-over';
     }
     ctx.drawImage(decal, 0, 0);
+
+    // contorno de giz de desenho animado onde alguém caiu
+    for (let i = chalks.length - 1; i >= 0; i--) {
+      const c = chalks[i]; c.life -= dt;
+      if (c.life <= 0) { chalks.splice(i, 1); continue; }
+      const s = c.flip ? -1 : 1, x = c.x, y = c.y;
+      ctx.save(); ctx.globalAlpha = Math.min(0.75, c.life / 1.5);
+      ctx.strokeStyle = '#f2efe6'; ctx.lineWidth = 1; ctx.setLineDash([2, 1]);
+      ctx.beginPath(); ctx.arc(x - 10 * s, y, 3.5, 0, Math.PI * 2); ctx.stroke();          // cabeça
+      ctx.strokeRect(Math.min(x - 6 * s, x + 3 * s), y - 3.5, 9, 7);                    // tronco
+      ctx.beginPath();
+      ctx.moveTo(x - 5 * s, y - 3.5); ctx.lineTo(x - 2 * s, y - 9);                     // braços
+      ctx.moveTo(x - 4 * s, y + 3.5); ctx.lineTo(x - 7 * s, y + 8);
+      ctx.moveTo(x + 3 * s, y - 2); ctx.lineTo(x + 11 * s, y - 5);                      // pernas
+      ctx.moveTo(x + 3 * s, y + 2); ctx.lineTo(x + 10 * s, y + 6);
+      ctx.stroke(); ctx.restore();
+    }
 
     // poeira dos passos e pouso de pulo
     for (const p of info.view.players) {
@@ -350,10 +400,43 @@
       ctx.strokeStyle = `rgba(${r.col},${r.life / r.max})`; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(Math.round(x), Math.round(y) - 2, r.r0 + (r.r1 - r.r0) * k, 0, Math.PI * 2); ctx.stroke();
     }
+    // estrelinhas girando em quem deu de cara na parede com o dash
+    for (const [id, left] of dizzy) {
+      const life = left - dt;
+      if (life <= 0) { dizzy.delete(id); continue; }
+      dizzy.set(id, life);
+      const vp = info.view.players.find(p => p.id === id);
+      if (!vp || !vp.al) continue;
+      const me = id === info.myId, x = me ? info.me.x : vp.x, y = (me ? info.me.y : vp.y) - (me ? info.myJz : vp.jz) - 15;
+      for (let k = 0; k < 3; k++) {
+        const a = t * 7 + k * 2.09, sx = Math.round(x + Math.cos(a) * 7), sy = Math.round(y + Math.sin(a) * 2.5);
+        ctx.fillStyle = k === 1 ? '#fff6a8' : '#f1c40f';
+        ctx.fillRect(sx, sy - 1, 1, 3); ctx.fillRect(sx - 1, sy, 3, 1);
+      }
+    }
+    // dorminhoco: z subindo e balançando
+    for (const vp of info.view.players) {
+      if (!vp.zz || !vp.al || Math.random() > dt * 1.8) continue;
+      const me = vp.id === info.myId, x = me ? info.me.x : vp.x, y = (me ? info.me.y : vp.y) - (me ? info.myJz : vp.jz) - 26;   // acima do nome
+      zs.push({ x: x + 8, y, life: 1.8, big: Math.random() < 0.4 });
+    }
+    for (let k = zs.length - 1; k >= 0; k--) {
+      const z = zs[k]; z.life -= dt; z.y -= dt * 9; z.x += Math.sin(z.life * 4) * dt * 6;
+      if (z.life <= 0) { zs.splice(k, 1); continue; }
+      ctx.globalAlpha = Math.min(1, z.life);
+      text(ctx, z.big ? 'Z' : 'z', Math.round(z.x), Math.round(z.y), '#bfd4ff', z.big ? 10 : 8, 2);
+      ctx.globalAlpha = 1;
+    }
     // coroa do líder
     const ps = info.latest.p || [];
     const top = ps.reduce((a, p) => (!a || p.k > a.k ? p : a), null);
-    if (top && top.k > 0 && ps.filter(p => p.k === top.k).length === 1) {
+    const leaderNow = top && top.k > 0 && ps.filter(p => p.k === top.k).length === 1 ? top.id : null;
+    if (leaderNow && lastLeader && leaderNow !== lastLeader && (info.latest.match || [])[0] !== 2) {
+      if (typeof actionSound === 'function') actionSound(ac, 'claps', 0, 0.7);
+      banner(`${top.n} ASSUMIU A LIDERANÇA`, '#ffe18b', false, 'leader');
+    }
+    if (leaderNow || (info.latest.match || [])[0] === 2) lastLeader = leaderNow;
+    if (leaderNow) {
       const vp = info.view.players.find(p => p.id === top.id);
       if (vp && vp.al) {
         const me = vp.id === info.myId;
@@ -489,24 +572,50 @@
       ctx.globalAlpha = 1;
     }
     if (meP && !meP.al && killedBy && !info.latest.res) text(ctx, `abatido por ${killedBy.name}`, W / 2, H / 2 + 30, killedBy.c || '#fff', 10, 2);
+    drawRain(ctx, dt);
+    drawWheel(ctx, dt);
   }
 
   // ================== PARTIDA, VOTAÇÃO E EMOTES ==================
   let lastInfo = null, lastTick = -1;
   const balloons = new Map();          // id -> {i, life}
   const notes = [];
-  const EMOTES = [
-    { text: 'GG!', col: '#2ecc71' },
-    { text: 'KKKKK', col: '#f1c40f' },
-    { text: 'VEM!', col: '#ff5a5a' },
-    { text: '♪ ♫', col: '#c79bff' },
-  ];
-  function emoteSound(i, mine) {
+  // textos em GAME.EMOTES (shared.js); aqui só cor, som e os ícones pixelados
+  const EMOTE_COLS = ['#2ecc71', '#f1c40f', '#ff5a5a', '#c79bff', '#9a93ad', '#ff9a3c', '#7fc8ff', '#ff5ad1', '#5ee0c0',
+    '#e8e3d3', '#ff7b2e', '#ff4d6d'];
+  const ICON_PAL = { k: '#120e1a', w: '#f4efe4', g: '#b9b2c8', r: '#e8323c', o: '#ff8a2a', y: '#ffd84a', d: '#a3172a', p: '#ff7b8f' };
+  const ICONS = {
+    CAVEIRA: ['..kkkkk..', '.kwwwwwk.', 'kwwwwwwwk', 'kwkkwkkwk', 'kwkkwkkwk', 'kgwwkwwgk', '.kgwwwgk.', '..kwkwk..', '..kkkkk..'],
+    FOGO: ['....r....', '...rr..r.', '..rror.r.', '.rrooorr.', '.rooyoor.', 'rroyyyorr', 'rooyyyoor', '.rooyoor.', '..rrrrr..'],
+    'CORAÇÃO PARTIDO': ['.kk...kk.', 'kprk.kddk', 'krrrk.ddk', 'krrk.kddk', '.krrk.dk.', '..krk.k..', '...k.k...', '....k....'],
+  };
+  function drawIcon(ctx, name, cx, cy, s = 1) {
+    const rows = ICONS[name]; if (!rows) return;
+    const x0 = Math.round(cx - rows[0].length * s / 2), y0 = Math.round(cy - rows.length * s / 2);
+    rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) {
+      const c = ICON_PAL[row[x]]; if (!c) continue;
+      ctx.fillStyle = c; ctx.fillRect(x0 + x * s, y0 + y * s, s, s);
+    } });
+  }
+  const emoteList = () => (window.GAME && window.GAME.EMOTES) || ['GG!', 'KKKKK', 'VEM!', '♪ ♫'];
+  const emoteOf = i => { const text = emoteList()[i] ?? emoteList()[0]; return { text, col: EMOTE_COLS[i] || '#fff', icon: ICONS[text] ? text : null }; };
+  // largura de um emote (ícone ou texto) com a fonte já escolhida
+  const emoteW = (ctx, e, s = 1) => e.icon ? ICONS[e.icon][0].length * s : Math.ceil(ctx.measureText(e.text).width);
+  function emoteSound(i, mine, delay = 0, pitch = 1) {
     const v = mine ? 0.07 : 0.045;
-    if (i === 0) { tone(660, 660, 0.09, v, 'square'); tone(990, 990, 0.14, v, 'square', 0.1); }
-    else if (i === 1) for (let k = 0; k < 5; k++) tone(700 - k * 40, 520 - k * 40, 0.07, v, 'square', k * 0.08);
-    else if (i === 2) { tone(300, 600, 0.12, v * 1.2, 'sawtooth'); tone(600, 900, 0.12, v, 'sawtooth', 0.13); }
-    else [523, 659, 784, 659, 523, 784].forEach((f, k) => tone(f, f, 0.1, v, 'triangle', k * 0.12));
+    const t = (a, b, d, vol, type, w = 0) => tone(a * pitch, b * pitch, d, vol, type, delay + w);
+    if (i === 0) { t(660, 660, 0.09, v, 'square'); t(990, 990, 0.14, v, 'square', 0.1); }
+    else if (i === 1) for (let k = 0; k < 5; k++) t(700 - k * 40, 520 - k * 40, 0.07, v, 'square', k * 0.08);
+    else if (i === 2) { t(300, 600, 0.12, v * 1.2, 'sawtooth'); t(600, 900, 0.12, v, 'sawtooth', 0.13); }
+    else if (i === 3) [523, 659, 784, 659, 523, 784].forEach((f, k) => t(f, f, 0.1, v, 'triangle', k * 0.12));
+    else if (i === 4) { t(392, 392, 0.3, v, 'triangle'); t(294, 294, 0.5, v, 'triangle', 0.3); }       // F: luto
+    else if (i === 5) { t(760, 560, 0.12, v, 'square'); t(520, 260, 0.22, v, 'square', 0.15); }         // "ih, vacilou"
+    else if (i === 6) t(460, 300, 0.35, v, 'triangle');                                                 // "foi mal..."
+    else if (i === 7) [392, 523, 659, 784].forEach((f, k) => t(f, f * 1.02, 0.07, v, 'square', k * 0.05)); // BORA!
+    else if (i === 8) { t(520, 470, 0.3, v * 0.9, 'sine'); t(470, 420, 0.4, v * 0.9, 'sine', 0.3); }  // calma
+    else if (i === 9) { t(330, 160, 0.4, v, 'sawtooth'); t(320, 150, 0.4, v * 0.6, 'sawtooth', 0.02); } // caveira: assombração
+    else if (i === 10) for (let k = 0; k < 7; k++) { const f = 900 + Math.random() * 1400; t(f, f * 0.6, 0.03, v * 0.8, 'square', k * 0.045); } // fogo: estalos
+    else { t(660, 620, 0.15, v, 'triangle'); t(560, 300, 0.45, v, 'triangle', 0.16); }                // coração partido
   }
   function posOf(info, id) {
     const p = info.view.players.find(q => q.id === id);
@@ -520,16 +629,17 @@
       if (b.life <= 0) { balloons.delete(id); continue; }
       const pos = posOf(info, id);
       if (!pos) continue;
-      const e = EMOTES[b.i] || EMOTES[0];
+      const e = b.text ? { text: b.text, col: b.col } : emoteOf(b.i);
       const age = b.max - b.life, pop = age < 0.12 ? 0.6 + age / 0.12 * 0.4 : 1;
       const x = Math.round(pos.x), y = Math.round(pos.y - 31 - (b.i === 3 ? 0 : Math.sin(age * 10) * 0.6));
       ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop);
       ctx.globalAlpha = Math.min(1, b.life * 3);
       ctx.font = 'bold 9px "Courier New", monospace'; ctx.textAlign = 'center';
-      const w = Math.ceil(ctx.measureText(e.text).width) + 8;
-      ctx.fillStyle = '#120e1a'; ctx.fillRect(-w / 2 - 1, -9, w + 2, 13); ctx.fillRect(-2, 4, 5, 2); ctx.fillRect(-1, 6, 3, 1);
-      ctx.fillStyle = '#f4efe4'; ctx.fillRect(-w / 2, -8, w, 11); ctx.fillRect(-1, 3, 3, 2); ctx.fillRect(0, 5, 1, 1);
-      ctx.fillStyle = e.col === '#f1c40f' ? '#b08a00' : e.col; ctx.fillText(e.text, 0, 1);
+      const w = emoteW(ctx, e) + 8, top = e.icon ? -12 : -9, hh = e.icon ? 16 : 13;   // ícone: balão um pouco mais alto
+      ctx.fillStyle = '#120e1a'; ctx.fillRect(-w / 2 - 1, top, w + 2, hh); ctx.fillRect(-2, 4, 5, 2); ctx.fillRect(-1, 6, 3, 1);
+      ctx.fillStyle = '#f4efe4'; ctx.fillRect(-w / 2, top + 1, w, hh - 2); ctx.fillRect(-1, 3, 3, 2); ctx.fillRect(0, 5, 1, 1);
+      if (e.icon) drawIcon(ctx, e.icon, 0, -4);
+      else { ctx.fillStyle = e.col === '#f1c40f' ? '#b08a00' : e.col; ctx.fillText(e.text, 0, 1); }
       ctx.restore(); ctx.globalAlpha = 1;
       // notas musicais da dancinha
       if (b.i === 3 && Math.random() < dt * 6) notes.push({ x: pos.x + (Math.random() - 0.5) * 10, y: pos.y - 12, life: 1 });
@@ -674,6 +784,24 @@
       });
     });
 
+    // prêmios do vexame embaixo da tabela; se não couberem, alternam a cada 3 s
+    const awards = res.awards || [];
+    if (awards.length) {
+      const top = 62 + 22 + Math.min(8, rows.length) * 14 + 6, fit = Math.max(1, Math.floor((240 - top - 14) / 12));
+      const pages = Math.ceil(awards.length / fit), page = Math.floor(t / 3) % pages;
+      const shown = awards.slice(page * fit, page * fit + fit);
+      ctx.fillStyle = 'rgba(31,26,46,.9)'; ctx.fillRect(tx - 6, top, 336, 16 + shown.length * 12);
+      ctx.font = 'bold 7px "Courier New", monospace'; ctx.textAlign = 'left'; ctx.fillStyle = '#ff9a3c';
+      ctx.fillText('PRÊMIOS DO VEXAME' + (pages > 1 ? `  ${page + 1}/${pages}` : ''), tx, top + 10);
+      shown.forEach((a, k) => {
+        const y = top + 22 + k * 12;
+        ctx.font = 'bold 8px "Courier New", monospace'; ctx.textAlign = 'left';
+        ctx.fillStyle = '#ffe18b'; ctx.fillText(a.t, tx, y);
+        ctx.fillStyle = a.c || '#fff'; ctx.fillText(a.n, tx + 124, y);
+        ctx.textAlign = 'right'; ctx.fillStyle = '#9a93ad'; ctx.fillText(a.d, tx + 326, y);
+      });
+    }
+
     // votação do próximo mapa
     const choices = res.choices || [], votes = res.votes || [], mine = (res.mine || {})[info.myId];
     // até 3 opções: cartões grandes numa linha; mais que isso: grade compacta de 3 colunas
@@ -708,7 +836,7 @@
     text(ctx, `próxima partida em ${next}s`, W / 2, 374, '#9a93ad', 8, 1);
   }
 
-  // teclas 1-4: emotes; na tela de resultado, 1-9 votam no mapa (clique nos cartões também vota)
+  // teclas 1-9: emotes; na tela de resultado, 1-9 votam no mapa (clique nos cartões também vota)
   addEventListener('keydown', e => {
     const m = /^Digit([1-9])$/.exec(e.code) || /^Numpad([1-9])$/.exec(e.code);
     if (!m || !lastInfo || !window.NET || e.repeat) return;
@@ -716,7 +844,7 @@
     if (!game || game.style.display !== 'block' || document.querySelector('dialog[open]')) return;
     const n = +m[1], res = lastInfo.latest.res;
     if (res && res.choices) { if (n <= Math.min(9, res.choices.length)) NET.send({ t: 'vote', map: res.choices[n - 1] }); }
-    else if (n <= 4) NET.send({ t: 'emote', i: n - 1 });
+    else if (n <= emoteList().length) NET.send({ t: 'emote', i: n - 1 });
   });
   addEventListener('mousedown', e => {
     if (!lastInfo || !cards.length || !window.NET) return;
@@ -724,6 +852,103 @@
     const c = cards.find(c => x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h);
     if (c) NET.send({ t: 'vote', map: c.map });
   });
+  // ---------- roda de emotes: segure T, aponte com o mouse e solte (ou clique) ----------
+  const wheelR = () => 44 + emoteList().length * 3;   // 12 emotes = raio 80
+  let wheel = null;                    // {cx, cy, sel, age}
+  const inGameNow = () => {
+    const game = document.getElementById('game');
+    return lastInfo && window.NET && game && game.style.display === 'block' && !document.querySelector('dialog[open]')
+      && !(lastInfo.latest.res && lastInfo.latest.res.choices);
+  };
+  function wheelPick() {
+    if (!wheel || !lastInfo) return -1;
+    const mp = lastInfo.mouseHud || lastInfo.mouse, dx = mp.x - wheel.cx, dy = mp.y - wheel.cy;
+    if (Math.hypot(dx, dy) < 16) return -1;               // no meio = cancelar
+    const n = emoteList().length, a = Math.atan2(dy, dx) + Math.PI / 2;
+    return ((Math.round(a / (Math.PI * 2 / n)) % n) + n) % n;
+  }
+  function wheelClose(send) {
+    const i = wheelPick();
+    if (send && i >= 0 && window.NET) NET.send({ t: 'emote', i });
+    wheel = null;
+  }
+  addEventListener('keydown', e => {
+    if (e.code !== 'KeyT' || e.repeat || wheel || !inGameNow()) return;
+    e.preventDefault();
+    const mp = lastInfo.mouseHud || lastInfo.mouse, m = wheelR() + 22;
+    wheel = { cx: Math.max(m, Math.min(W - m, mp.x)), cy: Math.max(m - 8, Math.min(H - m, mp.y)), age: 0 };
+    tone(500, 700, 0.05, 0.03, 'square');
+  });
+  addEventListener('keyup', e => { if (e.code === 'KeyT' && wheel) wheelClose(true); });
+  addEventListener('blur', () => wheelClose(false));
+  // com a roda aberta o clique escolhe (esquerdo) ou cancela (direito) e não chega no jogo (sem tiro nem mira)
+  addEventListener('mousedown', e => {
+    if (!wheel) return;
+    e.stopPropagation(); e.preventDefault();
+    wheelClose(e.button === 0);
+  }, true);
+  function drawWheel(ctx, dt) {
+    if (!wheel) return;
+    if (!inGameNow()) { wheel = null; return; }
+    wheel.age += dt;
+    const list = emoteList(), n = list.length, sel = wheelPick();
+    const grow = Math.min(1, wheel.age / 0.08), R = wheelR() * (0.7 + 0.3 * grow);
+    ctx.save();
+    ctx.globalAlpha = 0.78 * grow; ctx.fillStyle = '#0d0a14';
+    ctx.beginPath(); ctx.arc(wheel.cx, wheel.cy, R + 20, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+    // fatia escolhida
+    if (sel >= 0) {
+      const a0 = sel * Math.PI * 2 / n - Math.PI / 2, half = Math.PI / n;
+      ctx.fillStyle = 'rgba(255,255,255,.1)';
+      ctx.beginPath(); ctx.moveTo(wheel.cx, wheel.cy); ctx.arc(wheel.cx, wheel.cy, R + 20, a0 - half, a0 + half); ctx.closePath(); ctx.fill();
+    }
+    ctx.font = 'bold 9px "Courier New", monospace'; ctx.textAlign = 'center';
+    for (let i = 0; i < n; i++) {
+      const a = i * Math.PI * 2 / n - Math.PI / 2, x = Math.round(wheel.cx + Math.cos(a) * R), y = Math.round(wheel.cy + Math.sin(a) * R);
+      const e = emoteOf(i), on = i === sel, is = on ? 3 : 2;   // escala dos ícones
+      const w = emoteW(ctx, e, is) + (on ? 12 : 8), h = e.icon ? 9 * is + 4 : on ? 15 : 12;
+      ctx.fillStyle = on ? e.col : '#120e1a'; ctx.fillRect(x - w / 2 - 1, y - h / 2 - 1, w + 2, h + 2);
+      ctx.fillStyle = on ? '#f4efe4' : '#262033'; ctx.fillRect(x - w / 2, y - h / 2, w, h);
+      if (e.icon) drawIcon(ctx, e.icon, x, y, is);
+      else { ctx.fillStyle = on ? (e.col === '#f1c40f' ? '#b08a00' : e.col) : e.col; ctx.fillText(e.text, x, y + 3); }
+      ctx.fillStyle = '#6f6886'; ctx.font = '7px "Courier New", monospace';
+      if (i < 9) ctx.fillText(String(i + 1), Math.round(wheel.cx + Math.cos(a) * (R - 19)), Math.round(wheel.cy + Math.sin(a) * (R - 19)) + 2);
+      ctx.font = 'bold 9px "Courier New", monospace';
+    }
+    ctx.restore();
+    text(ctx, sel >= 0 ? 'solte T' : 'aponte', wheel.cx, wheel.cy + 3, sel >= 0 ? '#f4efe4' : '#9a93ad', 8, 2);
+  }
+
+  // ---------- coro: a mesma frase de várias pessoas ----------
+  const rain = [];
+  function chorusFx(e, info) {
+    const em = emoteOf(e.i);
+    for (let k = 0; k < 26; k++) rain.push({ x: 20 + Math.random() * (W - 40), y: -10 - Math.random() * 120, vy: 70 + Math.random() * 70,
+      sway: Math.random() * 6, text: em.text, col: em.col, icon: em.icon, life: 4 });
+    for (let k = 0; k < Math.min(4, e.ids.length + 1); k++) emoteSound(e.i, false, k * 0.06, 1 + k * 0.12);
+    [1200, 1350, 1500].forEach((f, k) => tone(f, f * 1.6, 0.25, 0.03, 'square', 0.1 + k * 0.05));   // gritinho
+    const names = e.ids.map(id => ((info && info.latest.p) || []).find(p => p.id === id)).filter(Boolean).map(p => p.n);
+    // o anúncio mais novo fica em cima: nomes primeiro, "CORO!" por último
+    if (names.length) banner(names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : ''), '#e8e3d3', false, 'coron' + e.i);
+    banner(`CORO! ${em.text}`, em.col, true, 'coro' + e.i);
+  }
+  function drawRain(ctx, dt) {
+    ctx.font = 'bold 8px "Courier New", monospace'; ctx.textAlign = 'center';
+    for (let k = rain.length - 1; k >= 0; k--) {
+      const r = rain[k]; r.life -= dt; r.y += r.vy * dt;
+      if (r.life <= 0 || r.y > H + 10) { rain.splice(k, 1); continue; }
+      const x = Math.round(r.x + Math.sin(r.y / 20 + r.sway) * 4), y = Math.round(r.y);
+      const w = emoteW(ctx, r) + 6, h = r.icon ? 13 : 11;
+      ctx.globalAlpha = Math.min(1, r.life);
+      ctx.fillStyle = '#120e1a'; ctx.fillRect(x - w / 2 - 1, y - 7, w + 2, h);
+      ctx.fillStyle = '#f4efe4'; ctx.fillRect(x - w / 2, y - 6, w, h - 2);
+      if (r.icon) drawIcon(ctx, r.icon, x, y - 1);
+      else { ctx.fillStyle = r.col === '#f1c40f' ? '#b08a00' : r.col; ctx.fillText(r.text, x, y + 1); }
+    }
+    ctx.globalAlpha = 1;
+  }
+
   function mapChanged() {
     dg.clearRect(0, 0, W, H);
     casings.length = debris.length = souls.length = dust.length = ghosts.length = rings.length = trails.length = 0;

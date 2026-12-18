@@ -287,10 +287,16 @@ function onState(m) {
           near ? 1 : Math.max(0, 0.8 - Math.hypot(e.x - self.x, e.y - self.y) / 200));
         if (e.owner === myId) shake = Math.max(shake, 2);
       }
+      if (e.sh) {                          // escudo segurou: TONG!
+        const self = meLatest();
+        for (let i = 0; i < 6; i++) particles.push(part(e.x, e.y, i % 2 ? '#9df6ff' : '#fff', 90));
+        if (self) actionSound(ac, 'tong', (e.x - self.x) / 90, e.id === myId || e.owner === myId ? 0.9 : Math.max(0, 0.6 - Math.hypot(e.x - self.x, e.y - self.y) / 250));
+      }
       if (e.id === myId) { shake = 4; sfxHit(); }
     } else if (e.t === 'kill') {
       for (let i = 0; i < 24; i++) particles.push(part(e.x, e.y, i % 2 ? '#c0392b' : e.vc, 90));
       feed.push({ ...e, life: 5 });
+      if (e.slept) feed.push({ t: 'msg', text: `${e.victim} dormiu no ponto  zzz`, life: 5, color: '#bfd4ff' });
       if(feed.length>6) feed.splice(0,feed.length-6);
       sfxKill();
     } else if (e.t === 'msg') {
@@ -962,6 +968,7 @@ function drawHUD(dt) {
     slot(481, 80, 'PULO', m.jc ? clock(m.jc) : 'OK', '#caa0ff', 1 - m.jc / G.JUMP_COOLDOWN);
     slot(562, 78, 'PING', Math.round(pingShown) + 'ms', pingShown < 90 ? '#a0b9da' : '#ff887a', 1);
     if (m.al) txt('[F] FACA ' + (m.kn ? clock(m.kn) : 'OK'), W - 8, H - 20, m.kn ? '#7d8aa3' : '#e6eefc', 'right');
+    if (m.al) txt('[T] EMOTES', W - 8, H - 32, '#9a93ad', 'right');
     if (m.special) txt('[Q] ' + G.GUNS[m.gun ? 0 : m.special].name, 8, H - 20, '#fff');
     ctx.fillStyle = '#0a1020ef'; ctx.fillRect(78, 0, 370, 15);
     txt('ABATES ' + m.k + '    MORTES ' + m.d, 86, 10, '#ffdf88');
