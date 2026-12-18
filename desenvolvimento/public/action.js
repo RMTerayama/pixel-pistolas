@@ -57,6 +57,35 @@ function actionSound(ac, cue, pan = 0, volume = 1) {
       pulse(.012, .28, 3150, 3050, .06);
       pulse(.012, .22, 4730, 4650, .035);
       break;
+    case 'tong':         // escudo absorvendo tiro: frigideira (parciais inarmônicos)
+      pulse(0, .05, 3200, 0, .35, 'noise');
+      for (const [ratio, gain, length] of [[1, .22, .55], [2.76, .1, .4], [5.4, .05, .25]])
+        pulse(0, length, 470 * ratio, 455 * ratio, gain, 'triangle');
+      break;
+    case 'trombone':     // sequência perdida: wah wah wah waaah
+      [[0, 294], [.32, 277], [.64, 262]].forEach(([d, f]) => pulse(d, .3, f, f * .985, .11, 'sawtooth'));
+      for (let i = 0; i < 7; i++) pulse(.96 + i * .1, .12, i % 2 ? 240 : 252, i % 2 ? 236 : 246, .1 - i * .008, 'sawtooth');
+      break;
+    case 'boo':          // vaia para quem explodiu a própria granada
+      for (const [d, f] of [[0, 175], [.04, 150], [.08, 196], [.12, 132]]) pulse(d, .9, f, f * .7, .045, 'sawtooth');
+      pulse(0, .8, 380, 0, .12, 'noise');
+      break;
+    case 'claps':        // palmas quando o líder muda
+      for (let i = 0; i < 12; i++) pulse(i * .07 + Math.random() * .04, .045, 1400 + Math.random() * 1400, 0, .32, 'noise');
+      break;
+    case 'revenge':      // troco dado: soco + caixa registradora
+      pulse(0, .09, 160, 55, .5, 'square');
+      pulse(.07, .08, 2400, 0, .35, 'noise');
+      pulse(.11, .35, 2093, 2093, .1); pulse(.15, .45, 2637, 2637, .09);
+      break;
+    case 'king':         // derrubou o rei: fanfarra que despenca
+      [[0, 523], [.14, 659], [.28, 784]].forEach(([d, f]) => pulse(d, .16, f, f, .09, 'square'));
+      pulse(.46, .7, 784, 98, .14, 'sawtooth');
+      pulse(1.05, .25, 120, 40, .3, 'triangle'); pulse(1.05, .2, 500, 0, .3, 'noise');
+      break;
+    case 'boing':        // dash na cara da parede
+      pulse(0, .06, 900, 0, .3, 'noise'); pulse(.02, .35, 520, 140, .12);
+      break;
     case 'foot':
       pulse(0, .13, 176, 68, .32);
       pulse(.008, .11, 1150, 0, .38, 'noise');

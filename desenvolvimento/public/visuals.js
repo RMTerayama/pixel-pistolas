@@ -55,6 +55,9 @@
   const lastDust = new Map(), lastJz = new Map();
   const streak = new Map(), multi = new Map(), lastKillAt = new Map();
   const banners = [];
+  const chalks = [];         // contorno de giz de quem caiu
+  const dizzy = new Map();   // id -> estrelinhas depois de dar de cara na parede
+  let lastLeader = null;     // para as palmas quando o líder muda
   let hitmarker = 0, hitmarkerKill = false, dmg = 0, killFlash = 0, beat = 0, decayT = 0;
   let killedBy = null, clock = 0;
 
@@ -139,6 +142,13 @@
     while (banners.length > 3) banners.shift();
   }
 
+  // som de zoeira posicionado em relação a mim (action.js)
+  function jeer(cue, x, latest, myId, volume = 0.9) {
+    if (typeof actionSound !== 'function') return;
+    const me = findP(latest, myId);
+    actionSound(ac, cue, me && x !== undefined ? (x - me.x) / 120 : 0, volume);
+  }
+
   function onEvent(e, myId, latest) {
     if (!G) G = window.GAME;
     const myName = (findP(latest, myId) || {}).n;
@@ -165,6 +175,19 @@
         break;
       case 'kill': {
         splat(e.x, e.y, 26, 9);
+        chalks.push({ x: Math.round(e.x), y: Math.round(e.y), flip: Math.random() < 0.5, life: 7, max: 7 });
+        if (chalks.length > 12) chalks.shift();
+        // zoeira: o anúncio mais forte leva o som
+        if (e.king) { banner(`${e.killer} DERRUBOU O REI!`, '#f1c40f', true, 'king'); jeer('king', e.x, latest, myId); }
+        if (e.revenge) {
+          banner(`${e.killer}  ${e.revenge >= 2 ? 'VINGANÇA DUPLA!' : 'VINGANÇA!'}`, e.kc, true, 'rev' + e.killer);
+          if (!e.king) jeer('revenge', e.x, latest, myId);
+        }
+        if (e.lost) {
+          banner(`${e.victim} perdeu a sequência de ${e.lost}`, '#9a93ad', false, 'lost' + e.victim);
+          if (!e.king && !e.revenge) jeer('trombone', e.x, latest, myId, 0.8);
+        }
+        if (e.blast && e.killer === e.victim) jeer('boo', e.x, latest, myId, 0.8);
         souls.push({ x: e.x, y: e.y, life: 1.3 });
         debris.push({ x: e.x, y: e.y - 8, z: 8, vx: (Math.random() - 0.5) * 70, vy: (Math.random() - 0.5) * 30, vz: 70, rot: 0, vr: (Math.random() - 0.5) * 20, c: e.vc });
         flashes.push({ x: e.x, y: e.y, r: 50, life: 0.25, max: 0.25, col: '255,80,80' });
@@ -204,14 +227,20 @@
         for (let i = 0; i < 5; i++) ghosts.push({ x: e.x + (e.endX - e.x) * i / 5, y: e.y + (e.endY - e.y) * i / 5, c, life: 0.12 + i * 0.05 });
         for (let i = 0; i < 6; i++) dust.push({ x: e.x + (Math.random() - 0.5) * 6, y: e.y + 5, life: 0.4, vx: (Math.random() - 0.5) * 20, vy: -8 });
         tone(900, 300, 0.12, 0.05, 'triangle');
+        // arrancada completa anda ~45 px; menos que isso = parou na parede
+        if (Math.hypot(e.endX - e.x, e.endY - e.y) < 42) { dizzy.set(e.id, 1.3); jeer('boing', e.endX, latest, myId, 0.7); }
         break;
       }
+      case 'say':                      // fala livre (Faísca no treino)
+        balloons.set(e.id, { i: -1, text: e.text, col: '#ff8a3d', life: 2.4, max: 2.4 });
+        tone(620, 880, 0.06, 0.04, 'square'); tone(880, 520, 0.08, 0.04, 'square', 0.07);
+        break;
       case 'emote':
         balloons.set(e.id, { i: e.i, life: 2.6, max: 2.6 });
         emoteSound(e.i, e.id === myId);
         break;
       case 'matchstart':
-        streak.clear(); multi.clear(); lastKillAt.clear(); banners.length = 0;
+        streak.clear(); multi.clear(); lastKillAt.clear(); banners.length = 0; lastLeader = null; chalks.length = 0;
         banner(e.mode ? `${e.mode.toUpperCase()} • ${e.map}` : `NOVA PARTIDA • ${e.map}`, '#9fe8ff');
         fanfare(3);
         break;
@@ -258,6 +287,23 @@
       dg.globalCompositeOperation = 'source-over';
     }
     ctx.drawImage(decal, 0, 0);
+
+    // contorno de giz de desenho animado onde alguém caiu
+    for (let i = chalks.length - 1; i >= 0; i--) {
+      const c = chalks[i]; c.life -= dt;
+      if (c.life <= 0) { chalks.splice(i, 1); continue; }
+      const s = c.flip ? -1 : 1, x = c.x, y = c.y;
+      ctx.save(); ctx.globalAlpha = Math.min(0.75, c.life / 1.5);
+      ctx.strokeStyle = '#f2efe6'; ctx.lineWidth = 1; ctx.setLineDash([2, 1]);
+      ctx.beginPath(); ctx.arc(x - 10 * s, y, 3.5, 0, Math.PI * 2); ctx.stroke();          // cabeça
+      ctx.strokeRect(Math.min(x - 6 * s, x + 3 * s), y - 3.5, 9, 7);                    // tronco
+      ctx.beginPath();
+      ctx.moveTo(x - 5 * s, y - 3.5); ctx.lineTo(x - 2 * s, y - 9);                     // braços
+      ctx.moveTo(x - 4 * s, y + 3.5); ctx.lineTo(x - 7 * s, y + 8);
+      ctx.moveTo(x + 3 * s, y - 2); ctx.lineTo(x + 11 * s, y - 5);                      // pernas
+      ctx.moveTo(x + 3 * s, y + 2); ctx.lineTo(x + 10 * s, y + 6);
+      ctx.stroke(); ctx.restore();
+    }
 
     // poeira dos passos e pouso de pulo
     for (const p of info.view.players) {
@@ -350,10 +396,30 @@
       ctx.strokeStyle = `rgba(${r.col},${r.life / r.max})`; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(Math.round(x), Math.round(y) - 2, r.r0 + (r.r1 - r.r0) * k, 0, Math.PI * 2); ctx.stroke();
     }
+    // estrelinhas girando em quem deu de cara na parede com o dash
+    for (const [id, left] of dizzy) {
+      const life = left - dt;
+      if (life <= 0) { dizzy.delete(id); continue; }
+      dizzy.set(id, life);
+      const vp = info.view.players.find(p => p.id === id);
+      if (!vp || !vp.al) continue;
+      const me = id === info.myId, x = me ? info.me.x : vp.x, y = (me ? info.me.y : vp.y) - (me ? info.myJz : vp.jz) - 15;
+      for (let k = 0; k < 3; k++) {
+        const a = t * 7 + k * 2.09, sx = Math.round(x + Math.cos(a) * 7), sy = Math.round(y + Math.sin(a) * 2.5);
+        ctx.fillStyle = k === 1 ? '#fff6a8' : '#f1c40f';
+        ctx.fillRect(sx, sy - 1, 1, 3); ctx.fillRect(sx - 1, sy, 3, 1);
+      }
+    }
     // coroa do líder
     const ps = info.latest.p || [];
     const top = ps.reduce((a, p) => (!a || p.k > a.k ? p : a), null);
-    if (top && top.k > 0 && ps.filter(p => p.k === top.k).length === 1) {
+    const leaderNow = top && top.k > 0 && ps.filter(p => p.k === top.k).length === 1 ? top.id : null;
+    if (leaderNow && lastLeader && leaderNow !== lastLeader && (info.latest.match || [])[0] !== 2) {
+      if (typeof actionSound === 'function') actionSound(ac, 'claps', 0, 0.7);
+      banner(`${top.n} ASSUMIU A LIDERANÇA`, '#ffe18b', false, 'leader');
+    }
+    if (leaderNow || (info.latest.match || [])[0] === 2) lastLeader = leaderNow;
+    if (leaderNow) {
       const vp = info.view.players.find(p => p.id === top.id);
       if (vp && vp.al) {
         const me = vp.id === info.myId;
@@ -514,7 +580,7 @@
       if (b.life <= 0) { balloons.delete(id); continue; }
       const pos = posOf(info, id);
       if (!pos) continue;
-      const e = EMOTES[b.i] || EMOTES[0];
+      const e = b.text ? { text: b.text, col: b.col } : EMOTES[b.i] || EMOTES[0];
       const age = b.max - b.life, pop = age < 0.12 ? 0.6 + age / 0.12 * 0.4 : 1;
       const x = Math.round(pos.x), y = Math.round(pos.y - 31 - (b.i === 3 ? 0 : Math.sin(age * 10) * 0.6));
       ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop);
@@ -662,6 +728,24 @@
         ctx.fillText(String(v), tx + 150 + i * 44, y);
       });
     });
+
+    // prêmios do vexame embaixo da tabela; se não couberem, alternam a cada 3 s
+    const awards = res.awards || [];
+    if (awards.length) {
+      const top = 62 + 22 + Math.min(8, rows.length) * 14 + 6, fit = Math.max(1, Math.floor((240 - top - 14) / 12));
+      const pages = Math.ceil(awards.length / fit), page = Math.floor(t / 3) % pages;
+      const shown = awards.slice(page * fit, page * fit + fit);
+      ctx.fillStyle = 'rgba(31,26,46,.9)'; ctx.fillRect(tx - 6, top, 336, 16 + shown.length * 12);
+      ctx.font = 'bold 7px "Courier New", monospace'; ctx.textAlign = 'left'; ctx.fillStyle = '#ff9a3c';
+      ctx.fillText('PRÊMIOS DO VEXAME' + (pages > 1 ? `  ${page + 1}/${pages}` : ''), tx, top + 10);
+      shown.forEach((a, k) => {
+        const y = top + 22 + k * 12;
+        ctx.font = 'bold 8px "Courier New", monospace'; ctx.textAlign = 'left';
+        ctx.fillStyle = '#ffe18b'; ctx.fillText(a.t, tx, y);
+        ctx.fillStyle = a.c || '#fff'; ctx.fillText(a.n, tx + 124, y);
+        ctx.textAlign = 'right'; ctx.fillStyle = '#9a93ad'; ctx.fillText(a.d, tx + 326, y);
+      });
+    }
 
     // votação do próximo mapa
     const choices = res.choices || [], votes = res.votes || [], mine = (res.mine || {})[info.myId];

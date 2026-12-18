@@ -269,6 +269,11 @@ function onState(m) {
           near ? 1 : Math.max(0, 0.8 - Math.hypot(e.x - self.x, e.y - self.y) / 200));
         if (e.owner === myId) shake = Math.max(shake, 2);
       }
+      if (e.sh) {                          // escudo segurou: TONG!
+        const self = meLatest();
+        for (let i = 0; i < 6; i++) particles.push(part(e.x, e.y, i % 2 ? '#9df6ff' : '#fff', 90));
+        if (self) actionSound(ac, 'tong', (e.x - self.x) / 90, e.id === myId || e.owner === myId ? 0.9 : Math.max(0, 0.6 - Math.hypot(e.x - self.x, e.y - self.y) / 250));
+      }
       if (e.id === myId) { shake = 4; sfxHit(); }
     } else if (e.t === 'kill') {
       for (let i = 0; i < 24; i++) particles.push(part(e.x, e.y, i % 2 ? '#c0392b' : e.vc, 90));

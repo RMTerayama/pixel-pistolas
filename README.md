@@ -133,6 +133,16 @@ O **🎲 Aleatório** sorteia tudo. O visual fica salvo no navegador (`localStor
 
 Nos modos com times, o personagem ganha uma faixa na cor do time no ombro, sem perder a cor escolhida.
 
+## Zoeira
+
+- **VINGANÇA!**: quando você abate quem te matou. Se acertar as contas com dois de uma vez, vira **VINGANÇA DUPLA!**.
+- **DERRUBOU O REI!**: quando você abate quem lidera sozinho em abates. Quando muda o líder, a torcida aplaude.
+- **Sequência perdida**: morrer depois de 3 ou mais abates seguidos toca um trombone triste. Se explodir com a própria granada, leva vaia.
+- **Escudo**: o tiro que bate no escudo faz "TONG!" e solta faíscas azuis.
+- **Giz e tontura**: cada morte deixa um contorno de giz no chão por alguns segundos. Quem dá dash direto na parede fica com estrelinhas na cabeça.
+- **Faísca falante**: no treino, o bot provoca quando abate, reclama quando morre e chama quem fica parado.
+- **Prêmios do vexame**: na tela de resultado, aparecem Peneira de Chumbo (mais mortes), Mão de Alface (pior pontaria, com 10 tiros ou mais), Tatu do Escudo (mais escudos), Coveiro (mais abates de granada) e Faca de Pau (mais facadas).
+
 ## Problemas comuns
 
 - **Os amigos não conseguem entrar:** confira o endereço mostrado pelo servidor (`http://<ip-do-computador>:37310`) e libere a porta no firewall. No Windows, use `liberar-firewall.bat`.

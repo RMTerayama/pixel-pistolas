@@ -110,7 +110,7 @@ Todas as mensagens são JSON com o campo `t`.
 | `items` | Curas e raio: `[x, y, é raio, recarga]` |
 | `map` | Índice do mapa atual |
 | `match` | `[fase (0 jogo, 1 treino, 2 resultado), tempo, meta, segundos para a próxima partida]` |
-| `res` | Só na fase de resultado: `reason, why, mode, map, win {n, c, team?}, ts, unit, rows[], choices[], votes[], mine` |
+| `res` | Só na fase de resultado: `reason, why, mode, map, win {n, c, team?}, ts, unit, rows[], choices[], votes[], mine, awards[]` (prêmios do vexame: `{t, d, n, c}`, ver `awardsOf` em `partida.js`) |
 | `md` | Dados do modo: `id, mods, hp` (vida máxima), `pr` (treino), `ts` (placar dos times), `fl` (bandeiras `[x, y, portador, em casa, segundos para voltar]`), `rd` (eliminação: `[rodada, fase 0/1/2, segundos, último vencedor]`) |
 | `e` | Eventos deste tick (abaixo) |
 
@@ -119,8 +119,8 @@ Todas as mensagens são JSON com o campo `t`.
 | `t` | Significado |
 |---|---|
 | `shot`, `spark` | Disparo; bala batendo na parede |
-| `hit` | Dano: `id` (vítima), `owner`, `amount`, `angle`, `blast`, `knife` |
-| `kill` | Abate: `killer, kc, victim, vc` (cores do time nos modos com times), `blast`, `knife` |
+| `hit` | Dano: `id` (vítima), `owner`, `amount`, `angle`, `blast`, `knife`, `sh` (dano que o escudo segurou; o cliente toca o "TONG!") |
+| `kill` | Abate: `killer, kc, victim, vc` (cores do time nos modos com times), `blast`, `knife`, `revenge` (1 vingança, 2+ vingança dupla), `king` (a vítima era a única líder em abates), `lost` (sequência perdida, quando ≥ 3) |
 | `slash` | Golpe de faca (`hit` se acertou alguém) |
 | `throw`, `blast` | Granada lançada; explosão |
 | `jump`, `dash` | Pulo; arrancada (com início e fim) |
@@ -130,6 +130,7 @@ Todas as mensagens são JSON com o campo `t`.
 | `round` | Eliminação: `act` = `prep`, `go` ou `end`; `n`, `team` (vencedor, -1 se empate), `timeUp` |
 | `msg` | Texto para o feed (entrou, saiu, trocou de time...) |
 | `emote` | Emote de um jogador |
+| `say` | Fala livre num balão: `id, text` (a Faísca no treino; no máximo 1 a cada 2,5 s) |
 | `matchstart`, `matchend` | Nova partida (`map`, `mode`); fim (`winner`, `wc`, `reason`) |
 
 ### HTTP
@@ -228,6 +229,7 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `modos.test.js` | Validação de `game`; treino solo; times (divisão, fogo amigo, vitória, rebalanceamento); domínio; corrida; eliminação; bandeira; modificadores |
 | `partida.test.js` | Formato e conectividade de todos os mapas; bases, nascimentos por lado e itens; mapa inicial e retorno à Arena; treino no mapa escolhido; votação com todos os outros mapas; bandeira e eliminação em cada mapa |
 | `skins.test.js` | Eixos e limites; migração do visual antigo; normalização e sorteio |
+| `zoeira.test.js` | Vingança e vingança dupla; derrubar o rei; sequência perdida; escudo no `hit`; prêmios do vexame; falas da Faísca |
 
 ## 10. Limitações conhecidas
 

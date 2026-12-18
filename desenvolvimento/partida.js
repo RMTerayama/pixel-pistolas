@@ -52,6 +52,7 @@ module.exports = function createMatch(wsSend, game) {
     zone.progress += dt;
     if (zone.progress < G.CAPTURE) return;
     owner.shield = G.SHIELD;
+    owner.shieldsGot = (owner.shieldsGot || 0) + 1;
     events.push({ t: 'shield', id: owner.id, x: owner.x, y: owner.y });
     zone = newZone(10);
   }
@@ -66,7 +67,27 @@ module.exports = function createMatch(wsSend, game) {
   const RESULTS_TIME = 15;
   const match = { phase: 'play', time: rules.def.time, next: 0, results: null, choices: [], votes: new Map() };
   const realPlayers = () => [...players.values()].filter(p => p.sock);
-  function resetStats(p) { p.kills = p.deaths = p.shots = p.hits = p.streak = p.best = p.gkills = 0; p.practiceKills = p.practiceDeaths = 0; }
+  function resetStats(p) {
+    p.kills = p.deaths = p.shots = p.hits = p.streak = p.best = p.gkills = p.kkills = p.shieldsGot = 0;
+    p.practiceKills = p.practiceDeaths = 0; p.nemeses = new Set(); p.revenges = 0;
+  }
+  // Prêmios do vexame: um por categoria; empate premia todos (até 3 nomes); estatística zerada não premia.
+  const AWARDS = [
+    { t: 'PENEIRA DE CHUMBO', v: p => p.deaths, ok: v => v > 0, d: v => `${v} ${v === 1 ? 'morte' : 'mortes'}` },
+    { t: 'MÃO DE ALFACE', v: p => -accuracy(p), ok: (v, p) => (p.shots || 0) >= 10, d: v => `${-v}% de acerto` },
+    { t: 'TATU DO ESCUDO', v: p => p.shieldsGot || 0, ok: v => v > 0, d: v => `${v} ${v === 1 ? 'escudo' : 'escudos'}` },
+    { t: 'COVEIRO', v: p => p.gkills || 0, ok: v => v > 0, d: v => `${v} ${v === 1 ? 'abate' : 'abates'} de granada` },
+    { t: 'FACA DE PAU', v: p => p.kkills || 0, ok: v => v > 0, d: v => `${v} ${v === 1 ? 'facada certeira' : 'facadas certeiras'}` },
+  ];
+  const accuracy = p => Math.round(100 * (p.hits || 0) / Math.max(1, p.shots || 0));
+  function awardsOf(list) {
+    return AWARDS.map(a => {
+      const ok = list.filter(p => a.ok(a.v(p), p));
+      if (!ok.length) return null;
+      const best = Math.max(...ok.map(a.v)), won = ok.filter(p => a.v(p) === best);
+      return { t: a.t, d: a.d(best), n: won.slice(0, 3).map(p => p.name).join(', ') + (won.length > 3 ? ` +${won.length - 3}` : ''), c: won[0].color };
+    }).filter(Boolean);
+  }
   function endMatch(reason) {
     const ranked = realPlayers().sort(rules.rank);
     const win = rules.winner(ranked);
@@ -76,7 +97,7 @@ module.exports = function createMatch(wsSend, game) {
     match.results = { reason, map: G.mapName, mode: rules.def.name, why: rules.why(reason), win, ts: rules.teamScores(),
       unit: rules.def.unit, rows: ranked.map(p => ({
         id: p.id, n: p.name, c: p.color, sk: p.skin || undefined, k: p.kills, d: p.deaths, tm: p.team, sc: rules.score(p),
-        acc: Math.round(100 * (p.hits || 0) / Math.max(1, p.shots || 0)), best: p.best || 0, gk: p.gkills || 0 })) };
+        acc: accuracy(p), best: p.best || 0, gk: p.gkills || 0 })), awards: awardsOf(ranked) };
     bullets = []; grenades = [];
     events.push({ t: 'matchend', winner: win?.n || '?', wc: win?.c || '#fff', reason });
     console.log(`# fim de partida (${reason}) - vencedor: ${win?.n}`);
@@ -216,25 +237,47 @@ module.exports = function createMatch(wsSend, game) {
     p.shield -= absorbed;
     p.hp = Math.max(0, p.hp - amount + absorbed);
     events.push({ t: 'hit', id: p.id, owner, amount, x: blast ? p.x : projectile.x,
-      y: blast ? p.y : projectile.y, angle: bearing(projectile, p, blast), blast, knife });
+      y: blast ? p.y : projectile.y, angle: bearing(projectile, p, blast), blast, knife, sh: absorbed || undefined });
     if (p.hp) return true;
+    const king = isKing(p), lost = p.streak || 0;   // antes de mexer no placar
     p.alive = false; p.respawn = G.RESPAWN_TIME;
     p.killerId = owner === p.id ? null : owner;
     if (rules.supplies) supplies.drop(p);
     if (bot) p.practiceDeaths++;
     else p.deaths++;
     const k = players.get(owner);
-    p.streak = 0;
+    p.streak = 0; p.revenges = 0;
+    let revenge;
     if (k && k !== p) {
       if (bot) k.practiceKills++;
       else k.kills++;
       k.streak = (k.streak || 0) + 1; k.best = Math.max(k.best || 0, k.streak);
       if (blast) k.gkills = (k.gkills || 0) + 1;
+      if (knife) k.kkills = (k.kkills || 0) + 1;
+      // vingança: abateu alguém que te abateu e ainda não levou o troco (dupla = segunda na mesma vida)
+      k.nemeses ||= new Set(); p.nemeses ||= new Set();
+      if (k.nemeses.delete(p.id)) revenge = k.revenges = (k.revenges || 0) + 1;
+      p.nemeses.add(k.id);
+      if (k === bot && p.sock) say(bot, ['KKKKK', 'FÁCIL!', 'SENTIU?', 'VOLTA PRO TREINO', 'GG EZ'], true);
     }
+    if (p === bot) say(bot, ['VOLTO JÁ', 'FOI SORTE!', 'LAG!', 'AI AI AI', 'ME ESPERA...'], true);
     events.push({ t: 'kill', killer: k?.name || '?', kc: k ? rules.colorOf(k) : '#fff',
-      victim: p.name, vc: rules.colorOf(p), x: p.x, y: p.y, blast, knife });
+      victim: p.name, vc: rules.colorOf(p), x: p.x, y: p.y, blast, knife,
+      revenge, king: king && k && k !== p ? true : undefined, lost: lost >= 3 ? lost : undefined });
     rules.onKill(k, p, { blast, knife: !!knife });
     return true;
+  }
+
+  // líder isolado em abates (a coroa que o cliente desenha usa a mesma regra)
+  function isKing(p) {
+    const score = q => (bot ? q.practiceKills : q.kills) || 0, mine = score(p);
+    return mine > 0 && [...players.values()].every(q => q === p || score(q) < mine);
+  }
+  // Faísca falante (só existe no treino): balão de texto em cima dele
+  function say(who, lines, force = false) {
+    if (!who || (!force && who.sayCd > 0)) return;
+    who.sayCd = 2.5;
+    events.push({ t: 'say', id: who.id, text: lines[Math.floor(Math.random() * lines.length)] });
   }
 
   function explode(g) {
@@ -289,7 +332,16 @@ module.exports = function createMatch(wsSend, game) {
       }
       events.push({ t: 'msg', text: 'Treino • Placar separado' });
     }
-    if (bot) train(bot, [...players.values()].find(p => p !== bot), dt);
+    if (bot) {
+      const human = [...players.values()].find(p => p !== bot);
+      train(bot, human, dt);
+      bot.sayCd = Math.max(0, (bot.sayCd || 0) - dt);
+      // provoca quem fica parado
+      const still = human.alive && human.lastX !== undefined && Math.hypot(human.x - human.lastX, human.y - human.lastY) < 0.01;
+      human.stillT = still ? (human.stillT || 0) + dt : 0;
+      human.lastX = human.x; human.lastY = human.y;
+      if (human.stillT > 5 && bot.alive) { human.stillT = 0; say(bot, ['TÁ DORMINDO?', 'ACORDA!', 'CADÊ VOCÊ?', 'zzz...', 'BORA, PÔ!']); }
+    }
   }
 
   function update(dt) {
