@@ -2,6 +2,30 @@ function roomMenu(enter, exit) {
   const el = id => document.getElementById(id);
   const dialog = el('rooms'), nick = el('nickname'), leave = el('leaveRoom');
   let timer, request, busy = false;
+  // modo e modificadores da sala nova (definidos em shared.js)
+  const G = window.GAME, modeEl = el('roomMode'), modsEl = el('roomMods');
+  for (const m of G.MODES) modeEl.append(new Option(m.name, m.id));
+  for (const m of G.MODS) {
+    const label = document.createElement('label'), box = document.createElement('input');
+    box.type = 'checkbox'; box.value = m.id;
+    label.append(box, m.name);
+    modsEl.append(label);
+  }
+  function syncMode() {
+    const allowed = G.modsFor(modeEl.value);
+    el('modeDesc').textContent = G.modeOf(modeEl.value).desc;
+    for (const box of modsEl.querySelectorAll('input')) {
+      box.disabled = !allowed.includes(box.value);
+      if (box.disabled) box.checked = false;
+      box.parentElement.classList.toggle('off', box.disabled);
+    }
+    localStorage.setItem('pp_mode', modeEl.value);
+  }
+  modeEl.value = G.modeOf(localStorage.getItem('pp_mode')).id;
+  modeEl.onchange = syncMode;
+  syncMode();
+  const chosenGame = () => ({ mode: modeEl.value, mods: [...modsEl.querySelectorAll('input:checked')].map(b => b.value) });
+  const modsText = ids => (ids || []).map(id => (G.MODS.find(m => m.id === id) || {}).name).filter(Boolean).join(', ');
   function open(create) {
     clearInterval(timer); request?.abort();
     el('roomError').textContent = el('err').textContent = '';
@@ -46,7 +70,8 @@ function roomMenu(enter, exit) {
           button.onclick = () => select({ mode: 'join', id: r.id });
           list.append(button);
         }
-        button.querySelector('small').textContent = r.count + (r.count === 1 ? ' jogador' : ' jogadores') + ' · ' + r.map + (r.results ? ' · Votação' : '');
+        button.querySelector('small').textContent = r.count + (r.count === 1 ? ' jogador' : ' jogadores') + ' · ' + (r.mode || 'Todos contra todos') +
+          (r.mods && r.mods.length ? ' (' + modsText(r.mods) + ')' : '') + ' · ' + r.map + (r.results ? ' · Votação' : '');
         old.delete(r.id);
       }
       for (const node of old.values()) node.remove();
@@ -67,7 +92,7 @@ function roomMenu(enter, exit) {
     enter(name, choice);
   }
   el('form').onsubmit = e => { e.preventDefault(); open(true); };
-  el('createRoom').onsubmit = e => { e.preventDefault(); select({ mode: 'create', name: el('roomName').value }); };
+  el('createRoom').onsubmit = e => { e.preventDefault(); select({ mode: 'create', name: el('roomName').value, game: chosenGame() }); };
   el('browse').onclick = () => open(false);
   el('refresh').onclick = refresh;
   el('newRoom').onclick = () => open(true);
