@@ -5,11 +5,15 @@ module.exports = function horde(G, players, spawn, damage, emit) {
   const cell = p => Math.floor(p.y / 16) * W + Math.floor(p.x / 16);
   const center = i => ({x: i % W * 16 + 8, y: Math.floor(i/W)*16 + 8});
   const next = new Int16Array(size), targets = new Array(size);
-  let wave, rest, queued, serial, cooldown, refresh;
+  let wave, rest, queued, serial, cooldown, refresh, boost;
+  // Cada jogador a mais na partida deixa a horda 45% mais difícil: mais zumbis, com mais vida
+  // e mordida mais forte. O fator é fixado no começo de cada onda.
+  const PER_PLAYER = 0.45;
+  const difficulty = n => 1 + PER_PLAYER * Math.max(0, n - 1);
   function reset() {
     mobs.clear();
     wave = queued = serial = cooldown = refresh = 0;
-    rest = 4;
+    rest = 4; boost = 1;
   }
   reset();
   function route(live) {
@@ -36,7 +40,7 @@ module.exports = function horde(G, players, spawn, damage, emit) {
     const choices=open.length?open:pool;
     const pos=choices[Math.floor(Math.random()*choices.length)];
     const kind=wave%3===0 && !queued ? 2 : wave>=2 && -serial%4===1 ? 1 : 0;
-    const hp=[48,32,180][kind]+wave*6;
+    const hp=Math.round(([48,32,180][kind]+wave*6)*boost);
     const id=--serial;
     mobs.set(id,{...pos,id,kind,hp,max:hp,alive:true,shield:0,cd:0,a:0,
       name:['Zumbi','Corredor','Brutamontes'][kind],color:'#aaca62'});
@@ -58,8 +62,9 @@ module.exports = function horde(G, players, spawn, damage, emit) {
       rest=Math.max(0,rest-dt);
       if(rest) return;
       wave++;
-      queued=3+wave*2+2*(live.length-1);
-      emit({t:'msg',text:'ONDA '+wave+' • '+queued+' infectados'});
+      boost=difficulty(players.size);
+      queued=Math.round((3+wave*2)*boost);
+      emit({t:'msg',text:'ONDA '+wave+' • '+queued+' infectados'+(boost>1?' • dificuldade +'+Math.round((boost-1)*100)+'%':'')});
       cooldown=refresh=0;
     }
     if(queued && mobs.size<32 && (cooldown-=dt)<=0) {
@@ -75,7 +80,7 @@ module.exports = function horde(G, players, spawn, damage, emit) {
         z.a=Math.atan2(dy,dx);
         if(z.cd<=0 && !p.jump) {
           z.cd=.85;
-          damage(p,{owner:z.id,x:z.x,y:z.y,knife:true,vx:dx,vy:dy},z.kind===2?32:12+wave);
+          damage(p,{owner:z.id,x:z.x,y:z.y,knife:true,vx:dx,vy:dy},Math.round((z.kind===2?32:12+wave)*boost));
         }
         continue;
       }
@@ -90,6 +95,6 @@ module.exports = function horde(G, players, spawn, damage, emit) {
       if(!G.boxHitsWall(z.x,y,4)) z.y=y;
     }
   }
-  return {mobs,reset,tick,state:()=>({wave,rest:Math.ceil(rest),left:queued+mobs.size,
+  return {mobs,reset,tick,difficulty,state:()=>({wave,rest:Math.ceil(rest),left:queued+mobs.size,boost:Math.round((boost-1)*100),
     list:Array.from(mobs.values(),z=>[z.id,Math.round(z.x),Math.round(z.y),z.kind,Math.ceil(100*z.hp/z.max),Math.round(z.a*100),z.cd>.63])})};
 };

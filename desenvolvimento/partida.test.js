@@ -92,12 +92,12 @@ test('todos os mapas: bases, nascimentos por lado, itens e faixas válidos', t =
   });
 });
 
-test('sala criada no mapa escolhido; mapa inválido volta para a Arena', () => {
+test('sala criada no mapa escolhido; mapa inválido volta para o primeiro (Velho Oeste)', () => {
   const open = game => createMatch(() => {}, game).info();
-  assert.equal(open({ map: 4 }).map, 'Mercado');
-  assert.equal(open({ map: 5, mode: 'bandeira' }).map, 'Estacionamento');
-  assert.equal(open({ map: 42 }).map, 'Arena');
-  assert.equal(open(undefined).map, 'Arena');
+  assert.equal(open({ map: 4 }).map, 'Porto');
+  assert.equal(open({ map: 5, mode: 'bandeira' }).map, 'Parque');
+  assert.equal(open({ map: 42 }).map, 'Velho Oeste');
+  assert.equal(open(undefined).map, 'Velho Oeste');
 });
 
 test('treino solo respeita o mapa escolhido', () => {

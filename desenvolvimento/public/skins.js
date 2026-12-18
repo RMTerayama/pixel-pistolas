@@ -95,6 +95,9 @@
       }
     };
     foot(4, 28 - lUp); foot(10, 28 - rUp);
+    // Costuras e volume nas pernas preservam a cor escolhida.
+    R(5, 24, 1, 3 - lUp, sh(pc, 0.58)); R(11, 24, 1, 3 - rUp, sh(pc, 1.18));
+    P(6, 26 - lUp, sh(pc, 0.9)); P(12, 26 - rUp, sh(pc, 0.85));
     // cinto
     R(4, 23, 10, 1, '#2a2018'); P(9, 23, '#d4b04a');
     // braço de trás
@@ -123,6 +126,7 @@
     R(4, 4, 10, 10, skin); P(4, 4, null); P(13, 4, null); P(4, 13, null); P(13, 13, null);
     R(4, 5, 1, 8, skS); R(5, 13, 8, 1, skS);
     P(6, 8, skD); P(6, 9, skD); P(7, 9, skS);                  // orelha
+    P(8, 6, sh(skin, 1.08)); P(9, 6, sh(skin, 1.08)); P(8, 12, skS);
     P(14, 9, skS); P(14, 10, skD);                             // nariz
     P(11, 8, '#ffffff'); P(11, 9, '#ffffff'); P(12, 8, '#1a1418'); P(12, 9, '#1a1418'); // olho
     P(11, 7, hD); P(12, 7, hD);                                // sobrancelha
@@ -180,20 +184,172 @@
       case 7: P(6, 11, '#f1c40f'); break;
     }
 
-    // monta o canvas com contorno
-    const c = document.createElement('canvas'); c.width = SW; c.height = SH;
-    const g = c.getContext('2d'); const img = g.createImageData(SW, SH); const d = img.data;
-    const at = (x, y) => (x < 0 || y < 0 || x >= IW || y >= IH) ? null : px[y * IW + (flip ? IW - 1 - x : x)];
-    for (let y = -1; y <= IH; y++) for (let x = -1; x <= IW; x++) {
+    return assemble(px, IW, IH, flip, flash);
+  }
+  // Monta o canvas com o contorno escuro de 1 pixel (o mesmo para gente e zumbi).
+  function assemble(px, iw, ih, flip, flash) {
+    const c = document.createElement('canvas'); c.width = iw + 2; c.height = ih + 2;
+    const g = c.getContext('2d'); const img = g.createImageData(iw + 2, ih + 2); const d = img.data;
+    const at = (x, y) => (x < 0 || y < 0 || x >= iw || y >= ih) ? null : px[y * iw + (flip ? iw - 1 - x : x)];
+    for (let y = -1; y <= ih; y++) for (let x = -1; x <= iw; x++) {
       let col = at(x, y);
       if (!col && (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1))) col = flash ? [255, 255, 255] : [18, 14, 26];
       if (!col) continue;
       if (flash) col = [255, 255, 255];
-      const i = ((y + 1) * SW + (x + 1)) * 4;
+      const i = ((y + 1) * (iw + 2) + (x + 1)) * 4;
       d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
     }
     g.putImageData(img, 0, 0);
     return c;
+  }
+  // Grade de pixels com os mesmos atalhos do personagem.
+  function grid(iw, ih) {
+    const px = new Array(iw * ih).fill(null);
+    const P = (x, y, c) => { if (x >= 0 && y >= 0 && x < iw && y < ih && c) px[y * iw + x] = Array.isArray(c) ? c : RGB(c); };
+    const R = (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) P(x + i, y + j, c); };
+    return { px, P, R };
+  }
+
+  // ---------- zumbis (mesma grade, contorno e luz dos personagens) ----------
+  // kind 0 Zumbi, 1 Corredor, 2 Brutamontes. v (0-3) varia roupa e cabelo. frame: 0/1/2 andando, 3 mordendo.
+  const ROT = { blood: '#8e2430', bloodD: '#5e1620', dark: '#2a1a26', bone: '#e8e0c4', eye: '#ffe36a', eyeR: '#ff4d3d' };
+  const ZSHIRT = ['#5a7aa0', '#a0524a', '#b8a272', '#5e8455'];
+  const ZHAIR = ['#3a3030', '#6b5a3a', '#8a8a80', '#4a2e22'];
+  function buildWalker(kind, v, frame, flip, flash) {
+    const { px, P, R } = grid(IW, IH);
+    const runner = kind === 1;
+    const skin = runner ? '#c2b47a' : '#8fb86a', skS = sh(skin, 0.82), skD = sh(skin, 0.64), skL = sh(skin, 1.12);
+    const cloth = runner ? ['#d9822b', '#c4562f', '#7a8a3a', '#2f8f8a'][v] : ZSHIRT[v];
+    const cD = sh(cloth, 0.68), cDD = sh(cloth, 0.48), cL = sh(cloth, 1.15);
+    const pants = runner ? '#30303c' : ['#3d4a63', '#4a3f35', '#3c4436', '#55505e'][v], pD = sh(pants, 0.7);
+    const hair = ZHAIR[v], hairD = sh(hair, 0.7);
+    const bite = frame === 3, lean = runner || bite ? 1 : 0;      // corredor e mordida inclinam para a frente
+    const sway = frame === 1 ? 1 : frame === 2 ? -1 : 0;
+    // braço de trás estendido (mais escuro)
+    const ay = (bite ? 14 : 16) - (frame === 2 ? 1 : 0);
+    R(8 + lean, ay, 6, 2, sh(cloth, 0.45)); R(14 + lean, ay, 3, 2, skD); P(17, ay + (bite ? 0 : 1), skD);
+    // pernas arrastadas: uma passada curta e outra que fica para trás
+    const lUp = frame === 1 ? 1 : 0, rUp = frame === 2 ? 1 : 0;
+    R(5, 24, 3, 4 - lUp, pD); R(10, 24, 3, 4 - rUp, pants);
+    if (runner) { R(5, 26 - lUp, 3, 2, skS); R(10, 26 - rUp, 3, 2, skin); }      // bermuda: canela de fora
+    else { P(11, 25 - rUp, skS); P(12, 25 - rUp, skD); }                          // rasgo no joelho
+    const foot = (x, y, bare) => {
+      if (bare) { R(x, y, 4, 2, skS); P(x + 3, y, skin); P(x, y + 1, skD); }
+      else { R(x, y, 4, 2, '#3a2c26'); P(x + 3, y, '#5a463a'); P(x + 1, y + 1, '#241a18'); }
+    };
+    foot(4, 28 - lUp, v === 3 && !runner); foot(10, 28 - rUp, false);
+    R(4, 23, 10, 1, '#2a2018');
+    // tronco rasgado
+    R(4 + lean, 15, 10, 8, cloth); R(4 + lean, 15, 1, 8, cD); R(5 + lean, 15, 8, 1, cL);
+    for (let x = 4; x < 14; x += 2) P(x + lean, 22, x % 4 ? cD : null);           // barra esfarrapada
+    P(7 + lean, 18, skS); P(8 + lean, 18, skD); P(8 + lean, 19, skS);             // buraco na roupa
+    P(11 + lean, 20, ROT.blood); P(12 + lean, 20, ROT.bloodD); P(11 + lean, 21, ROT.bloodD); P(6 + lean, 16, ROT.blood);
+    if (runner) {                                                                // capuz caído nas costas
+      R(2 + lean, 12, 3, 4, cD); R(3 + lean, 15, 3, 2, cDD); P(9 + lean, 16, '#e8e8e8'); P(9 + lean, 17, '#e8e8e8');
+    } else if (v === 1) { R(9 + lean, 15, 2, 8, cDD); P(9 + lean, 18, '#c9b98a'); } // camisa social aberta
+    else if (v === 2) { for (let y = 16; y <= 21; y += 2) R(4 + lean, y, 10, 1, cD); } // listrada desbotada
+    // pescoço e cabeça (cabeça pendendo para a frente)
+    const hx = 4 + lean, hy = 4 + lean;
+    R(hx + 4, hy + 10, 3, 1, skD);
+    R(hx, hy, 10, 10, skin); P(hx, hy, null); P(hx + 9, hy, null); P(hx, hy + 9, null); P(hx + 9, hy + 9, null);
+    R(hx, hy + 1, 1, 8, skS); R(hx + 1, hy + 9, 8, 1, skS);
+    P(hx + 4, hy + 2, skL); P(hx + 5, hy + 2, skL);
+    P(hx + 2, hy + 4, skD); P(hx + 2, hy + 5, skD); P(hx + 3, hy + 5, skS);          // orelha mordida
+    P(hx + 3, hy + 2, skD); P(hx + 2, hy + 7, skD); P(hx + 4, hy + 8, skS);          // manchas
+    R(hx + 6, hy + 3, 3, 3, ROT.dark);                                             // olheira funda
+    P(hx + 7, hy + 4, v % 2 ? ROT.eyeR : ROT.eye); P(hx + 8, hy + 4, v % 2 ? '#ffb0a0' : '#fff6c0');
+    R(hx + 6, hy + 2, 3, 1, skD);                                                  // sobrancelha caída
+    P(hx + 10, hy + 5, skS); P(hx + 10, hy + 6, skD);                              // nariz
+    // boca aberta com dentes; na mordida abre mais
+    const open = bite ? 3 : 2;
+    R(hx + 6, hy + 7, 4, open, ROT.dark); P(hx + 7, hy + 7, ROT.bone); P(hx + 9, hy + 7, ROT.bone); P(hx + 8, hy + 6 + open, ROT.bone);
+    P(hx + 6, hy + 8 + open - 1, ROT.blood); P(hx + 6, hy + 9 + open - 1, ROT.bloodD);
+    // cabelo ralo e desgrenhado
+    R(hx, hy - 1, 6, 2, hair); P(hx + 6, hy - 1, hair); P(hx + 2, hy - 2, hair); P(hx + 5, hy - 2, hairD);
+    R(hx, hy + 1, 2, 3, hair); P(hx + 1, hy + 4, hairD); P(hx + 8, hy - 1, hairD);
+    if (v === 2) { R(hx + 3, hy - 1, 4, 1, skS); P(hx + 4, hy, skL); }             // careca no topo
+    // braço da frente estendido com mão de dedos abertos
+    const fy = (bite ? 15 : 18) + (sway > 0 ? -1 : 0);
+    R(10 + lean, fy, 3, 2, cloth); R(10 + lean, fy + 1, 3, 1, cD);
+    R(13 + lean, fy, 3, 2, skin); R(13 + lean, fy + 1, 3, 1, skS);
+    P(16 + lean, fy - 1, skin); P(16 + lean, fy + 1, skS); P(17, fy, skin);
+    P(14 + lean, fy, ROT.blood);
+    return assemble(px, IW, IH, flip, flash);
+  }
+  // Brutamontes: grade maior (24x38) na mesma densidade de pixels, curvado, sem camisa e com macacão.
+  const BW = 24, BH = 38;
+  function buildBrute(v, frame, flip, flash) {
+    const { px, P, R } = grid(BW, BH);
+    const skin = '#a291c8', skS = sh(skin, 0.82), skD = sh(skin, 0.64), skL = sh(skin, 1.14), line = sh(skin, 0.42);
+    const over = ['#3f5a7a', '#5a4a3a', '#4a5a3a', '#5a3a4a'][v], oD = sh(over, 0.68), oL = sh(over, 1.2);
+    const bite = frame === 3, lUp = frame === 1 ? 1 : 0, rUp = frame === 2 ? 1 : 0;
+    const swing = frame === 1 ? 1 : frame === 2 ? -1 : 0;
+    // Braço comprido de gorila: ombro, antebraço grosso e punho perto do joelho.
+    // Na mordida os dois braços sobem para a frente.
+    const arm = (sx, sy, c, cS, cD, front) => {
+      if (bite) {
+        sx -= 4;
+        R(sx, sy, 7, 4, c); R(sx, sy + 3, 7, 1, cS); R(sx + 7, sy - 1, 4, 5, c); R(sx + 7, sy + 3, 4, 1, cD);
+        if (front) { P(sx + 10, sy, cS); P(sx + 10, sy + 2, cS); R(sx, sy - 1, 6, 1, line); }
+        return;
+      }
+      R(sx, sy, 4, 6, c); R(sx + 3, sy, 1, 6, cS);                                  // braço
+      R(sx + 1 + swing, sy + 6, 4, 6, c); R(sx + 4 + swing, sy + 6, 1, 6, cS);      // antebraço
+      R(sx + swing, sy + 12, 6, 4, c); R(sx + swing, sy + 15, 6, 1, cD);            // punho fechado
+      if (front) { P(sx + 2 + swing, sy + 13, cS); P(sx + 4 + swing, sy + 13, cS); R(sx - 1, sy, 1, 11, line); }
+    };
+    // braço de trás (mais escuro, atrás do corpo)
+    arm(14, 14, skD, sh(skin, 0.55), sh(skin, 0.48), false);
+    // pernas grossas e botas
+    R(6, 29, 5, 6 - lUp, oD); R(13, 29, 5, 6 - rUp, over);
+    for (const [x, up] of [[5, lUp], [12, rUp]]) { R(x, 35 - up, 7, 3, '#2a2220'); R(x, 35 - up, 7, 1, '#4a3a32'); P(x + 6, 36 - up, '#5a4a40'); }
+    P(15, 31 - rUp, skS); P(16, 31 - rUp, skD);                                     // joelho rasgado
+    // tronco largo com ombros arredondados e corcunda
+    R(4, 15, 15, 14, skin); R(5, 14, 13, 1, skin); R(4, 15, 2, 14, skS); R(6, 14, 11, 1, skL);
+    R(3, 16, 1, 9, skS); R(2, 18, 1, 5, skD);                                       // costas curvadas
+    R(7, 19, 9, 1, skS); P(10, 18, skD); P(14, 18, skD);                            // peitoral
+    for (let x = 7; x < 16; x += 2) P(x, 16, line);                                 // costura
+    R(5, 22, 14, 7, over); R(5, 22, 14, 1, oL); R(5, 28, 14, 1, oD);
+    R(7, 14, 2, 9, over); R(14, 14, 2, 9, over); P(7, 21, '#d8c060'); P(14, 21, '#d8c060');   // alças e botões
+    R(9, 24, 4, 3, oD); P(10, 25, over);                                            // bolso
+    P(12, 23, ROT.blood); P(13, 23, ROT.bloodD); P(9, 17, ROT.blood); P(10, 17, ROT.bloodD);
+    // cabeça pequena, enfiada nos ombros e para a frente, separada por sombra
+    const hx = 12, hy = bite ? 7 : 6;
+    R(hx - 1, hy + 8, 8, 2, skD);                                                   // sombra do queixo no pescoço
+    R(hx, hy, 9, 9, skin); P(hx, hy, null); P(hx + 8, hy, null); P(hx, hy + 8, null); P(hx + 8, hy + 8, null);
+    R(hx, hy + 1, 1, 7, skS); R(hx + 1, hy + 8, 7, 1, skS); R(hx + 2, hy, 5, 1, skL);
+    R(hx + 1, hy - 1, 5, 1, '#3a2e3e'); P(hx + 3, hy - 2, '#3a2e3e'); P(hx + 6, hy - 1, '#3a2e3e');   // tufos de cabelo
+    for (let y = hy + 1; y < hy + 7; y += 2) P(hx + 3, y, line); R(hx + 2, hy + 2, 3, 1, line);       // cicatriz com pontos
+    R(hx + 5, hy + 3, 3, 2, ROT.dark); P(hx + 6, hy + 3, ROT.eyeR); P(hx + 7, hy + 3, '#ffb0a0');
+    R(hx + 4, hy + 2, 5, 1, skD);                                                   // testa franzida
+    P(hx + 9, hy + 4, skS); P(hx + 9, hy + 5, skD);                                 // nariz
+    const open = bite ? 3 : 2;
+    R(hx + 4, hy + 6, 5, open, ROT.dark); P(hx + 5, hy + 6, ROT.bone); P(hx + 7, hy + 6, ROT.bone); P(hx + 6, hy + 5 + open, ROT.bone);
+    P(hx + 4, hy + 6 + open, ROT.blood);
+    // braço da frente
+    arm(16, 15, skin, skS, skD, true);
+    P(18, 20, ROT.blood);
+    return assemble(px, BW, BH, flip, flash);
+  }
+  function zombieSprite(kind, v, frame, flip, flash) {
+    const key = 'z' + kind + v + frame + (flip ? 'f' : '') + (flash ? 'w' : '');
+    let c = cache.get(key);
+    if (!c) { if (cache.size > 600) cache.clear(); c = kind === 2 ? buildBrute(v, frame, flip, flash) : buildWalker(kind, v, frame, flip, flash); cache.set(key, c); }
+    return c;
+  }
+  // Desenha o zumbi com os pés em (x, y+7), como os personagens.
+  function drawZombie(ctx, z, x, y, o) {
+    const c = zombieSprite(z.kind, z.v, o.frame, o.flip, false);
+    const w = c.width / 2, h = c.height / 2;
+    const prev = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(c, Math.round(x - w / 2), Math.round(y + 7 - h), w, h);
+    if (o.flash > 0) {
+      const ga = ctx.globalAlpha; ctx.globalAlpha = ga * Math.min(1, o.flash * 8);
+      ctx.drawImage(zombieSprite(z.kind, z.v, o.frame, o.flip, true), Math.round(x - w / 2), Math.round(y + 7 - h), w, h);
+      ctx.globalAlpha = ga;
+    }
+    ctx.imageSmoothingEnabled = prev;
+    return h;
   }
   const cache = new Map();
   function sprite(sk, color, frame, flip, flash, team = '') {
@@ -300,5 +456,6 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildEditor); else buildEditor();
 
-  window.SKINS = { draw, current: () => ({ skin: mySkin.slice(), color: myColor }), COLORS, OPTIONS };
+  window.SKINS = { draw, zombie: drawZombie, tone: p => SKIN_TONES[norm(p.sk, p.id)[0]],
+    current: () => ({ skin: mySkin.slice(), color: myColor }), COLORS, OPTIONS };
 })();

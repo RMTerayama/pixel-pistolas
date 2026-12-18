@@ -14,7 +14,7 @@ function room(n = 3, mods = ['umtiro']) {
   const ps = [];
   for (let i = 0; i < n; i++) ps.push(match.join({ name: 'J' + i }, { id: i }));
   const tick = (dt = 1 / 60) => match.tick(dt, Date.now());
-  // a abate b numa faixa livre da Arena (renasce os dois e tira a proteção)
+  // a abate b numa faixa livre do mapa inicial (Velho Oeste) (renasce os dois e tira a proteção)
   function kill(a, b) {
     for (const p of [a, b]) if (!p.alive) { p.respawn = 0; tick(); }
     ps.forEach((p, i) => { p.spawnProt = 0; p.idle = false; if (p !== a && p !== b) Object.assign(p, { x: 400 + i * 40, y: 40 }); });

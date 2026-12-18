@@ -94,6 +94,7 @@ O modo e os modificadores ficam fixos na sala. Se você estiver sozinho, treina 
 | Corrida armamentista | Cada abate troca sua arma: pistola, escopeta, SMG, ricochete, precisão e por fim a faca. Munição infinita e sem caixas. Morrer por faca faz voltar uma arma; abate de granada não conta | Abate com a faca |
 | Eliminação | Ninguém renasce na rodada (3 s de preparação, até 90 s de rodada). Se o tempo acabar, vence o time com mais vida somada. Quem entra no meio espera a próxima rodada | 4 rodadas |
 | Captura de bandeira | Leve a bandeira inimiga até a sua base com a sua em casa. Quem carrega fica 20% mais lento e sem arrancada. A bandeira cai quando o portador morre; um aliado a devolve encostando nela, ou ela volta sozinha em 10 s | 3 capturas ou 8 min |
+| Horda zumbi | Todos juntos contra ondas de zumbis (Zumbi, Corredor e Brutamontes). Quem cai volta na onda seguinte. **Cada jogador a mais deixa a horda 45% mais difícil**: mais zumbis, com mais vida e mordida mais forte | Sobreviver a 10 ondas |
 
 **Nos modos com times:**
 - A divisão é automática. Quem entra vai para o time menor, e quem reconecta volta para o mesmo time.
@@ -114,7 +115,20 @@ Na Corrida armamentista só valem **Um tiro mata** e **Vida baixa**, porque o mo
 
 ## Mapas
 
-Todos têm 40 × 24 tiles: Arena, Corredores, Pátio, Fortaleza, Mercado e Estacionamento.
+Todos têm 40 × 24 tiles e são lugares temáticos, com cenário e bichos próprios:
+
+| Mapa | Lugar |
+|---|---|
+| **Velho Oeste** | Rua de terra com saloon, delegacia do xerife, poço no meio, carroças, barris, fardos de feno e cactos. |
+| **Estação** | Dois trilhos com vagões e uma locomotiva parados, plataforma com pilares, bancos, bancas de jornal e a bilheteria. |
+| **Praia** | Mar raso em cima (dá para andar), barcos e pedras, guarda-sóis, coqueiros, castelos de areia, torre do salva-vidas, quiosques e calçadão. |
+| **Cemitério** | À noite: capela, cripta, estátua de anjo no cruzamento, lápides, túmulos com velas, árvores secas e abóboras. |
+| **Porto** | Contêineres coloridos, guindaste, caixas de madeira, tambores, barreiras e uma avenida de asfalto. |
+| **Parque** | Parque de diversões: carrossel no centro, roda-gigante, tenda de circo, barracas, xícaras e carrinhos de balão. |
+| **Fazenda** | Celeiro, plantações, cercas e galinhas. |
+| **Cidade** | Prédios, ruas com faixa e carros estacionados. |
+
+Os seis primeiros são espelhados: o lado vermelho (esquerda) é igual ao azul (direita).
 
 Elementos de todo mapa:
 

@@ -40,8 +40,11 @@ Não há dependências externas: o servidor HTTP e o WebSocket (RFC 6455) são i
 | `shared.js` | Código comum a Node e navegador: constantes, bits de entrada, armas, faca, **mapas**, **modos**, **modificadores**, times, `step()` (física) e `loadMap()`. |
 | `game.js` | Rede, predição, reconciliação, interpolação, entrada (teclado e mouse), desenho do mapa, jogadores, bandeiras, zona, HUD e placar (Tab), e sons básicos. |
 | `visuals.js` | Efeitos (partículas, marcas no chão, anúncios), painel da partida, tela de resultado, votação de mapa e emotes. Exposto em `window.FX`; um erro nele não derruba o jogo. |
-| `skins.js` | Personagens: opções, normalização e migração do visual, desenho dos sprites com cache e editor da tela inicial. Exposto em `window.SKINS`. |
+| `skins.js` | Personagens e zumbis: opções, normalização e migração do visual, desenho dos sprites com cache (mesma grade de meio pixel, contorno e animação para os dois) e editor da tela inicial. Exposto em `window.SKINS` (`draw`, `zombie`, `tone`). |
+| `painel.js` | Preferências, radar e a lista de zumbis da horda para desenhar (`Painel.enemies` devolve `{y, draw}`; o `game.js` ordena zumbis e jogadores pela altura na tela). |
 | `action.js` | Sons posicionais de ação (recarga, granada, passos, faca) via WebAudio. |
+| `temas.js` | Pintura dos mapas temáticos (Velho Oeste, Estação, Praia, Cemitério, Porto, Parque): chão, parede e cada objeto. Também o clima de cada lugar (`look`: escuridão, cor da luz e das partículas) e os pontos de luz dos objetos (`lights`), usados pela iluminação de `visuals.js`. Exposto em `Temas`; carregado antes de `ambiente.js`. |
+| `ambiente.js` | Camada de cenário: chama `Temas.paint` (ou pinta Fazenda e Cidade), miniaturas dos mapas e os bichos que fogem dos jogadores. |
 | `rooms.js` | Diálogos de criar e entrar em sala: mapa inicial, modo, modificadores, lista de salas. |
 | `index.html` | Tela inicial, controles, diálogos e ordem de carga dos scripts. |
 
@@ -82,7 +85,7 @@ Todas as mensagens são JSON com o campo `t`.
 | `ping` | `ts` | A cada segundo. |
 | `err` | `msg` | Erro de JavaScript no navegador; aparece no console do servidor como `[erro no navegador de ...]`. |
 
-`game = {mode, mods, map}` é validado por `modos.normalize`. Um modo desconhecido vira `ffa`, modificadores não permitidos são descartados e um mapa inválido vira 0 (Arena).
+`game = {mode, mods, map}` é validado por `modos.normalize`. Um modo desconhecido vira `ffa`, modificadores não permitidos são descartados e um mapa inválido vira 0 (Velho Oeste).
 
 ### Servidor → cliente
 
@@ -141,7 +144,15 @@ Todas as mensagens são JSON com o campo `t`.
 
 ## 4. Mapas
 
-Os mapas ficam em `C.MAPS` (`shared.js`). **A Arena é sempre o índice 0, e mapas novos entram no fim da lista**, porque salas e votos guardam o índice.
+Os mapas ficam em `C.MAPS` (`shared.js`). **Mapas novos entram no fim da lista**, porque salas e votos guardam o índice. O índice 0 (Velho Oeste) é o padrão para salas sem mapa.
+
+Cada mapa é montado por `place(name, theme, {blocks, props, lanes, ...pontos})` sobre uma grade de borda fechada:
+
+- `blocks`: retângulos `[x, y, w, h]` de parede no estilo do tema (cerca, tijolo, rocha, sebe...).
+- `props`: objetos `[x, y, w, h, tipo]`. Bloqueiam como parede e o cliente desenha cada um inteiro (`temas.js`). Se uma granada abrir qualquer tile do objeto, ele some do desenho até reconstruir.
+- `mirror(lista)` copia a metade esquerda para a direita, para os dois lados ficarem iguais.
+- Os nascimentos são fixos (`SPAWNS`, 5 de cada lado); `place` recusa obstáculo em cima de um nascimento.
+- `theme` escolhe o desenho; `sea` (Praia) diz até que linha o chão é mar raso.
 
 | Campo | Regra |
 |---|---|
@@ -151,7 +162,7 @@ Os mapas ficam em `C.MAPS` (`shared.js`). **A Arena é sempre o índice 0, e map
 | `pickups` | 5 posições: 4 curas e, **por último, o raio** de tiro rápido |
 | `bases` | `[vermelha, azul]`; a vermelha na metade esquerda e a azul na direita |
 | `sites` | Cerca de 10 pontos de entrega das caixas, com 7 px livres em volta |
-| `lanes` | Opcional. `{rows: [[a, b]...], cols: [[a, b]...]}`: faixas de rua desenhadas no chão (linha na primeira e na última linha/coluna de cada par). Sem `lanes`, vale o padrão da Arena (linhas 11–12, colunas 19–20). |
+| `lanes` | `{rows: [[a, b]...], cols: [[a, b]...]}`: caminhos desenhados no chão (rua, trilho, calçadão, trilha de cascalho). Padrão: linhas 11–12 e colunas 19–20. |
 
 As coordenadas estão em tiles. `loadMap()` passa zones, pickups, sites e bases por `snapFloor` (chão mais próximo) e expõe `G.ZONES`, `G.PICKUPS`, `G.SITES`, `G.BASES` e `G.LANES`. A troca de mapa reaproveita o mesmo array `MAP`, então quem guardou a referência continua vendo o mapa certo. As paredes quebradas são devolvidas antes da troca (`walls.reset()`).
 
@@ -229,7 +240,8 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `faca.test.js` | Alcance, arco, recarga, abate e esquiva da faca |
 | `lobby.test.js` | Salas independentes, treino, fechamento, retomada |
 | `modos.test.js` | Validação de `game`; treino solo; times (divisão, fogo amigo, vitória, rebalanceamento); domínio; corrida; eliminação; bandeira; modificadores |
-| `partida.test.js` | Formato e conectividade de todos os mapas; bases, nascimentos por lado e itens; mapa inicial e retorno à Arena; treino no mapa escolhido; votação com todos os outros mapas; bandeira e eliminação em cada mapa |
+| `partida.test.js` | Formato e conectividade de todos os mapas; bases, nascimentos por lado e itens; mapa inicial e retorno ao primeiro mapa; treino no mapa escolhido; votação com todos os outros mapas; bandeira e eliminação em cada mapa |
+| `temas.test.js` | Todo mapa tem tema, nomes únicos, cada objeto tem desenho e a pintura cobre o mapa, também com parede quebrada |
 | `skins.test.js` | Eixos e limites; migração do visual antigo; normalização e sorteio |
 | `zoeira.test.js` | Vingança e vingança dupla; derrubar o rei; sequência perdida; escudo no `hit`; prêmios do vexame; falas da Faísca; dorminhoco; horda sem vingança nem rei para monstros |
 

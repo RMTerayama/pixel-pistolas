@@ -59,7 +59,7 @@ test('ricochete reflete duas vezes e para na terceira parede', () => {
   const b = { x: 17, y: 24, vx: -360, vy: 0, bounces: 2 };
   assert(advance(b, 0.005, []));
   assert.equal(b.vx, 360);
-  b.x = 303;
+  b.x = 159;
   assert(advance(b, 0.005, []));
   assert.equal(b.vx, -360);
   b.x = 17;

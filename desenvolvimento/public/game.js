@@ -574,7 +574,8 @@ function drawPlayer(p, t) {
     ctx.beginPath(); ctx.ellipse(px, py + 6, 7, 3, 0, 0, Math.PI * 2); ctx.stroke();
   }
   // sombra (fica no chão; diminui durante o pulo)
-  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(px - 5 + (jz > 5 ? 2 : 0), py + 5, 10 - (jz > 5 ? 4 : 0), 2);
+  ctx.fillStyle = 'rgba(0,0,0,.35)';
+  { const k = jz > 5 ? 2 : 0; ctx.fillRect(px - 4 + k, py + 4, 8 - 2 * k, 1); ctx.fillRect(px - 5 + k, py + 5, 10 - 2 * k, 2); }
   const bob = window.FX && FX.bobOf ? FX.bobOf(p.id, t) : 0;   // dancinha (emote)
   ctx.save(); ctx.translate(0, -Math.round(jz + bob));
   const step = jz ? 1 : moving ? (Math.floor(t * 8) % 2) : 0;
@@ -592,32 +593,40 @@ function drawPlayer(p, t) {
   const carried = (mode().fl || []).findIndex(f => f[2] === p.id);
   if (carried >= 0) drawFlag(px - 6, py + 2, G.TEAMS[carried].color, t);
   const slash = slashes.get(p.id);
-  if (slash && slash.life > 0) { drawSlash(px, py, a, slash); drawTag(p, px, py, isMe); ctx.restore(); ctx.globalAlpha = 1; return; }
+  if (slash && slash.life > 0) { drawSlash(px, py, a, slash, p); drawTag(p, px, py, isMe); ctx.restore(); ctx.globalAlpha = 1; return; }
   ctx.save(); ctx.translate(px, py); ctx.rotate(a); if (flip) ctx.scale(1, -1);
   if (!Painel.prefs.lightFx && recoil.has(p.id)) {
     const kick = Math.max(0,1-(performance.now()-recoil.get(p.id))/115);
     if(!kick) recoil.delete(p.id);
     ctx.translate(-kick*2,0);ctx.rotate(-kick*.17);
   }
-  ctx.fillStyle = '#f2c79a'; ctx.fillRect(3, -1, 2, 2);
-  if (p.kf) {                            // só faca (modificador ou fim da corrida)
-    ctx.fillStyle = '#5a3a22'; ctx.fillRect(5, -1, 3, 2);
-    ctx.fillStyle = '#2b2b33'; ctx.fillRect(8, -2, 1, 4);
-    ctx.fillStyle = '#c9d3df'; ctx.fillRect(9, -1, 5, 2);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(9, -1, 4, 1);
+  // Braço: manga na cor da roupa e mão no tom de pele do personagem.
+  const hand = window.SKINS && SKINS.tone ? SKINS.tone(p) : '#d5a47d';
+  ctx.fillStyle = '#352c31'; ctx.fillRect(-1, -2, 7, 4);
+  ctx.fillStyle = shade(p.c || '#888888', 0.8); ctx.fillRect(0, -1, 3, 2);
+  ctx.fillStyle = hand; ctx.fillRect(3, -1, 3, 2);
+  ctx.fillStyle = shade(hand, 0.8); ctx.fillRect(3, 0, 3, 1);
+  if (p.kf) {
+    ctx.fillStyle = '#281d1c'; ctx.fillRect(5, -2, 4, 4);
+    ctx.fillStyle = '#805539'; ctx.fillRect(5, -1, 3, 2);
+    ctx.fillStyle = '#555865'; ctx.fillRect(8, -3, 1, 5);
+    ctx.fillStyle = '#8f9dad'; ctx.fillRect(9, -2, 5, 3);
+    ctx.fillStyle = '#edf5fa'; ctx.fillRect(9, -2, 4, 1);
+    ctx.fillStyle = '#d1dce5'; ctx.fillRect(14, -2, 1, 2);
   } else {
-  ctx.fillStyle = '#333'; ctx.fillRect(4, -2, 6, 2); ctx.fillRect(5, 0, 2, 2);
-  ctx.fillStyle = '#777'; ctx.fillRect(4, -2, 6, 1);
-  }
-  if (p.gun && !p.kf) {
-    ctx.fillStyle = G.GUNS[p.gun].color;
-    ctx.fillRect(4, -2, [0,8,6,11,7,10,6,9,7,8][p.gun], 2);
-    if(p.gun===7) ctx.fillRect(10,-6,1,10);
-    if(p.gun===8) ctx.fillRect(4,2,7,2);
-    if(p.gun===9) ctx.fillRect(8,-3,3,4);
-    if(p.gun===5) ctx.fillRect(7,0,3,3);
-    if (p.gun === 3) ctx.fillRect(6, -4, 4, 1);
-    if (p.gun === 2) ctx.fillRect(8, 0, 2, 3);
+    const gun = p.gun || 0, len = [6,8,6,11,7,10,6,9,7,8][gun] || 6;
+    const metal = gun && G.GUNS[gun] ? G.GUNS[gun].color : '#777777';
+    ctx.fillStyle = '#181922'; ctx.fillRect(4, -3, len, 4); ctx.fillRect(5, 0, 3, 3);
+    ctx.fillStyle = metal; ctx.fillRect(4, -2, len, 2);
+    ctx.fillStyle = shade(metal, 1.35); ctx.fillRect(5, -2, Math.max(1, len - 3), 1);
+    ctx.fillStyle = shade(metal, 0.6); ctx.fillRect(5, 0, 2, 2); ctx.fillRect(4 + len - 1, -2, 1, 2);
+    ctx.fillStyle = '#d7bd85'; ctx.fillRect(7, -1, 1, 1);
+    if (gun === 7) { ctx.fillStyle = '#272630'; ctx.fillRect(10, -6, 1, 10); ctx.fillStyle = '#ad9c82'; ctx.fillRect(10, -5, 1, 2); }
+    if (gun === 8) { ctx.fillStyle = '#272630'; ctx.fillRect(4, 1, 7, 2); ctx.fillStyle = metal; ctx.fillRect(5, 1, 5, 1); }
+    if (gun === 9) { ctx.fillStyle = '#272630'; ctx.fillRect(8, -4, 3, 5); ctx.fillStyle = metal; ctx.fillRect(9, -3, 2, 3); }
+    if (gun === 5) { ctx.fillStyle = '#272630'; ctx.fillRect(7, 0, 3, 4); ctx.fillStyle = metal; ctx.fillRect(8, 1, 1, 2); }
+    if (gun === 3) { ctx.fillStyle = '#272630'; ctx.fillRect(6, -5, 4, 2); ctx.fillStyle = '#a8bac1'; ctx.fillRect(7, -4, 2, 1); }
+    if (gun === 2) { ctx.fillStyle = '#272630'; ctx.fillRect(8, 0, 2, 3); }
   }
   ctx.restore();
   drawTag(p, px, py, isMe);
@@ -662,7 +671,7 @@ function drawBases(t) {
   });
 }
 // Corte da faca: rastro em leque + lâmina girando de um lado ao outro da mira.
-function drawSlash(px, py, a, s) {
+function drawSlash(px, py, a, s, p) {
   const { arc, anim, reach } = G.KNIFE;
   const f = 1 - s.life / anim, ease = 1 - (1 - f) ** 3;
   const start = a - s.side * arc, swing = a - s.side * arc * (1 - 2 * ease);
@@ -683,7 +692,7 @@ function drawSlash(px, py, a, s) {
   ctx.strokeStyle = `rgba(255,255,255,${0.9 - f * 0.6})`; ctx.lineWidth = 1; ctx.stroke();
   // braço + faca
   ctx.save(); ctx.translate(px, py); ctx.rotate(swing);
-  ctx.fillStyle = '#f2c79a'; ctx.fillRect(3, -1, 3, 2);
+  ctx.fillStyle = p && window.SKINS && SKINS.tone ? SKINS.tone(p) : '#f2c79a'; ctx.fillRect(3, -1, 3, 2);
   ctx.fillStyle = '#5a3a22'; ctx.fillRect(6, -1, 3, 2);         // cabo
   ctx.fillStyle = '#2b2b33'; ctx.fillRect(9, -2, 1, 4);         // guarda
   ctx.fillStyle = '#c9d3df'; ctx.fillRect(10, -1, 7, 2);        // lâmina
@@ -725,9 +734,13 @@ function frame(now) {
   drawDrops(t);
 
   for (const [id, s] of slashes) { s.life -= dt; if (s.life < -1) slashes.delete(id); }
+  // caídos no chão primeiro; depois jogadores e zumbis por profundidade (mais embaixo = na frente)
   const ps = view.players.sort((a, b) => (a.al - b.al) || (a.y - b.y));
-  Painel.enemies(ctx,latest.horde?.list,t,dt);
-  for (const p of ps) drawPlayer(p, t);
+  for (const p of ps) if (!p.al) drawPlayer(p, t);
+  const actors = Painel.enemies(latest.horde?.list, t, dt);
+  for (const p of ps) if (p.al) actors.push({ y: p.id === myId && pred ? myRenderPos().y : p.y, draw: () => drawPlayer(p, t) });
+  actors.sort((a, b) => a.y - b.y);
+  for (const a of actors) a.draw(ctx);
   drawEffects(dt);
 
   ctx.fillStyle = '#fff6a8';
