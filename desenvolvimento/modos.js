@@ -4,12 +4,14 @@ function forGame(G) {
   const PREP = 3, ROUND = 90, POST = 3.5;            // eliminação: preparação, rodada e intervalo (s)
   const FINAL = G.LADDER.length;                     // corrida: nível da faca
 
-  // Valida o que veio do navegador: modo conhecido e só modificadores permitidos nele.
+  // Valida o que veio do navegador: modo conhecido, só modificadores permitidos nele
+  // e mapa inicial existente (salas antigas ou retomadas sem mapa começam na Arena).
   function normalize(game) {
     const mode = G.modeOf(game && game.mode).id;
     const allowed = G.modsFor(mode);
     const mods = Array.isArray(game && game.mods) ? [...new Set(game.mods)].filter(m => allowed.includes(m)) : [];
-    return { mode, mods };
+    const map = Number.isInteger(game && game.map) && game.map >= 0 && game.map < G.MAPS.length ? game.map : 0;
+    return { mode, mods, map };
   }
 
   // ctx = { players: Map, emit(evento), spawn(jogador), clear() }

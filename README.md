@@ -1,0 +1,141 @@
+# Pixel Pistolas
+
+Jogo de tiro em pixel art, visto de cima, para jogar no navegador numa rede local (LAN). Um computador roda o servidor (Node.js, sem dependências) e os amigos entram pelo navegador no endereço dele. Cada sala tem sua partida, seu modo de jogo e seus mapas. Quem está sozinho numa sala treina contra o bot Faísca.
+
+Detalhes de arquitetura, protocolo e formatos de dados estão em [docs/MANUAL-TECNICO.md](docs/MANUAL-TECNICO.md).
+
+## Estrutura do repositório
+
+| Caminho | O que é |
+|---|---|
+| `desenvolvimento/` | **O jogo atual.** Todas as mudanças são feitas aqui. |
+| `desenvolvimento/public/` | Cliente (HTML, canvas, sons) servido ao navegador. |
+| `salas.js` | Valida, testa e publica versões de `desenvolvimento/`; supervisiona a sala principal. |
+| `.salas/` | Cópias das versões geradas pelo `salas.js` (fora do git). **Não edite.** |
+| `server.js`, `public/`, `*.js` e `*.test.js` da raiz | Versão antiga do jogo, mantida para a sala original. Não recebe novidades. |
+| `iniciar.bat`, `liberar-firewall.bat` | Atalhos para Windows: iniciar o servidor e liberar a porta no firewall. |
+| `previas/` | Imagens e sons de referência. |
+| `AGENTS.md` | Regras para quem (pessoa ou agente) mexe no projeto. |
+
+## Portas
+
+| Porta | Uso | Acesso |
+|---|---|---|
+| **37310** | Sala principal, onde os jogadores jogam | Toda a rede local |
+| **37300** | Prévia de teste | Só o próprio computador (`127.0.0.1`) |
+
+## Testar e ver a prévia
+
+Requer Node.js 20 ou mais recente.
+
+```sh
+node salas.js testar
+```
+
+O comando copia `desenvolvimento/` para `.salas/<versão>`, confere a sintaxe de todos os `.js`, roda os testes e abre a prévia em **http://127.0.0.1:37300**. Ele fica rodando até ser interrompido.
+
+Para rodar só os testes, sem rede:
+
+```sh
+cd desenvolvimento
+node --test
+```
+
+Antes de reutilizar a porta 37300, verifique se não há alguém jogando nela.
+
+## Publicação
+
+Publicar troca a versão da sala principal e **reinicia a partida de todos os jogadores**. Por isso só acontece quando o Richard pede explicitamente a atualização. Autorização para desenvolver ou testar não vale para publicar.
+
+Visão geral (detalhes no `AGENTS.md`):
+
+- `node salas.js publicar` seleciona para a porta 37310 a mesma versão que passou no `testar`. Se `desenvolvimento/` mudou depois do teste, o comando recusa.
+- `node salas.js iniciar` é o supervisor da sala principal. Ele reinicia o jogo sozinho quando a versão selecionada muda.
+- O navegador de cada jogador percebe a versão nova, recarrega e entra de novo com o mesmo nome. O placar da partida recomeça.
+
+## Controles
+
+| Ação | Tecla |
+|---|---|
+| Andar | **W A S D** ou setas |
+| Mirar (tiro preciso, anda mais devagar) | **Botão esquerdo** (segurar) |
+| Atirar | **Botão direito** |
+| Faca (golpe de perto) | **F** ou **botão do meio** |
+| Pular (esquiva das balas) | **Espaço** |
+| Arrancada (dash) | **Shift** em movimento |
+| Granada (abre passagens nas paredes por 15 s) | **G** |
+| Recarregar | **R** |
+| Pegar caixa ou arma no chão | **E** |
+| Alternar pistola e arma especial | **Q** |
+| Placar | **Tab** (segurar) |
+| Emotes: GG, risada, provocar, dancinha | **1 2 3 4** |
+| Votar no próximo mapa (tela de resultado) | **1 a 9** ou clique |
+| Sair da sala | **Esc** |
+
+## Criar uma sala
+
+No diálogo **Criar sala**, escolha:
+
+- **Nome da sala**, que aparece na lista para os amigos;
+- **Mapa inicial** (os próximos são votados no fim de cada partida);
+- **Modo de jogo**;
+- **Modificadores**, que podem ser combinados.
+
+O modo e os modificadores ficam fixos na sala. Se você estiver sozinho, treina contra o bot Faísca em "Todos contra todos", com placar separado. A partida do modo escolhido começa quando entra o segundo jogador.
+
+## Modos de jogo
+
+| Modo | Regra | Meta |
+|---|---|---|
+| Todos contra todos | Cada um por si | 15 abates ou 5 min |
+| Times | Vermelho contra azul | 30 abates do time ou 5 min |
+| Domínio | Quem está sozinho na zona dourada ganha 1 ponto por segundo; a zona muda de lugar a cada 25 s | 100 pontos ou 5 min |
+| Domínio em times | Pontua o time que ocupa a zona sem rivais | 100 pontos ou 5 min |
+| Corrida armamentista | Cada abate troca sua arma: pistola, escopeta, SMG, ricochete, precisão e por fim a faca. Munição infinita e sem caixas. Morrer por faca faz voltar uma arma; abate de granada não conta | Abate com a faca |
+| Eliminação | Ninguém renasce na rodada (3 s de preparação, até 90 s de rodada). Se o tempo acabar, vence o time com mais vida somada. Quem entra no meio espera a próxima rodada | 4 rodadas |
+| Captura de bandeira | Leve a bandeira inimiga até a sua base com a sua em casa. Quem carrega fica 20% mais lento e sem arrancada. A bandeira cai quando o portador morre; um aliado a devolve encostando nela, ou ela volta sozinha em 10 s | 3 capturas ou 8 min |
+
+**Nos modos com times:**
+- A divisão é automática. Quem entra vai para o time menor, e quem reconecta volta para o mesmo time.
+- Se um time ficar com 2 jogadores a mais, quem morre nele troca de lado ao renascer. Na eliminação, o ajuste é feito no começo da rodada.
+- Não há fogo amigo: balas, faca e granada passam pelos aliados. Só a sua própria granada continua te ferindo.
+- O vermelho nasce na metade esquerda do mapa e o azul na direita. Na eliminação e na bandeira isso é obrigatório; nos outros modos é preferência.
+
+### Modificadores
+
+| Modificador | Efeito |
+|---|---|
+| Só faca | Sem tiros e sem granadas; só a faca. Também desliga as caixas. |
+| Sem caixas | Não caem caixas de suprimento. |
+| Um tiro mata | Qualquer acerto de bala ou faca mata. A granada continua normal. |
+| Vida baixa | Todos começam com 50 de vida; as curas vão até 50. |
+
+Na Corrida armamentista só valem **Um tiro mata** e **Vida baixa**, porque o modo já define as armas e não tem caixas.
+
+## Mapas
+
+Todos têm 40 × 24 tiles: Arena, Corredores, Pátio, Fortaleza, Mercado e Estacionamento.
+
+Elementos de todo mapa:
+
+- **Nascimentos:** pelo menos 4 em cada metade.
+- **Zona:** na maioria dos modos, a zona azul dá 35 de escudo a quem ficar 1,5 s nela sem rivais. No Domínio, a zona é dourada e dá pontos.
+- **Curas** (+40 de vida) e o **raio central**, que dá tiro rápido por 6 s.
+- **Caixas de suprimento:** caem de paraquedas a cada 7 a 16 s com uma arma especial (escopeta, SMG, precisão ou ricochete). Você guarda uma especial por vez e a deixa no chão ao morrer.
+- **Bases das bandeiras:** a vermelha à esquerda e a azul à direita.
+- **Paredes quebráveis:** a granada abre passagens que se reconstroem com o tempo.
+
+## Personagem
+
+Na tela inicial, monte o visual com 10 itens: pele, cabelo, cor do cabelo, barba, roupa, calça, acessório, chapéu, calçado e costas (capa, mochila, asas ou jetpack). Também escolha a cor da roupa entre 10.
+
+O **🎲 Aleatório** sorteia tudo. O visual fica salvo no navegador (`localStorage`). Visuais salvos antes da chegada do chapéu são convertidos sozinhos: quem usava boné, gorro ou bandana como "cabelo" mantém o chapéu sobre cabelo curto.
+
+Nos modos com times, o personagem ganha uma faixa na cor do time no ombro, sem perder a cor escolhida.
+
+## Problemas comuns
+
+- **Os amigos não conseguem entrar:** confira o endereço mostrado pelo servidor (`http://<ip-do-computador>:37310`) e libere a porta no firewall. No Windows, use `liberar-firewall.bat`.
+- **A prévia não abre:** a porta 37300 só aceita o próprio computador. Veja se outro `node salas.js testar` já está rodando.
+- **"Há mudanças sem validar":** `desenvolvimento/` mudou depois do último teste. Rode `node salas.js testar` de novo.
+- **O jogo recarregou sozinho:** o servidor recebeu uma versão nova. O navegador volta para a sala com o mesmo nome, mas o placar recomeça.

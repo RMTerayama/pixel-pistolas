@@ -30,9 +30,10 @@ function room(mode, n = 2, mods = []) {
 const team = (ps, t) => ps.filter(p => p.team === t);
 
 test('modo e modificadores inválidos voltam ao padrão', () => {
-  assert.deepEqual(normalize({ mode: 'xyz', mods: ['faca', 'nada'] }), { mode: 'ffa', mods: ['faca'] });
-  assert.deepEqual(normalize({ mode: 'corrida', mods: ['faca', 'semcaixas', 'umtiro', 'umtiro'] }), { mode: 'corrida', mods: ['umtiro'] });
-  assert.deepEqual(normalize(undefined), { mode: 'ffa', mods: [] });
+  assert.deepEqual(normalize({ mode: 'xyz', mods: ['faca', 'nada'] }), { mode: 'ffa', mods: ['faca'], map: 0 });
+  assert.deepEqual(normalize({ mode: 'corrida', mods: ['faca', 'semcaixas', 'umtiro', 'umtiro'], map: 4 }), { mode: 'corrida', mods: ['umtiro'], map: 4 });
+  assert.deepEqual(normalize(undefined), { mode: 'ffa', mods: [], map: 0 });
+  for (const map of [-1, 99, 1.5, '2', null]) assert.equal(normalize({ map }).map, 0, String(map));
 });
 
 test('sozinho na sala de times: treino contra o bot, sem times', () => {

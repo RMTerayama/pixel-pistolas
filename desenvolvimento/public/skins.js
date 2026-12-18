@@ -1,4 +1,4 @@
-// Pixel Pistolas — personagens personalizáveis (pele, cabelo, barba, roupa, calça, acessório)
+// Pixel Pistolas — personagens personalizáveis (pele, cabelo, barba, roupa, calça, acessório, chapéu, calçado, costas)
 // Sprites desenhados em "meio pixel" do mundo (2x mais detalhe) e guardados em cache.
 (function () {
   // ---------- opções ----------
@@ -9,14 +9,19 @@
   const PANTS = ['#2f4a7a', '#1f1f27', '#8c7a52', '#4b5a37', '#e4e4e4', '#6b2a2a', '#3d3d48'];
   const OPTIONS = [
     { key: 'pele', label: 'Pele', names: ['Clara', 'Média clara', 'Média', 'Morena', 'Morena escura', 'Escura', 'Bem escura'] },
-    { key: 'cabelo', label: 'Cabelo', names: ['Careca', 'Curto', 'Moicano', 'Black power', 'Longo', 'Rabo de cavalo', 'Boné', 'Gorro', 'Bandana', 'Topete', 'Franja', 'Cacheado'] },
+    { key: 'cabelo', label: 'Cabelo', names: ['Careca', 'Curto', 'Moicano', 'Black power', 'Longo', 'Rabo de cavalo', 'Topete', 'Franja', 'Cacheado'] },
     { key: 'corCabelo', label: 'Cor do cabelo', names: ['Preto', 'Castanho', 'Castanho claro', 'Loiro', 'Ruivo', 'Grisalho', 'Azul', 'Rosa', 'Verde', 'Roxo'] },
     { key: 'barba', label: 'Barba', names: ['Sem barba', 'Bigode', 'Cavanhaque', 'Por fazer', 'Cheia', 'Lenhador', 'Bigodão', 'Costeletas'] },
     { key: 'roupa', label: 'Roupa', names: ['Camiseta', 'Regata', 'Jaqueta', 'Colete tático', 'Moletom', 'Terno', 'Listrada', 'Havaiana'] },
     { key: 'calca', label: 'Calça', names: ['Jeans', 'Preta', 'Cáqui', 'Militar', 'Branca', 'Vinho', 'Cinza'] },
     { key: 'acessorio', label: 'Acessório', names: ['Nenhum', 'Óculos escuros', 'Tapa-olho', 'Óculos redondos', 'Cicatriz', 'Fone de ouvido', 'Máscara', 'Brinco'] },
+    // eixos novos entram sempre no fim (o servidor aceita até 10 valores de 0 a 31)
+    { key: 'chapeu', label: 'Chapéu', names: ['Nenhum', 'Boné', 'Gorro', 'Bandana', 'Coroa', 'Capacete', 'Cartola', 'Caubói'] },
+    { key: 'calcado', label: 'Calçado', names: ['Sapato', 'Tênis', 'Bota', 'Chinelo', 'Coturno', 'Tênis colorido'] },
+    { key: 'costas', label: 'Costas', names: ['Nada', 'Capa', 'Mochila', 'Asas', 'Jetpack'] },
   ];
   const N = OPTIONS.map(o => o.names.length);
+  const OLD_AXES = 7;                  // visual salvo antes de chapéu, calçado e costas
 
   // ---------- utilidades de cor ----------
   function hex2rgb(h) { const n = parseInt(String(h).slice(1, 7), 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
@@ -28,15 +33,29 @@
     const nx = () => { s = (s * 1103515245 + 12345) >>> 0; return s >>> 8; };
     return N.map(n => nx() % n);
   }
+  // Visual antigo (7 valores): boné, gorro e bandana eram os cabelos 6-8 e viram chapéu sobre cabelo curto;
+  // topete, franja e cacheado (9-11) passam a 6-8. Calçado e costas começam no primeiro item.
+  function migrate(sk) {
+    const out = sk.slice(0, OLD_AXES), hair = out[1] | 0;
+    let hat = 0;
+    if (hair >= 6 && hair <= 8) { hat = hair - 5; out[1] = 1; }
+    else if (hair >= 9 && hair <= 11) out[1] = hair - 3;
+    out[OLD_AXES] = hat;
+    return out;
+  }
+  // Sem visual (ou inválido): sorteia um a partir do id. Valores fora da faixa dão a volta.
   function norm(sk, id) {
-    if (!Array.isArray(sk) || sk.length < N.length) return hashSkin(id || 1);
+    if (!Array.isArray(sk) || sk.length < OLD_AXES) return hashSkin(id || 1);
+    if (sk.length < N.length) sk = migrate(sk);
     return N.map((n, i) => ((sk[i] | 0) % n + n) % n);
   }
+  // No Node (testes) só a parte de dados: o resto depende do navegador.
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { OPTIONS, N, norm, migrate, hashSkin }; return; }
 
   // ---------- desenho do sprite (grade interna 18x30, virado para a direita) ----------
   const IW = 18, IH = 30, SW = IW + 2, SH = IH + 2;   // +1 de contorno em cada lado
-  function build(sk, color, frame, flip, flash) {
-    const [tone, hair, hcol, beard, outfit, pants, acc] = sk;
+  function build(sk, color, frame, flip, flash, team) {
+    const [tone, hair, hcol, beard, outfit, pants, acc, hat, shoes, back] = sk;
     const px = new Array(IW * IH).fill(null);
     const P = (x, y, c) => { if (x >= 0 && y >= 0 && x < IW && y < IH && c) px[y * IW + x] = Array.isArray(c) ? c : RGB(c); };
     const R = (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) P(x + i, y + j, c); };
@@ -45,17 +64,44 @@
     const cl = color, clD = sh(cl, 0.7), clL = sh(cl, 1.18), clDD = sh(cl, 0.5);
     const pc = PANTS[pants], pD = sh(pc, 0.72);
 
-    // pernas e sapatos (frame: 0 parado, 1/2 andando, 3 no ar)
+    // costas (atrás de tudo; o personagem olha para a direita, então as costas ficam à esquerda)
+    switch (back) {
+      case 1: { // capa que abre para baixo
+        const cape = sh(cl, 0.55), capeD = sh(cl, 0.4);
+        for (let y = 15; y <= 26; y++) { const w = 2 + Math.floor((y - 15) / 4); R(4 - w, y, w, 1, y % 4 === 3 ? capeD : cape); }
+        R(4, 14, 3, 1, capeD); break;
+      }
+      case 2: // mochila
+        R(0, 15, 4, 8, '#6b4a2a'); R(0, 15, 4, 1, '#8a6238'); R(1, 18, 2, 3, '#5a3a22'); P(1, 18, '#d4b04a'); break;
+      case 3: // asas
+        R(1, 11, 3, 9, '#f4f4f4'); R(0, 13, 1, 7, '#d8d8e0'); R(2, 10, 2, 1, '#ffffff');
+        for (const y of [13, 16, 19]) P(1, y, '#c8c8d4'); R(2, 20, 2, 1, '#d8d8e0'); break;
+      case 4: // jetpack (solta fogo quando está no ar)
+        R(0, 14, 4, 9, '#8c8c98'); R(0, 14, 4, 1, '#b4b4c0'); R(1, 16, 2, 2, '#e74c3c'); R(1, 23, 2, 1, '#3d3d48');
+        if (frame === 3) { P(1, 24, '#ffb347'); P(2, 24, '#ff6a3d'); P(1, 25, '#ffe08a'); P(2, 26, '#ffb347'); }
+        break;
+    }
+    // pernas e calçados (frame: 0 parado, 1/2 andando, 3 no ar)
     const lUp = frame === 1 || frame === 3 ? 1 : 0, rUp = frame === 2 || frame === 3 ? 1 : 0;
     R(5, 24, 3, 4 - lUp, pD); R(10, 24, 3, 4 - rUp, pc);
-    R(4, 28 - lUp, 4, 2, '#3b2a22'); P(7, 28 - lUp, '#5a4234');
-    R(10, 28 - rUp, 4, 2, '#3b2a22'); P(13, 28 - rUp, '#5a4234');
+    const foot = (x, y) => {           // (x, y) = canto superior esquerdo do pé (4 x 2)
+      switch (shoes) {
+        case 1: R(x, y, 4, 1, '#f0f0f0'); R(x, y + 1, 4, 1, '#9a9aa8'); P(x + 1, y, cl); break;            // tênis
+        case 2: R(x, y - 2, 3, 2, '#5a3a22'); R(x, y, 4, 2, '#5a3a22'); R(x, y + 1, 4, 1, '#3b2a22'); P(x + 3, y, '#7a5236'); break; // bota
+        case 3: R(x, y, 4, 1, skin); R(x, y + 1, 4, 1, '#3a7bd5'); P(x + 1, y, '#3a7bd5'); break;          // chinelo
+        case 4: R(x, y - 2, 3, 2, '#1f1f27'); R(x, y, 4, 2, '#1f1f27'); P(x + 1, y - 2, '#55555f'); P(x + 1, y - 1, '#55555f'); R(x, y + 1, 4, 1, '#0e0e14'); break; // coturno
+        case 5: R(x, y, 4, 1, cl); R(x, y + 1, 4, 1, '#f0f0f0'); P(x + 3, y, clL); break;                // tênis colorido
+        default: R(x, y, 4, 2, '#3b2a22'); P(x + 3, y, '#5a4234');                                       // sapato
+      }
+    };
+    foot(4, 28 - lUp); foot(10, 28 - rUp);
     // cinto
     R(4, 23, 10, 1, '#2a2018'); P(9, 23, '#d4b04a');
     // braço de trás
     R(3, 16, 1, 6, clDD); P(3, 22, skS);
     // tronco
     R(4, 15, 10, 8, cl); R(4, 15, 1, 8, clD); R(4, 22, 10, 1, clD); R(5, 15, 8, 1, clL);
+    if (back === 2) { R(5, 15, 1, 8, '#4a321c'); }      // alça da mochila
     switch (outfit) {
       case 1: // regata
         R(4, 15, 2, 2, skin); R(12, 15, 2, 2, skin); R(3, 16, 1, 6, skS); break;
@@ -92,7 +138,7 @@
       case 6: R(10, 10, 6, 1, hc); P(10, 9, hc); P(15, 9, hc); break;
       case 7: R(7, 8, 2, 5, hc); break;
     }
-    // cabelo / chapéu
+    // cabelo
     switch (hair) {
       case 0: P(8, 5, sh(skin, 1.15)); P(9, 5, sh(skin, 1.15)); break;
       case 1: R(4, 3, 10, 2, hc); R(5, 2, 8, 1, hc); R(4, 5, 2, 5, hc); R(12, 5, 2, 1, hc); R(5, 2, 4, 1, hL); break;
@@ -102,14 +148,27 @@
         } R(2, 8, 4, 5, hc); P(4, 2, hL); P(6, 1, hL); break;
       case 4: R(4, 3, 10, 2, hc); R(5, 2, 8, 1, hc); R(2, 4, 4, 14, hc); R(2, 17, 3, 1, hD); R(12, 5, 2, 2, hc); R(5, 2, 4, 1, hL); break;
       case 5: R(4, 3, 10, 2, hc); R(5, 2, 8, 1, hc); R(4, 5, 2, 4, hc); R(1, 6, 3, 8, hc); R(1, 13, 2, 2, hD); P(3, 6, '#d44'); P(3, 7, '#d44'); break;
-      case 6: R(4, 1, 10, 4, hc); R(5, 0, 8, 1, hc); R(12, 4, 5, 2, hD); R(6, 1, 3, 1, hL); R(4, 5, 2, 3, '#2a2224'); P(8, 2, '#ffffff'); break;
-      case 7: R(4, 1, 10, 5, hc); R(4, 5, 10, 2, hD); R(8, 0, 2, 1, '#ffffff'); R(5, 2, 3, 1, hL); break;
-      case 8: R(4, 3, 10, 3, hc); R(5, 2, 8, 1, hc); R(1, 5, 3, 2, hc); R(0, 7, 3, 2, hD); P(9, 4, '#ffffff'); P(6, 4, '#ffffff'); break;
-      case 9: R(5, 0, 9, 5, hc); R(11, 0, 4, 2, hc); R(13, 2, 2, 2, hD); R(4, 4, 2, 5, hc); R(6, 1, 4, 1, hL); break;
-      case 10: R(4, 3, 10, 2, hc); R(5, 2, 8, 1, hc); R(4, 5, 2, 5, hc); R(10, 5, 5, 2, hc); R(12, 7, 3, 1, hc); R(5, 2, 4, 1, hL); break;
-      case 11: for (let y = 1; y <= 5; y++) for (let x = 4; x <= 14; x++) if (y > 1 || (x > 4 && x < 14)) P(x, y, (x + y) % 2 ? hc : hL);
+      case 6: R(5, 0, 9, 5, hc); R(11, 0, 4, 2, hc); R(13, 2, 2, 2, hD); R(4, 4, 2, 5, hc); R(6, 1, 4, 1, hL); break;
+      case 7: R(4, 3, 10, 2, hc); R(5, 2, 8, 1, hc); R(4, 5, 2, 5, hc); R(10, 5, 5, 2, hc); R(12, 7, 3, 1, hc); R(5, 2, 4, 1, hL); break;
+      case 8: for (let y = 1; y <= 5; y++) for (let x = 4; x <= 14; x++) if (y > 1 || (x > 4 && x < 14)) P(x, y, (x + y) % 2 ? hc : hL);
         R(3, 4, 3, 6, hc); for (let y = 5; y <= 9; y += 2) P(3, y, hL); break;
     }
+    // chapéu (por cima do cabelo); boné, gorro e bandana usam a cor do cabelo, como antes
+    switch (hat) {
+      case 1: R(4, 1, 10, 4, hc); R(5, 0, 8, 1, hc); R(12, 4, 5, 2, hD); R(6, 1, 3, 1, hL); P(8, 2, '#ffffff'); break;   // boné
+      case 2: R(4, 1, 10, 5, hc); R(4, 5, 10, 2, hD); R(8, 0, 2, 1, '#ffffff'); R(5, 2, 3, 1, hL); break;                // gorro
+      case 3: R(4, 3, 10, 3, hc); R(5, 2, 8, 1, hc); R(1, 5, 3, 2, hc); R(0, 7, 3, 2, hD); P(9, 4, '#ffffff'); P(6, 4, '#ffffff'); break; // bandana
+      case 4: { // coroa
+        const gold = '#f1c40f', goldD = '#b8900a';
+        R(4, 2, 10, 2, gold); R(4, 3, 10, 1, goldD); R(4, 1, 2, 1, gold); R(8, 0, 2, 2, gold); R(12, 1, 2, 1, gold);
+        P(9, 2, '#e74c3c'); P(5, 2, '#3498db'); P(12, 2, '#2ecc71'); break;
+      }
+      case 5: R(3, 1, 12, 5, '#4b5a37'); R(4, 0, 10, 1, '#4b5a37'); R(3, 5, 12, 1, '#323c25'); R(6, 1, 4, 1, '#66784c'); R(4, 6, 1, 4, '#323c25'); break; // capacete
+      case 6: R(6, 0, 7, 4, '#1f1f27'); R(6, 3, 7, 1, cl); R(3, 4, 12, 1, '#1f1f27'); P(7, 1, '#3d3d48'); break;           // cartola
+      case 7: R(6, 1, 7, 3, '#8a5a2b'); P(9, 1, '#6b4420'); R(6, 3, 7, 1, '#4b2f1d'); R(2, 4, 15, 1, '#8a5a2b'); P(2, 3, '#8a5a2b'); P(16, 3, '#8a5a2b'); break; // caubói
+    }
+    // faixa do time no ombro e no braço (só nos modos com times)
+    if (team) { R(10, 15, 4, 3, team); R(10, 17, 4, 1, sh(team, 0.7)); R(3, 16, 1, 3, team); }
     // acessório
     switch (acc) {
       case 1: R(10, 8, 4, 2, '#141418'); P(11, 8, '#6a6a7a'); R(7, 8, 3, 1, '#141418'); break;
@@ -137,10 +196,10 @@
     return c;
   }
   const cache = new Map();
-  function sprite(sk, color, frame, flip, flash) {
-    const key = sk.join(',') + color + frame + (flip ? 'f' : '') + (flash ? 'w' : '');
+  function sprite(sk, color, frame, flip, flash, team = '') {
+    const key = sk.join(',') + color + frame + (flip ? 'f' : '') + (flash ? 'w' : '') + team;
     let c = cache.get(key);
-    if (!c) { if (cache.size > 600) cache.clear(); c = build(sk, color, frame, flip, flash); cache.set(key, c); }
+    if (!c) { if (cache.size > 600) cache.clear(); c = build(sk, color, frame, flip, flash, team); cache.set(key, c); }
     return c;
   }
 
@@ -148,10 +207,10 @@
   function draw(ctx, p, x, y, o) {
     const sk = norm(p.sk, p.id);
     const frame = o.jz > 0.5 ? 3 : o.moving ? 1 + (Math.floor(o.t * 8) % 2) : 0;
-    const c = sprite(sk, p.c || '#888', frame, o.flip, false);
+    const c = sprite(sk, p.c || '#888', frame, o.flip, false, o.team || '');
     const prev = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
     ctx.drawImage(c, x - SW / 4, y + 7 - SH / 2, SW / 2, SH / 2);
-    if (o.flash > 0) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * Math.min(1, o.flash * 8); ctx.drawImage(sprite(sk, p.c || '#888', frame, o.flip, true), x - SW / 4, y + 7 - SH / 2, SW / 2, SH / 2); ctx.globalAlpha = ga; }
+    if (o.flash > 0) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * Math.min(1, o.flash * 8); ctx.drawImage(sprite(sk, p.c || '#888', frame, o.flip, true, o.team || ''), x - SW / 4, y + 7 - SH / 2, SW / 2, SH / 2); ctx.globalAlpha = ga; }
     ctx.imageSmoothingEnabled = prev;
     return true;
   }

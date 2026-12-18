@@ -628,7 +628,8 @@
       // personagem grande em cima do bloco (pula de alegria o 1º)
       const hop = rank === 0 ? Math.abs(Math.sin(t * 5)) * 4 : 0;
       ctx.save(); ctx.translate(cx, base - h - 22 - hop); ctx.scale(2.4, 2.4);
-      if (window.SKINS) SKINS.draw(ctx, { id: r.id, c: r.c, sk: r.sk }, 0, 0, { moving: false, t, jz: 0, flip: false, flash: 0 });
+      if (window.SKINS) SKINS.draw(ctx, { id: r.id, c: r.c, sk: r.sk }, 0, 0, { moving: false, t, jz: 0, flip: false, flash: 0,
+        team: r.tm === 0 || r.tm === 1 ? T[r.tm].color : '' });
       ctx.restore();
       if (rank === 0) { // coroa
         const y = base - h - 66 - hop, x = cx;
@@ -664,10 +665,15 @@
 
     // votação do próximo mapa
     const choices = res.choices || [], votes = res.votes || [], mine = (res.mine || {})[info.myId];
-    text(ctx, 'VOTE NO PRÓXIMO MAPA  (tecla 1, 2, 3 ou clique)', W / 2, 252, '#e8e3d3', 9, 1);
-    const cw = 150, gap = 16, x0 = W / 2 - (choices.length * cw + (choices.length - 1) * gap) / 2;
-    choices.forEach((mi, k) => {
-      const x = x0 + k * (cw + gap), y = 260, ch = 96, chosen = mine === mi;
+    // até 3 opções: cartões grandes numa linha; mais que isso: grade compacta de 3 colunas
+    const n = Math.min(choices.length, 9), big = n <= 3, perRow = big ? n : 3, lines = Math.ceil(n / perRow);
+    const keys = n > 1 ? `tecla 1–${n} ou clique` : 'tecla 1 ou clique';
+    text(ctx, `VOTE NO PRÓXIMO MAPA  (${keys})`, W / 2, big ? 252 : 248, '#e8e3d3', 9, 1);
+    const cw = big ? 150 : 150, ch = big ? 96 : 50, gap = big ? 16 : 10, gapY = 6, y0 = big ? 260 : 255;
+    choices.slice(0, n).forEach((mi, k) => {
+      const line = Math.floor(k / perRow), inLine = Math.min(perRow, n - line * perRow), col = k % perRow;
+      const x = W / 2 - (inLine * cw + (inLine - 1) * gap) / 2 + col * (cw + gap), y = y0 + line * (ch + gapY);
+      const chosen = mine === mi;
       const mp = info.mouseHud || info.mouse;
       const hover = mp.x >= x && mp.x <= x + cw && mp.y >= y && mp.y <= y + ch;
       cards.push({ x, y, w: cw, h: ch, map: mi });
@@ -675,23 +681,31 @@
       ctx.strokeStyle = chosen ? '#f1c40f' : hover ? '#c9c2db' : '#4a4063'; ctx.lineWidth = chosen ? 2 : 1;
       ctx.strokeRect(x + 0.5, y + 0.5, cw - 1, ch - 1);
       const prev = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(thumb(mi), x + 15, y + 8, 120, 72); ctx.imageSmoothingEnabled = prev;
-      text(ctx, `[${k + 1}] ${window.GAME.MAPS[mi].name}`, x + cw / 2, y + 91, chosen ? '#f1c40f' : '#fff', 8, 1);
-      // votos
-      for (let v = 0; v < (votes[k] || 0); v++) { ctx.fillStyle = '#f1c40f'; ctx.fillRect(x + cw - 12 - v * 8, y + 4, 6, 6); }
+      if (big) ctx.drawImage(thumb(mi), x + 15, y + 8, 120, 72);
+      else ctx.drawImage(thumb(mi), x + 6, y + 7, 60, 36);
+      ctx.imageSmoothingEnabled = prev;
+      const label = `[${k + 1}] ${window.GAME.MAPS[mi].name}`, color = chosen ? '#f1c40f' : '#fff';
+      if (big) text(ctx, label, x + cw / 2, y + 91, color, 8, 1);
+      else text(ctx, label, x + 108, y + 22, color, label.length > 17 ? 7 : 8, 1);
+      // votos (quadradinhos amarelos)
+      for (let v = 0; v < (votes[k] || 0); v++) {
+        ctx.fillStyle = '#f1c40f';
+        if (big) ctx.fillRect(x + cw - 12 - v * 8, y + 4, 6, 6);
+        else ctx.fillRect(x + 72 + (v % 9) * 8, y + 32 + Math.floor(v / 9) * 8, 6, 6);
+      }
     });
     text(ctx, `próxima partida em ${next}s`, W / 2, 374, '#9a93ad', 8, 1);
   }
 
-  // teclas 1-4: emotes (ou voto na tela de resultado); clique nos cartões também vota
+  // teclas 1-4: emotes; na tela de resultado, 1-9 votam no mapa (clique nos cartões também vota)
   addEventListener('keydown', e => {
-    const m = /^Digit([1-4])$/.exec(e.code) || /^Numpad([1-4])$/.exec(e.code);
+    const m = /^Digit([1-9])$/.exec(e.code) || /^Numpad([1-9])$/.exec(e.code);
     if (!m || !lastInfo || !window.NET || e.repeat) return;
     const game = document.getElementById('game');
     if (!game || game.style.display !== 'block' || document.querySelector('dialog[open]')) return;
     const n = +m[1], res = lastInfo.latest.res;
-    if (res && res.choices) { if (n <= res.choices.length) NET.send({ t: 'vote', map: res.choices[n - 1] }); }
-    else NET.send({ t: 'emote', i: n - 1 });
+    if (res && res.choices) { if (n <= Math.min(9, res.choices.length)) NET.send({ t: 'vote', map: res.choices[n - 1] }); }
+    else if (n <= 4) NET.send({ t: 'emote', i: n - 1 });
   });
   addEventListener('mousedown', e => {
     if (!lastInfo || !cards.length || !window.NET) return;

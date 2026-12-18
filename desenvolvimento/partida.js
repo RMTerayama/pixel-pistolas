@@ -3,6 +3,7 @@ module.exports = function createMatch(wsSend, game) {
   const G = require('./public/shared').createGame();
   const { createRules, normalize } = require('./modos').forGame(G);
   game = normalize(game);
+  G.loadMap(game.map);                 // mapa inicial escolhido na criação da sala
   const train = require('./treino').forGame(G);
   const { Supplies, fire, advance } = require('./arsenal').forGame(G);
   let supplies = new Supplies();
