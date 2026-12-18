@@ -212,13 +212,31 @@
         break;
       case 'matchstart':
         streak.clear(); multi.clear(); lastKillAt.clear(); banners.length = 0;
-        banner(`NOVA PARTIDA • ${e.map}`, '#9fe8ff');
+        banner(e.mode ? `${e.mode.toUpperCase()} • ${e.map}` : `NOVA PARTIDA • ${e.map}`, '#9fe8ff');
         fanfare(3);
         break;
       case 'matchend':
         banners.length = 0;
         [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.16, 0.07, 'square', i * 0.11));
         break;
+      case 'round': {
+        const T = window.GAME.TEAMS;
+        if (e.act === 'prep') { banners.length = 0; banner(`RODADA ${e.n} • PREPARAR`, '#ffe18b'); }
+        else if (e.act === 'go') banner('VALENDO!', '#ff6a5a', true, 'go');
+        else if (e.act === 'end') {
+          banners.length = 0;
+          if (e.team < 0) banner('RODADA EMPATADA', '#e8e3d3');
+          else { banner(`TIME ${T[e.team].name} VENCE A RODADA`, T[e.team].color); fanfare(3); }
+        }
+        break;
+      }
+      case 'flag': {
+        const T = window.GAME.TEAMS, c = T[e.team].color, mine = (findP(latest, myId) || {}).tm;
+        if (e.act === 'capture') { banner(`${e.name} CAPTUROU!`, T[e.by].color, true); fanfare(e.by === mine ? 4 : 2); }
+        else if (e.act === 'take') banner(e.team === mine ? `${e.name} PEGOU SUA BANDEIRA!` : `${e.name} PEGOU A BANDEIRA`, c, false, 'flag' + e.team);
+        flashes.push({ x: e.x, y: e.y, r: e.act === 'capture' ? 120 : 50, life: 0.3, max: 0.3, col: e.team ? '69,166,255' : '255,84,104' });
+        break;
+      }
       case 'shield':
         rings.push({ x: e.x, y: e.y, r0: 9, r1: 16, life: 0.4, max: 0.4, col: '120,220,255', follow: e.id });
         break;
@@ -548,16 +566,36 @@
     // painel do topo: tempo, meta e líder
     const ps = info.latest.p || [];
     const leader = ps.filter(p => !String(p.n).startsWith('[BOT]')).reduce((a, p) => (!a || p.k > a.k ? p : a), null);
+    const md = info.latest.md || {}, def = G2.modeOf(md.id);
+    const round = md.rd;                 // eliminação: [rodada, fase 0/1/2, segundos, último vencedor]
     let label;
     if (phase === 1) label = `TREINO • ${G2.mapName} • chame os amigos!`;
-    else label = `${fmt(time)}  •  META ${limit}  •  ${G2.mapName}${leader && leader.k > 0 ? `  •  LÍDER ${leader.n} ${leader.k}` : ''}`;
+    else if (round) label = `RODADA ${round[0]}  •  ${round[1] === 0 ? 'PREPARAR ' + round[2] + 's' : round[1] === 1 ? fmt(round[2]) : 'FIM DA RODADA'}  •  VENCE QUEM FIZER ${limit}  •  ${G2.mapName}`;
+    else {
+      // líder individual: pela pontuação do modo (arma, pontos) ou por abates
+      const by = p => (p.sc !== undefined ? p.sc : p.k);
+      const top = ps.filter(p => !String(p.n).startsWith('[BOT]')).reduce((a, p) => (!a || by(p) > by(a) ? p : a), null);
+      const lead = md.ts ? '' : top && by(top) > 0 ? `  •  LÍDER ${top.n} ${md.id === 'corrida' ? 'arma ' : ''}${by(top)}` : '';
+      label = `${def.short}  •  ${fmt(time)}  •  META ${limit} ${def.unit}  •  ${G2.mapName}${lead}`;
+    }
     ctx.font = 'bold 8px "Courier New", monospace';
     const w = Math.ceil(ctx.measureText(label).width) + 14;
     ctx.fillStyle = 'rgba(13,11,20,.78)'; ctx.fillRect(W / 2 - w / 2, 18, w, 13);
     ctx.fillStyle = phase === 1 ? '#9a93ad' : time <= 30 ? '#ff5a5a' : '#f1c40f'; ctx.fillRect(W / 2 - w / 2, 30, w, 1);
-    text(ctx, label, W / 2, 27, phase === 1 ? '#c9c2db' : time <= 30 ? '#ff8a8a' : '#fff', 8, 1);
+    text(ctx, label, W / 2, 27, phase === 1 ? '#c9c2db' : time <= 30 && !round ? '#ff8a8a' : '#fff', 8, 1);
+    // placar dos times embaixo do painel
+    if (phase === 0 && md.ts) {
+      const T = G2.TEAMS, bw = 74, y = 33;
+      for (const team of [0, 1]) {
+        const x = team ? W / 2 + 2 : W / 2 - bw - 2;
+        ctx.fillStyle = 'rgba(13,11,20,.82)'; ctx.fillRect(x, y, bw, 14);
+        ctx.fillStyle = T[team].color; ctx.fillRect(team ? x : x + bw - 3, y, 3, 14);
+        ctx.fillStyle = T[team].color + '55'; ctx.fillRect(x, y + 12, Math.round(bw * Math.min(1, md.ts[team] / limit)), 2);
+        text(ctx, `${team ? '' : T[0].name + ' '}${md.ts[team]}${team ? ' ' + T[1].name : ''}`, x + bw / 2, y + 10, T[team].color, 8, 1);
+      }
+    }
     // contagem final
-    if (phase === 0 && time <= 10 && time > 0) {
+    if (phase === 0 && !round && def.time && time <= 10 && time > 0) {
       if (time !== lastTick) { lastTick = time; tone(900, 900, 0.06, 0.05, 'square'); }
       const k = (t * 2) % 1;
       ctx.globalAlpha = 0.85 - k * 0.5;
@@ -571,9 +609,12 @@
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);            // escurece o monitor inteiro
     ctx.fillStyle = 'rgba(8,6,16,.86)'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.restore();
-    const win = rows[0];
-    text(ctx, win ? `${win.n} VENCEU!` : 'FIM DE PARTIDA', W / 2, 34, win ? win.c : '#fff', 22, 3);
-    text(ctx, (res.reason === 'limit' ? `chegou a ${(info.latest.match || [])[2]} abates` : 'tempo esgotado') + `  •  ${res.map}`, W / 2, 48, '#9a93ad', 8, 1);
+    const win = res.win || (rows[0] && { n: rows[0].n, c: rows[0].c });
+    const T = window.GAME.TEAMS;
+    text(ctx, !win ? 'FIM DE PARTIDA' : win.n === 'EMPATE' ? 'EMPATE!' : `${win.n} VENCEU!`, W / 2, 34, win ? win.c : '#fff', 22, 3);
+    const why = res.why || (res.reason === 'limit' ? `chegou a ${(info.latest.match || [])[2]} abates` : 'tempo esgotado');
+    const score = res.ts ? `  •  ${T[0].name} ${res.ts[0]} × ${res.ts[1]} ${T[1].name}` : '';
+    text(ctx, `${res.mode ? res.mode + '  •  ' : ''}${why}${score}  •  ${res.map}`, W / 2, 48, '#9a93ad', 8, 1);
 
     // pódio (2º, 1º, 3º)
     const slots = [[1, 95, 38, '#c0c0c8'], [0, 160, 56, '#f1c40f'], [2, 225, 26, '#cd7f32']];
@@ -594,12 +635,13 @@
         ctx.fillStyle = '#f1c40f'; ctx.fillRect(x - 9, y, 19, 6); ctx.fillRect(x - 9, y - 5, 3, 5); ctx.fillRect(x - 1, y - 7, 3, 7); ctx.fillRect(x + 7, y - 5, 3, 5);
         ctx.fillStyle = '#e74c3c'; ctx.fillRect(x, y + 2, 2, 2);
       }
-      text(ctx, r.n, cx, base + 12, r.c, 9, 1);
-      text(ctx, `${r.k} abates`, cx, base + 22, '#c9c2db', 7, 1);
+      text(ctx, r.n, cx, base + 12, r.tm === 0 || r.tm === 1 ? T[r.tm].color : r.c, 9, 1);
+      text(ctx, r.sc === undefined ? `${r.k} abates` : res.unit === 'armas' ? `arma ${r.sc}` : `${r.sc} ${res.unit}`, cx, base + 22, '#c9c2db', 7, 1);
     }
 
     // tabela de estatísticas
-    const tx = 300, cols = [['ABATES', 'k'], ['MORTES', 'd'], ['PRECISÃO', 'acc'], ['SEQUÊNCIA', 'best'], ['GRANADA', 'gk']];
+    const scored = rows.some(r => r.sc !== undefined);
+    const tx = 300, cols = [[scored ? (res.unit === 'armas' ? 'ARMA' : String(res.unit).toUpperCase()) : 'ABATES'], ['MORTES'], ['PRECISÃO'], ['SEQUÊNCIA'], [scored ? 'ABATES' : 'GRANADA']];
     ctx.fillStyle = 'rgba(31,26,46,.9)'; ctx.fillRect(tx - 6, 62, 336, 22 + Math.min(8, rows.length) * 14);
     ctx.font = 'bold 7px "Courier New", monospace'; ctx.textAlign = 'left'; ctx.fillStyle = '#9a93ad';
     ctx.fillText('JOGADOR', tx, 74);
@@ -609,10 +651,10 @@
     rows.slice(0, 8).forEach((r, k) => {
       const y = 90 + k * 14, mine = r.id === info.myId;
       if (mine) { ctx.fillStyle = 'rgba(241,196,15,.12)'; ctx.fillRect(tx - 6, y - 9, 336, 13); }
-      ctx.fillStyle = r.c; ctx.fillRect(tx, y - 6, 5, 5);
+      ctx.fillStyle = r.tm === 0 || r.tm === 1 ? T[r.tm].color : r.c; ctx.fillRect(tx, y - 6, 5, 5);
       ctx.font = 'bold 8px "Courier New", monospace'; ctx.textAlign = 'left';
       ctx.fillStyle = mine ? '#f1c40f' : '#fff'; ctx.fillText(`${k + 1}. ${r.n}`, tx + 9, y);
-      const vals = [r.k, r.d, r.acc + '%', r.best, r.gk];
+      const vals = [scored ? r.sc ?? '-' : r.k, r.d, r.acc + '%', r.best, scored ? r.k : r.gk];
       vals.forEach((v, i) => {
         ctx.textAlign = 'right';
         ctx.fillStyle = (i === 2 && r.acc === bestAcc && bestAcc > 0) || (i === 3 && r.best === bestStreak && bestStreak > 1) ? '#62fdb1' : '#e8e3d3';

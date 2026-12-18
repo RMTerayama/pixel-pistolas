@@ -9,7 +9,7 @@ class Lobby {
 
   list() {
     return Array.from(this.rooms.values(), room => ({
-      id: room.id, name: room.name, ...room.match.info()
+      id: room.id, name: room.name, game: room.match.game, ...room.match.info()
     })).filter(r => r.count > 0);
   }
 
@@ -27,7 +27,7 @@ class Lobby {
       room = [...this.rooms.values()].find(r => r.key === key);
       if (room && request.mode === 'create') return { error: 'Esse nome já está em uso. Escolha outro ou entre na sala existente.' };
       if (!room) {
-        room = { id: randomUUID(), key, name, match: createMatch(this.send) };
+        room = { id: randomUUID(), key, name, match: createMatch(this.send, request.game) };
         this.rooms.set(room.id, room);
       }
     } else return { error: 'Selecione uma sala.' };

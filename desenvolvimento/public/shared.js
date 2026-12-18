@@ -53,6 +53,37 @@ function createGame() {
     { name: 'RICOCHETE', color: '#bc9bff', ammo: 12, damage: 38, delay: 0.32, speed: 360, life: 1.35, bounces: 2, spread: 0.18 }
   ];
 
+  // ---------- modos de jogo ----------
+  // limit: meta da partida na unidade do modo; time: duração em segundos (0 = sem relógio, por rodadas)
+  C.MODES = [
+    { id: 'ffa', name: 'Todos contra todos', short: 'TODOS', teams: false, limit: 15, time: 300, unit: 'abates',
+      desc: 'Cada um por si. Vence quem chegar a 15 abates.' },
+    { id: 'times', name: 'Times', short: 'TIMES', teams: true, limit: 30, time: 300, unit: 'abates',
+      desc: 'Vermelho contra azul, sem fogo amigo. O time que somar 30 abates vence.' },
+    { id: 'dominio', name: 'Domínio', short: 'DOMÍNIO', teams: false, limit: 100, time: 300, unit: 'pontos', zone: true,
+      desc: 'Fique sozinho na zona para ganhar 1 ponto por segundo. 100 pontos vencem.' },
+    { id: 'dominio-times', name: 'Domínio em times', short: 'DOMÍNIO', teams: true, limit: 100, time: 300, unit: 'pontos', zone: true,
+      desc: 'Seu time pontua enquanto só ele ocupa a zona. 100 pontos vencem.' },
+    { id: 'corrida', name: 'Corrida armamentista', short: 'CORRIDA', teams: false, limit: 6, time: 420, unit: 'armas',
+      desc: 'Cada abate troca sua arma. Vence quem abater alguém com a faca, a última arma.' },
+    { id: 'eliminacao', name: 'Eliminação', short: 'ELIMINAÇÃO', teams: true, limit: 4, time: 0, unit: 'rodadas',
+      desc: 'Ninguém renasce durante a rodada. O time que vencer 4 rodadas leva.' },
+    { id: 'bandeira', name: 'Captura de bandeira', short: 'BANDEIRA', teams: true, limit: 3, time: 480, unit: 'capturas',
+      desc: 'Leve a bandeira inimiga até a sua base com a sua em casa. 3 capturas vencem.' },
+  ];
+  C.MODS = [
+    { id: 'faca', name: 'Só faca' },
+    { id: 'semcaixas', name: 'Sem caixas' },
+    { id: 'umtiro', name: 'Um tiro mata' },
+    { id: 'vidabaixa', name: 'Vida baixa' },
+  ];
+  C.modeOf = id => C.MODES.find(m => m.id === id) || C.MODES[0];
+  // modificadores que fazem sentido em cada modo (a corrida já define as armas)
+  C.modsFor = id => C.MODS.filter(m => id !== 'corrida' || (m.id !== 'faca' && m.id !== 'semcaixas')).map(m => m.id);
+  C.TEAMS = [{ name: 'VERMELHO', color: '#ff5468' }, { name: 'AZUL', color: '#45a6ff' }];
+  C.LADDER = [0, 1, 2, 4, 3];          // corrida: pistola, escopeta, SMG, ricochete, precisão... e depois a faca
+  C.FLAG = { take: 11, capture: 16, back: 10, slow: 0.8 };
+
   // ---------- mapas ----------
   // Todos têm 40x24. 'S' = nascimento. zones/pickups/sites em coordenadas de tile (ajustadas ao chão mais próximo).
   const rows = list => list.map(String);
@@ -60,6 +91,7 @@ function createGame() {
     { name: 'Arena', rows: MAP.slice(),
       zones: [[12, 6], [27, 16], [8, 18], [32, 5]],
       pickups: [[7, 11], [33, 11], [19, 5], [20, 18], [19, 11]],
+      bases: [[3, 12], [36, 12]],
       sites: [[6, 6], [15, 11], [24, 9], [31, 7], [8, 15], [14, 18], [22, 15], [32, 16], [18, 7], [28, 11]] },
     { name: "Corredores", rows: rows([
       "########################################",
@@ -89,6 +121,7 @@ function createGame() {
     ]),
       zones: [[19, 7], [20, 16], [5, 12], [34, 11]],
       pickups: [[4, 9], [35, 14], [19, 2], [20, 21], [19, 11]],
+      bases: [[3, 12], [36, 12]],
       sites: [[12, 4], [27, 4], [12, 19], [27, 19], [8, 12], [31, 11], [19, 5], [20, 18], [3, 6], [36, 17]] },
     { name: "Pátio", rows: rows([
       "########################################",
@@ -118,6 +151,7 @@ function createGame() {
     ]),
       zones: [[19, 5], [20, 18], [7, 12], [32, 11]],
       pickups: [[3, 11], [36, 12], [19, 2], [20, 21], [19, 11]],
+      bases: [[3, 12], [36, 12]],
       sites: [[9, 3], [30, 3], [9, 20], [30, 20], [19, 8], [20, 15], [5, 6], [34, 17], [14, 11], [25, 12]] },
     { name: "Fortaleza", rows: rows([
       "########################################",
@@ -147,6 +181,7 @@ function createGame() {
     ]),
       zones: [[19, 10], [5, 6], [34, 17], [20, 3]],
       pickups: [[3, 6], [36, 17], [19, 20], [20, 3], [19, 11]],
+      bases: [[3, 12], [36, 12]],
       sites: [[12, 4], [27, 4], [12, 19], [27, 19], [17, 9], [22, 14], [5, 11], [34, 12], [19, 6], [20, 17]] },
   ];
   let original = MAP.slice();
@@ -174,6 +209,7 @@ function createGame() {
     C.ZONES = def.zones.map(([x, y]) => snapFloor(x, y));
     C.PICKUPS = def.pickups.map(([x, y]) => snapFloor(x, y));
     C.SITES = def.sites.map(([x, y]) => snapFloor(x, y));
+    C.BASES = def.bases.map(([x, y]) => snapFloor(x, y));
     C.mapVersion = (C.mapVersion || 0) + 1;
     return def;
   };
@@ -208,7 +244,7 @@ function createGame() {
     let my = ((bits & B.D) ? 1 : 0) - ((bits & B.U) ? 1 : 0);
     if (mx || my) {
       const len = Math.hypot(mx, my);
-      if ((bits & B.DASH) && !s.dc) {
+      if ((bits & B.DASH) && !s.dc && !s.hv) {
         let x = s.x, y = s.y;
         for (let i = 0; i < 22; i++) {
           const nx = x + 2 * mx / len, ny = y + 2 * my / len;
@@ -220,7 +256,7 @@ function createGame() {
           s.x = x; s.y = y; s.dc = C.DASH_CD;
         }
       }
-      const sp = C.SPEED * ((bits & B.AIM) ? 0.55 : 1) * (s.jump > 0 ? 1.25 : 1);
+      const sp = C.SPEED * ((bits & B.AIM) ? 0.55 : 1) * (s.jump > 0 ? 1.25 : 1) * (s.hv ? C.FLAG.slow : 1);
       mx = mx / len * sp * dt; my = my / len * sp * dt;
       if (!C.boxHitsWall(s.x + mx, s.y, C.RADIUS)) s.x += mx;
       if (!C.boxHitsWall(s.x, s.y + my, C.RADIUS)) s.y += my;

@@ -143,11 +143,11 @@ function handleMsg(m, name) {
     sessionStorage.setItem('pp_build', m.build);
     if (prev && prev !== m.build) {
       sessionStorage.setItem('pp_autojoin', name);
-      if (m.room) sessionStorage.setItem('pp_room', m.room.name);
+      if (m.room) sessionStorage.setItem('pp_room', JSON.stringify({ name: m.room.name, game: m.room.game }));
       location.reload(); return;
     }
     // reconexões voltam para a MESMA sala pelo nome (recria se ela tiver fechado nesse meio-tempo)
-    if (m.room) { roomChoice = { mode: 'resume', name: m.room.name }; rooms.welcome(m.room.name); }
+    if (m.room) { roomChoice = { mode: 'resume', name: m.room.name, game: m.room.game }; rooms.welcome(m.room.name); }
     myId = m.id; joinedName = name; connected = true;
     applyMap(m.map);
     pred = null; pending = []; snaps.length = 0; clockOffset = null;
@@ -160,7 +160,10 @@ function releaseKeysLocal() { for (const k in keys) keys[k] = false; aimHeld = f
   const auto = sessionStorage.getItem('pp_autojoin');
   const room = sessionStorage.getItem('pp_room');
   sessionStorage.removeItem('pp_room');
-  if (auto) { sessionStorage.removeItem('pp_autojoin'); roomChoice = room ? { mode: 'resume', name: room } : null; setTimeout(() => connect(auto), 0); }
+  let saved = null;
+  try { saved = room && JSON.parse(room); } catch { saved = { name: room }; }   // versão antiga guardava só o nome
+  if (saved && typeof saved !== 'object') saved = { name: String(saved) };
+  if (auto) { sessionStorage.removeItem('pp_autojoin'); roomChoice = saved ? { mode: 'resume', name: saved.name, game: saved.game } : null; setTimeout(() => connect(auto), 0); }
 }
 setInterval(() => { if (connected && ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', ts: performance.now() })); }, 1000);
 
@@ -198,7 +201,7 @@ function onState(m) {
   // reconciliação: parte da posição oficial e reaplica os comandos ainda não confirmados
   const sp = pm.get(myId);
   if (sp && sp.al) {
-    const base = { x: sp.x, y: sp.y, jump: sp.j, jcd: sp.jc, dc: sp.dc };
+    const base = { x: sp.x, y: sp.y, jump: sp.j, jcd: sp.jc, dc: sp.dc, hv: sp.hv || 0 };
     pending = pending.filter(c => c[0] > m.q);
     for (const c of pending) G.step(base, c[1], STEP);
     if (pred) {
@@ -273,10 +276,33 @@ function onState(m) {
       sfxKill();
     } else if (e.t === 'msg') {
       feed.push({ t: 'msg', text: e.text, life: 4 });
+    } else if (e.t === 'flag') {
+      const color = G.TEAMS[e.team].color, flag = 'bandeira ' + teamName(e.team);
+      const text = { take: `${e.name} pegou a ${flag}`, drop: `${e.name} largou a ${flag}`,
+        capture: `${e.name} capturou a ${flag}!`,
+        return: e.name ? `${e.name} devolveu a ${flag}` : `a ${flag} voltou para a base` }[e.act];
+      feed.push({ t: 'msg', text, life: 5, color });
+      for (let i = 0; i < (e.act === 'capture' ? 40 : 12); i++) particles.push(part(e.x, e.y, i % 2 ? color : '#fff', e.act === 'capture' ? 170 : 70));
+      if (e.act === 'take') { tone(520, 780, 0.12, 0.08, 'triangle'); setTimeout(() => tone(780, 1040, 0.12, 0.08, 'triangle'), 90); }
+      else if (e.act === 'capture') [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, f * 1.01, 0.16, 0.08, 'square'), i * 95));
+      else if (e.act === 'return') tone(880, 440, 0.2, 0.07, 'triangle');
+      else noise(0.15, 0.2, 900);
+    } else if (e.t === 'round') {
+      if (e.act === 'go') { tone(660, 1320, 0.25, 0.1, 'square'); feed.push({ t: 'msg', text: `RODADA ${e.n} • VALENDO!`, life: 4, color: '#ffe18b' }); }
+      else if (e.act === 'end') {
+        const text = e.team < 0 ? `rodada ${e.n} empatada` : `rodada ${e.n}: time ${teamName(e.team)}` + (e.timeUp ? ' (mais vida)' : '');
+        feed.push({ t: 'msg', text, life: 5, color: e.team < 0 ? '#e8e3d3' : G.TEAMS[e.team].color });
+        tone(e.team < 0 ? 300 : 520, e.team < 0 ? 200 : 1040, 0.3, 0.09, 'triangle');
+      }
     }
   }
   while (feed.length > 5) feed.shift();
 }
+// ---------- modo de jogo (dados extras do servidor em latest.md) ----------
+const mode = () => latest.md || {};
+const teamColor = p => (p && (p.tm === 0 || p.tm === 1) ? G.TEAMS[p.tm].color : null);
+const teamName = t => (G.TEAMS[t] ? G.TEAMS[t].name : '?');
+
 // alterna o lado do corte a cada golpe (direita->esquerda, esquerda->direita)
 function startSlash(id) {
   const old = slashes.get(id);
@@ -587,6 +613,11 @@ function drawPlayer(p, t) {
     ctx.moveTo(x + Math.cos(a) * 9, y + Math.sin(a) * 9);
     ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); ctx.stroke();
   }
+  const tc = teamColor(p);
+  if (tc) {                              // anel do time no chão
+    ctx.strokeStyle = tc; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(px, py + 6, 7, 3, 0, 0, Math.PI * 2); ctx.stroke();
+  }
   // sombra (fica no chão; diminui durante o pulo)
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(px - 5 + (jz > 5 ? 2 : 0), py + 5, 10 - (jz > 5 ? 4 : 0), 2);
   const bob = window.FX && FX.bobOf ? FX.bobOf(p.id, t) : 0;   // dancinha (emote)
@@ -603,13 +634,22 @@ function drawPlayer(p, t) {
     ctx.fillStyle = shade(p.c, 0.45); ctx.fillRect(px - 3, py - 9, 6, 2);
     ctx.fillStyle = '#111'; ctx.fillRect(px + (flip ? -2 : 1), py - 6, 1, 1);
   }
+  const carried = (mode().fl || []).findIndex(f => f[2] === p.id);
+  if (carried >= 0) drawFlag(px - 6, py + 2, G.TEAMS[carried].color, t);
   const slash = slashes.get(p.id);
   if (slash && slash.life > 0) { drawSlash(px, py, a, slash); drawTag(p, px, py, isMe); ctx.restore(); ctx.globalAlpha = 1; return; }
   ctx.save(); ctx.translate(px, py); ctx.rotate(a); if (flip) ctx.scale(1, -1);
   ctx.fillStyle = '#f2c79a'; ctx.fillRect(3, -1, 2, 2);
+  if (p.kf) {                            // só faca (modificador ou fim da corrida)
+    ctx.fillStyle = '#5a3a22'; ctx.fillRect(5, -1, 3, 2);
+    ctx.fillStyle = '#2b2b33'; ctx.fillRect(8, -2, 1, 4);
+    ctx.fillStyle = '#c9d3df'; ctx.fillRect(9, -1, 5, 2);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(9, -1, 4, 1);
+  } else {
   ctx.fillStyle = '#333'; ctx.fillRect(4, -2, 6, 2); ctx.fillRect(5, 0, 2, 2);
   ctx.fillStyle = '#777'; ctx.fillRect(4, -2, 6, 1);
-  if (p.gun) {
+  }
+  if (p.gun && !p.kf) {
     ctx.fillStyle = G.GUNS[p.gun].color;
     ctx.fillRect(4, -2, [0, 8, 6, 11, 7][p.gun], 2);
     if (p.gun === 3) ctx.fillRect(6, -4, 4, 1);
@@ -623,10 +663,39 @@ function drawPlayer(p, t) {
 function drawTag(p, px, py, isMe) {
   ctx.font = 'bold 8px "Courier New", monospace'; ctx.textAlign = 'center';
   ctx.fillStyle = '#000'; ctx.fillText(p.n, px + 1, py - 15);
-  ctx.fillStyle = isMe ? '#f1c40f' : '#fff'; ctx.fillText(p.n, px, py - 16);
+  ctx.fillStyle = isMe ? '#f1c40f' : teamColor(p) || '#fff'; ctx.fillText(p.n, px, py - 16);
   ctx.fillStyle = '#000'; ctx.fillRect(px - 8, py - 13, 16, 3);
   ctx.fillStyle = p.hp > 50 ? '#2ecc71' : p.hp > 25 ? '#f1c40f' : '#e74c3c';
-  ctx.fillRect(px - 7, py - 12, Math.ceil(14 * p.hp / 100), 1);
+  ctx.fillRect(px - 7, py - 12, Math.ceil(14 * p.hp / (mode().hp || G.MAX_HP)), 1);
+}
+// Bandeira com tecido ondulando; (x, y) é o pé do mastro.
+function drawFlag(x, y, color, t) {
+  ctx.fillStyle = '#1a1424'; ctx.fillRect(x - 1, y - 15, 3, 16);
+  ctx.fillStyle = '#e8e3d3'; ctx.fillRect(x, y - 15, 1, 16);
+  for (let i = 0; i < 8; i++) {
+    const off = Math.round(Math.sin(t * 8 - i * 0.7) * (i / 8) * 1.6);
+    ctx.fillStyle = i === 7 ? shade(color, 0.7) : color;
+    ctx.fillRect(x + 1 + i, y - 15 + off, 1, 6);
+    ctx.fillStyle = shade(color, 0.55); ctx.fillRect(x + 1 + i, y - 10 + off, 1, 1);
+  }
+}
+function drawBases(t) {
+  const fl = mode().fl;
+  if (!fl || !G.BASES) return;
+  G.BASES.forEach(([tx, ty], team) => {
+    const x = tx * TILE + 8, y = ty * TILE + 8, color = G.TEAMS[team].color;
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = color + '22'; ctx.beginPath(); ctx.arc(0, 0, G.FLAG.capture, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = color; ctx.setLineDash([3, 3]); ctx.lineDashOffset = t * 6; ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = shade(color, 0.5); ctx.fillRect(-5, 3, 10, 3);
+    ctx.restore();
+    if (!fl[team][3]) txt('BASE', x, y + 14, color, 'center');
+  });
+  fl.forEach(([x, y, carrier, home, back], team) => {
+    if (carrier) return;
+    drawFlag(x, y + 4, G.TEAMS[team].color, t);
+    if (!home) txt(back + 's', x + 4, y - 15, '#fff', 'center');
+  });
 }
 // Corte da faca: rastro em leque + lâmina girando de um lado ao outro da mira.
 function drawSlash(px, py, a, s) {
@@ -685,6 +754,7 @@ function frame(now) {
   ctx.drawImage(mapLayer, 0, 0, W, H);
   drawRubble(t);
   drawItems(t);
+  drawBases(t);
   fx('under', ctx, dt, t, info);
   drawDrops(t);
 
@@ -800,9 +870,20 @@ function drawDrops(t) {
 
 function drawItems(t) {
   if (latest.zone) {
-    const [x, y, delay, time, progress] = latest.zone;
+    const [x, y, delay, time, progress, holder, points] = latest.zone;
     ctx.save();
     ctx.translate(x, y);
+    if (points) {                        // domínio: zona dourada, na cor de quem a segura
+      const col = holder || '#ffd45e';
+      ctx.beginPath(); ctx.arc(0, 0, G.ZONE_RADIUS, 0, Math.PI * 2);
+      ctx.fillStyle = delay ? '#3a311238' : col + (holder ? '40' : '26'); ctx.fill();
+      ctx.strokeStyle = delay ? '#a8975e88' : col; ctx.lineWidth = holder ? 2 : 1;
+      ctx.setLineDash([5, 4]); ctx.lineDashOffset = -t * (holder ? 25 : 10); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
+      ctx.fillStyle = delay ? '#8a7d55' : col;
+      for (let i = 0; i < 5; i++) ctx.fillRect(-1 - i, -6 + i * 2, 3 + 2 * i, 2);   // estrela
+      txt(delay ? 'EM ' + delay + 's' : (holder ? '+1/s  ' : '') + time + 's', 0, 16, holder || '#ffe9a6', 'center');
+      ctx.restore();
+    } else {
     ctx.beginPath(); ctx.arc(0, 0, G.ZONE_RADIUS, 0, Math.PI * 2);
     ctx.fillStyle = delay ? '#12394438' : '#25baff30'; ctx.fill();
     ctx.strokeStyle = delay ? '#69b6bf88' : '#62eaff';
@@ -816,6 +897,7 @@ function drawItems(t) {
     ctx.fillStyle = '#164666'; ctx.fillRect(-3, -3, 6, 2);
     txt(delay ? 'EM ' + delay + 's' : time + 's', 0, 16, '#b6faff', 'center');
     ctx.restore();
+    }
   }
   for (const [x, y, boost, cooldown] of latest.items || []) {
     const color = boost ? '#ffcd50' : '#62fdb1';
@@ -889,7 +971,7 @@ function drawHUD(dt) {
       txt(f.victim, W - 8, fy, f.vc, 'right');
       txt(mid, W - 8 - vw, fy, '#ccc', 'right');
       txt(f.killer, W - 8 - vw - mw, fy, f.kc, 'right');
-    } else txt(f.text, W - 8, fy, '#9a93ad', 'right');
+    } else txt(f.text, W - 8, fy, f.color || '#9a93ad', 'right');
     fy += 13;
   }
 
@@ -905,10 +987,12 @@ function drawHUD(dt) {
       txt(label, x + 4, H - 6, color);
       txt(value, x + width - 4, H - 6, '#f3f7ff', 'right');
     }
-    const reload = !m.gun && m.rl;
-    slot(0, 113, reload ? 'RECARGA' : gun.name, reload ? clock(m.reloadLeft) : rounds + '/' + gun.ammo,
+    const reload = !m.gun && m.rl, md = mode();
+    if (m.kf) slot(0, 113, 'FACA', '∞', '#c9d3df', 1);
+    else if (md.id === 'corrida') slot(0, 113, gun.name, '∞', gun.color, 1);
+    else slot(0, 113, reload ? 'RECARGA' : gun.name, reload ? clock(m.reloadLeft) : rounds + '/' + gun.ammo,
       gun.color, reload ? 1 - m.reloadLeft / G.RELOAD_TIME : rounds / gun.ammo);
-    slot(114, 79, '+ VIDA', m.hp, hpColor, m.hp / G.MAX_HP);
+    slot(114, 79, '+ VIDA', m.hp, hpColor, m.hp / (md.hp || G.MAX_HP));
     slot(194, 72, 'ESCUDO', m.shield, '#73dafa', m.shield / G.SHIELD);
     slot(267, 111, '[G] GRANADA', m.gc ? clock(m.gc) : 'PRONTA', '#ffad69', 1 - m.gc / G.GRENADE_CD);
     slot(379, 101, '[SHIFT]', m.dc ? clock(m.dc) : 'DASH', '#85f7e2', 1 - m.dc / G.DASH_CD);
@@ -919,7 +1003,11 @@ function drawHUD(dt) {
     ctx.fillStyle = '#0a1020ef'; ctx.fillRect(78, 0, 370, 15);
     txt('ABATES ' + m.k + '    MORTES ' + m.d, 86, 10, '#ffdf88');
     txt((latest.practice ? 'TREINO' : latest.p.length + ' NA SALA') + '   [TAB] PLACAR', 202, 10, '#d2ddf8');
-    txt('CAIXA EM ' + latest.nextDrop + 's', 360, 10, '#ffbd80');
+    const noBoxes = md.id === 'corrida' || (md.mods || []).some(id => id === 'faca' || id === 'semcaixas');
+    if (md.id === 'corrida') txt(`ARMA ${m.sc}/${G.LADDER.length + 1}`, 360, 10, '#ffbd80');
+    else if (m.sc !== undefined) txt('PONTOS ' + m.sc, 360, 10, '#ffe18b');
+    else if (teamColor(m)) txt('TIME ' + teamName(m.tm), 360, 10, teamColor(m));
+    else if (!noBoxes) txt('CAIXA EM ' + latest.nextDrop + 's', 360, 10, '#ffbd80');
     if (m.al && !m.ip && (m.sp || m.boost)) {
       const label = m.sp ? 'PROTEÇÃO  ' + clock(m.sp) : 'TIRO RÁPIDO  ' + m.boost + 's';
       ctx.fillStyle = '#0a1020dc'; ctx.fillRect(W / 2 - 51, H - 34, 102, 14);
@@ -927,8 +1015,13 @@ function drawHUD(dt) {
     }
     if (!m.al) {
       ctx.fillStyle = 'rgba(80,0,0,.35)'; ctx.fillRect(0, 0, W, H);
-      txt('VOCÊ MORREU', W / 2, H / 2 - 6, '#e74c3c', 'center', 20);
-      txt(`renascendo em ${m.rs}...`, W / 2, H / 2 + 12, '#fff', 'center', 10);
+      if (mode().rd) {                   // eliminação: espera a próxima rodada
+        txt('ELIMINADO', W / 2, H / 2 - 6, '#e74c3c', 'center', 20);
+        txt('assista aos aliados • você volta na próxima rodada', W / 2, H / 2 + 12, '#fff', 'center', 10);
+      } else {
+        txt('VOCÊ MORREU', W / 2, H / 2 - 6, '#e74c3c', 'center', 20);
+        txt(`renascendo em ${m.rs}...`, W / 2, H / 2 + 12, '#fff', 'center', 10);
+      }
     }
   }
 
@@ -939,19 +1032,31 @@ function drawHUD(dt) {
   }
 
   if (showBoard) {
-    const rows = [...latest.p].sort((a, b) => b.k - a.k || a.d - b.d);
-    const bw = 260, bh = 40 + rows.length * 14, bx = (W - bw) / 2, by = 50;
+    const md = mode(), teams = !!md.ts, scored = latest.p.some(p => p.sc !== undefined);
+    const rows = [...latest.p].sort((a, b) => (teams ? (a.tm ?? 2) - (b.tm ?? 2) : 0) ||
+      (b.sc || 0) - (a.sc || 0) || b.k - a.k || a.d - b.d);
+    const groups = teams ? [0, 1].filter(t => rows.some(p => p.tm === t)).length : 0;
+    const bw = 300, bh = 40 + rows.length * 14 + groups * 16, bx = (W - bw) / 2, by = 50;
     ctx.fillStyle = 'rgba(13,11,20,.92)'; ctx.fillRect(bx, by, bw, bh);
     ctx.strokeStyle = '#e8e3d3'; ctx.lineWidth = 2; ctx.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
-    txt('PLACAR', W / 2, by + 16, '#f1c40f', 'center', 10);
-    txt('ABATES  MORTES', bx + bw - 12, by + 30, '#9a93ad', 'right');
-    rows.forEach((p, i) => {
-      const y = by + 44 + i * 14;
-      ctx.fillStyle = p.c; ctx.fillRect(bx + 12, y - 7, 6, 6);
+    txt('PLACAR' + (md.id && md.id !== 'ffa' ? ' • ' + G.modeOf(md.id).short : ''), W / 2, by + 16, '#f1c40f', 'center', 10);
+    const unit = md.id === 'corrida' ? 'ARMA' : 'PONTOS';
+    txt((scored ? unit + '  ' : '') + 'ABATES  MORTES', bx + bw - 12, by + 30, '#9a93ad', 'right');
+    let y = by + 30, lastTeam = null;
+    for (const p of rows) {
+      if (teams && p.tm !== lastTeam && (p.tm === 0 || p.tm === 1)) {
+        lastTeam = p.tm; y += 16;
+        ctx.fillStyle = G.TEAMS[p.tm].color + '30'; ctx.fillRect(bx + 6, y - 9, bw - 12, 12);
+        txt('TIME ' + teamName(p.tm), bx + 12, y, G.TEAMS[p.tm].color);
+        txt(String(md.ts[p.tm]), bx + bw - 12, y, G.TEAMS[p.tm].color, 'right');
+      }
+      y += 14;
+      ctx.fillStyle = teamColor(p) || p.c; ctx.fillRect(bx + 12, y - 7, 6, 6);
       txt(p.n + (p.id === myId ? ' (você)' : ''), bx + 24, y, p.id === myId ? '#f1c40f' : '#fff');
+      if (scored) txt(String(p.sc ?? '-'), bx + bw - 132, y, '#ffe18b', 'right');
       txt(String(p.k), bx + bw - 78, y, '#fff', 'right');
       txt(String(p.d), bx + bw - 22, y, '#fff', 'right');
-    });
+    }
   }
 }
 

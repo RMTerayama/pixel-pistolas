@@ -105,7 +105,7 @@ server.on('upgrade', (req, sock) => {
       session = result;
       const { player, room } = session;
       wsSend(sock, JSON.stringify({ t: 'welcome', id: player.id, name: player.name, build: BUILD,
-        map: room.match.info().mapIndex, room: { id: room.id, name: room.name } }));
+        map: room.match.info().mapIndex, room: { id: room.id, name: room.name, game: room.match.game } }));
       console.log('+', player.name, room.name);
     } else if (session) session.room.match.receive(session.player, msg);
   }

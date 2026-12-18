@@ -11,15 +11,22 @@ function forGame(G) {
   }
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-  function pickSpawn(player, players, grenades) {
+  // Times: vermelho (0) nasce na metade esquerda, azul (1) na direita.
+  // strict = nunca nascer do lado inimigo (eliminação e bandeira); senão é só preferência.
+  const sideOf = s => s.x < G.MAP_W * G.TILE / 2 ? 0 : 1;
+  function pickSpawn(player, players, grenades, { teams = false, strict = false } = {}) {
     const killer = players.get(player.killerId);
-    const rivals = [...players.values()].filter(p => p !== player && p.alive);
+    const team = teams && player.team !== undefined;
+    const rivals = [...players.values()].filter(p => p !== player && p.alive && (!team || p.team !== player.team));
+    const allies = team ? [...players.values()].filter(p => p !== player && p.alive && p.team === player.team) : [];
     const ranked = currentSpawns().map(s => {
       const nearest = Math.min(350, ...rivals.map(p => distance(p, s)));
       const danger = grenades.some(g => distance(g, s) < G.BLAST + 18);
       const away = killer ? distance(killer, s) : 0;
       const safe = !danger && nearest >= 85 && (!killer || away >= 260);
-      return { s, score: (safe ? 1500 : 0) - (danger ? 2500 : 0) + nearest * 2 + away + Math.random() * 28 };
+      const home = team ? (sideOf(s) === player.team ? (strict ? 9000 : 2000) : 0) : 0;
+      const friend = allies.length ? Math.max(0, 200 - Math.min(...allies.map(p => distance(p, s)))) : 0;
+      return { s, score: home + (safe ? 1500 : 0) - (danger ? 2500 : 0) + nearest * 2 + away + friend + Math.random() * 28 };
     });
     return ranked.sort((a, b) => b.score - a.score)[0].s;
   }
@@ -29,7 +36,7 @@ function forGame(G) {
     const dy = blast ? projectile.y - target.y : -projectile.vy;
     return dx || dy ? Math.atan2(dy, dx) : null;
   }
-  return { pickSpawn, bearing };
+  return { pickSpawn, bearing, sideOf };
 }
 module.exports = forGame(require('./public/shared'));
 module.exports.forGame = forGame;
