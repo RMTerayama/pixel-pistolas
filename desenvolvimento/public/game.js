@@ -1003,6 +1003,7 @@ function drawHUD(dt) {
     slot(481, 80, 'PULO', m.jc ? clock(m.jc) : 'OK', '#caa0ff', 1 - m.jc / G.JUMP_COOLDOWN);
     slot(562, 78, 'PING', Math.round(pingShown) + 'ms', pingShown < 90 ? '#a0b9da' : '#ff887a', 1);
     if (m.al) txt('[F] FACA ' + (m.kn ? clock(m.kn) : 'OK'), W - 8, H - 20, m.kn ? '#7d8aa3' : '#e6eefc', 'right');
+    if (m.al) txt('[T] EMOTES', W - 8, H - 32, '#9a93ad', 'right');
     if (m.special) txt('[Q] ' + G.GUNS[m.gun ? 0 : m.special].name, 8, H - 20, '#fff');
     ctx.fillStyle = '#0a1020ef'; ctx.fillRect(78, 0, 370, 15);
     txt('ABATES ' + m.k + '    MORTES ' + m.d, 86, 10, '#ffdf88');

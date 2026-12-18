@@ -43,6 +43,10 @@ function createGame() {
   C.B = { U: 1, D: 2, L: 4, R: 8, FIRE: 16, AIM: 32, JUMP: 64, RELOAD: 128, THROW: 256, DASH: 512, TAKE: 1024, SWAP: 2048, KNIFE: 4096 };
   // faca: golpe corpo a corpo num arco à frente da mira
   C.KNIFE = { damage: 50, reach: 20, arc: 1.05, cd: 0.55, anim: 0.22 };
+  // emotes (teclas 1–9 ou roda na tecla T). Novos emotes sempre entram no fim.
+  C.EMOTES = ['GG!', 'KKKKK', 'VEM!', '♪ ♫', 'F', 'VACILOU', 'FOI MAL', 'BORA!', 'CALMA'];
+  C.EMOTE_CD = 1.2;    // segundos entre emotes do mesmo jogador
+  C.CHORUS = 1;        // mesmo emote de outra pessoa até 1 s depois = coro
   C.DROP_TIME = 3;
   C.TAKE_RADIUS = 18;
   C.GUNS = [

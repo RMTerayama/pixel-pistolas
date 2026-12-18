@@ -235,6 +235,9 @@
         balloons.set(e.id, { i: -1, text: e.text, col: '#ff8a3d', life: 2.4, max: 2.4 });
         tone(620, 880, 0.06, 0.04, 'square'); tone(880, 520, 0.08, 0.04, 'square', 0.07);
         break;
+      case 'chorus':
+        chorusFx(e, lastInfo);
+        break;
       case 'emote':
         balloons.set(e.id, { i: e.i, life: 2.6, max: 2.6 });
         emoteSound(e.i, e.id === myId);
@@ -549,24 +552,30 @@
       ctx.globalAlpha = 1;
     }
     if (meP && !meP.al && killedBy) text(ctx, `abatido por ${killedBy.name}`, W / 2, H / 2 + 30, killedBy.c || '#fff', 10, 2);
+    drawRain(ctx, dt);
+    drawWheel(ctx, dt);
   }
 
   // ================== PARTIDA, VOTAÇÃO E EMOTES ==================
   let lastInfo = null, lastTick = -1;
   const balloons = new Map();          // id -> {i, life}
   const notes = [];
-  const EMOTES = [
-    { text: 'GG!', col: '#2ecc71' },
-    { text: 'KKKKK', col: '#f1c40f' },
-    { text: 'VEM!', col: '#ff5a5a' },
-    { text: '♪ ♫', col: '#c79bff' },
-  ];
-  function emoteSound(i, mine) {
+  // textos em GAME.EMOTES (shared.js); aqui só cor e som
+  const EMOTE_COLS = ['#2ecc71', '#f1c40f', '#ff5a5a', '#c79bff', '#9a93ad', '#ff9a3c', '#7fc8ff', '#ff5ad1', '#5ee0c0'];
+  const emoteList = () => (window.GAME && window.GAME.EMOTES) || ['GG!', 'KKKKK', 'VEM!', '♪ ♫'];
+  const emoteOf = i => ({ text: emoteList()[i] ?? emoteList()[0], col: EMOTE_COLS[i] || '#fff' });
+  function emoteSound(i, mine, delay = 0, pitch = 1) {
     const v = mine ? 0.07 : 0.045;
-    if (i === 0) { tone(660, 660, 0.09, v, 'square'); tone(990, 990, 0.14, v, 'square', 0.1); }
-    else if (i === 1) for (let k = 0; k < 5; k++) tone(700 - k * 40, 520 - k * 40, 0.07, v, 'square', k * 0.08);
-    else if (i === 2) { tone(300, 600, 0.12, v * 1.2, 'sawtooth'); tone(600, 900, 0.12, v, 'sawtooth', 0.13); }
-    else [523, 659, 784, 659, 523, 784].forEach((f, k) => tone(f, f, 0.1, v, 'triangle', k * 0.12));
+    const t = (a, b, d, vol, type, w = 0) => tone(a * pitch, b * pitch, d, vol, type, delay + w);
+    if (i === 0) { t(660, 660, 0.09, v, 'square'); t(990, 990, 0.14, v, 'square', 0.1); }
+    else if (i === 1) for (let k = 0; k < 5; k++) t(700 - k * 40, 520 - k * 40, 0.07, v, 'square', k * 0.08);
+    else if (i === 2) { t(300, 600, 0.12, v * 1.2, 'sawtooth'); t(600, 900, 0.12, v, 'sawtooth', 0.13); }
+    else if (i === 3) [523, 659, 784, 659, 523, 784].forEach((f, k) => t(f, f, 0.1, v, 'triangle', k * 0.12));
+    else if (i === 4) { t(392, 392, 0.3, v, 'triangle'); t(294, 294, 0.5, v, 'triangle', 0.3); }       // F: luto
+    else if (i === 5) { t(760, 560, 0.12, v, 'square'); t(520, 260, 0.22, v, 'square', 0.15); }         // "ih, vacilou"
+    else if (i === 6) t(460, 300, 0.35, v, 'triangle');                                                 // "foi mal..."
+    else if (i === 7) [392, 523, 659, 784].forEach((f, k) => t(f, f * 1.02, 0.07, v, 'square', k * 0.05)); // BORA!
+    else { t(520, 470, 0.3, v * 0.9, 'sine'); t(470, 420, 0.4, v * 0.9, 'sine', 0.3); }               // calma
   }
   function posOf(info, id) {
     const p = info.view.players.find(q => q.id === id);
@@ -580,7 +589,7 @@
       if (b.life <= 0) { balloons.delete(id); continue; }
       const pos = posOf(info, id);
       if (!pos) continue;
-      const e = b.text ? { text: b.text, col: b.col } : EMOTES[b.i] || EMOTES[0];
+      const e = b.text ? { text: b.text, col: b.col } : emoteOf(b.i);
       const age = b.max - b.life, pop = age < 0.12 ? 0.6 + age / 0.12 * 0.4 : 1;
       const x = Math.round(pos.x), y = Math.round(pos.y - 31 - (b.i === 3 ? 0 : Math.sin(age * 10) * 0.6));
       ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop);
@@ -781,7 +790,7 @@
     text(ctx, `próxima partida em ${next}s`, W / 2, 374, '#9a93ad', 8, 1);
   }
 
-  // teclas 1-4: emotes; na tela de resultado, 1-9 votam no mapa (clique nos cartões também vota)
+  // teclas 1-9: emotes; na tela de resultado, 1-9 votam no mapa (clique nos cartões também vota)
   addEventListener('keydown', e => {
     const m = /^Digit([1-9])$/.exec(e.code) || /^Numpad([1-9])$/.exec(e.code);
     if (!m || !lastInfo || !window.NET || e.repeat) return;
@@ -789,7 +798,7 @@
     if (!game || game.style.display !== 'block' || document.querySelector('dialog[open]')) return;
     const n = +m[1], res = lastInfo.latest.res;
     if (res && res.choices) { if (n <= Math.min(9, res.choices.length)) NET.send({ t: 'vote', map: res.choices[n - 1] }); }
-    else if (n <= 4) NET.send({ t: 'emote', i: n - 1 });
+    else if (n <= emoteList().length) NET.send({ t: 'emote', i: n - 1 });
   });
   addEventListener('mousedown', e => {
     if (!lastInfo || !cards.length || !window.NET) return;
@@ -797,6 +806,100 @@
     const c = cards.find(c => x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h);
     if (c) NET.send({ t: 'vote', map: c.map });
   });
+  // ---------- roda de emotes: segure T, aponte com o mouse e solte (ou clique) ----------
+  const WHEEL_R = 62;
+  let wheel = null;                    // {cx, cy, sel, age}
+  const inGameNow = () => {
+    const game = document.getElementById('game');
+    return lastInfo && window.NET && game && game.style.display === 'block' && !document.querySelector('dialog[open]')
+      && !(lastInfo.latest.res && lastInfo.latest.res.choices);
+  };
+  function wheelPick() {
+    if (!wheel || !lastInfo) return -1;
+    const mp = lastInfo.mouseHud || lastInfo.mouse, dx = mp.x - wheel.cx, dy = mp.y - wheel.cy;
+    if (Math.hypot(dx, dy) < 16) return -1;               // no meio = cancelar
+    const n = emoteList().length, a = Math.atan2(dy, dx) + Math.PI / 2;
+    return ((Math.round(a / (Math.PI * 2 / n)) % n) + n) % n;
+  }
+  function wheelClose(send) {
+    const i = wheelPick();
+    if (send && i >= 0 && window.NET) NET.send({ t: 'emote', i });
+    wheel = null;
+  }
+  addEventListener('keydown', e => {
+    if (e.code !== 'KeyT' || e.repeat || wheel || !inGameNow()) return;
+    e.preventDefault();
+    const mp = lastInfo.mouseHud || lastInfo.mouse, m = WHEEL_R + 22;
+    wheel = { cx: Math.max(m, Math.min(W - m, mp.x)), cy: Math.max(m - 8, Math.min(H - m, mp.y)), age: 0 };
+    tone(500, 700, 0.05, 0.03, 'square');
+  });
+  addEventListener('keyup', e => { if (e.code === 'KeyT' && wheel) wheelClose(true); });
+  addEventListener('blur', () => wheelClose(false));
+  // com a roda aberta o clique escolhe (esquerdo) ou cancela (direito) e não chega no jogo (sem tiro nem mira)
+  addEventListener('mousedown', e => {
+    if (!wheel) return;
+    e.stopPropagation(); e.preventDefault();
+    wheelClose(e.button === 0);
+  }, true);
+  function drawWheel(ctx, dt) {
+    if (!wheel) return;
+    if (!inGameNow()) { wheel = null; return; }
+    wheel.age += dt;
+    const list = emoteList(), n = list.length, sel = wheelPick();
+    const grow = Math.min(1, wheel.age / 0.08), R = WHEEL_R * (0.7 + 0.3 * grow);
+    ctx.save();
+    ctx.globalAlpha = 0.78 * grow; ctx.fillStyle = '#0d0a14';
+    ctx.beginPath(); ctx.arc(wheel.cx, wheel.cy, R + 20, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+    // fatia escolhida
+    if (sel >= 0) {
+      const a0 = sel * Math.PI * 2 / n - Math.PI / 2, half = Math.PI / n;
+      ctx.fillStyle = 'rgba(255,255,255,.1)';
+      ctx.beginPath(); ctx.moveTo(wheel.cx, wheel.cy); ctx.arc(wheel.cx, wheel.cy, R + 20, a0 - half, a0 + half); ctx.closePath(); ctx.fill();
+    }
+    ctx.font = 'bold 9px "Courier New", monospace'; ctx.textAlign = 'center';
+    for (let i = 0; i < n; i++) {
+      const a = i * Math.PI * 2 / n - Math.PI / 2, x = Math.round(wheel.cx + Math.cos(a) * R), y = Math.round(wheel.cy + Math.sin(a) * R);
+      const e = emoteOf(i), on = i === sel, w = Math.ceil(ctx.measureText(e.text).width) + (on ? 12 : 8), h = on ? 15 : 12;
+      ctx.fillStyle = on ? e.col : '#120e1a'; ctx.fillRect(x - w / 2 - 1, y - h / 2 - 1, w + 2, h + 2);
+      ctx.fillStyle = on ? '#f4efe4' : '#262033'; ctx.fillRect(x - w / 2, y - h / 2, w, h);
+      ctx.fillStyle = on ? (e.col === '#f1c40f' ? '#b08a00' : e.col) : e.col; ctx.fillText(e.text, x, y + 3);
+      ctx.fillStyle = '#6f6886'; ctx.font = '7px "Courier New", monospace';
+      ctx.fillText(String(i + 1), Math.round(wheel.cx + Math.cos(a) * (R - 17)), Math.round(wheel.cy + Math.sin(a) * (R - 17)) + 2);
+      ctx.font = 'bold 9px "Courier New", monospace';
+    }
+    ctx.restore();
+    text(ctx, sel >= 0 ? 'solte T' : 'aponte', wheel.cx, wheel.cy + 3, sel >= 0 ? '#f4efe4' : '#9a93ad', 8, 2);
+  }
+
+  // ---------- coro: a mesma frase de várias pessoas ----------
+  const rain = [];
+  function chorusFx(e, info) {
+    const em = emoteOf(e.i);
+    for (let k = 0; k < 26; k++) rain.push({ x: 20 + Math.random() * (W - 40), y: -10 - Math.random() * 120, vy: 70 + Math.random() * 70,
+      sway: Math.random() * 6, text: em.text, col: em.col, life: 4 });
+    for (let k = 0; k < Math.min(4, e.ids.length + 1); k++) emoteSound(e.i, false, k * 0.06, 1 + k * 0.12);
+    [1200, 1350, 1500].forEach((f, k) => tone(f, f * 1.6, 0.25, 0.03, 'square', 0.1 + k * 0.05));   // gritinho
+    const names = e.ids.map(id => ((info && info.latest.p) || []).find(p => p.id === id)).filter(Boolean).map(p => p.n);
+    // o anúncio mais novo fica em cima: nomes primeiro, "CORO!" por último
+    if (names.length) banner(names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : ''), '#e8e3d3', false, 'coron' + e.i);
+    banner(`CORO! ${em.text}`, em.col, true, 'coro' + e.i);
+  }
+  function drawRain(ctx, dt) {
+    ctx.font = 'bold 8px "Courier New", monospace'; ctx.textAlign = 'center';
+    for (let k = rain.length - 1; k >= 0; k--) {
+      const r = rain[k]; r.life -= dt; r.y += r.vy * dt;
+      if (r.life <= 0 || r.y > H + 10) { rain.splice(k, 1); continue; }
+      const x = Math.round(r.x + Math.sin(r.y / 20 + r.sway) * 4), y = Math.round(r.y);
+      const w = Math.ceil(ctx.measureText(r.text).width) + 6;
+      ctx.globalAlpha = Math.min(1, r.life);
+      ctx.fillStyle = '#120e1a'; ctx.fillRect(x - w / 2 - 1, y - 7, w + 2, 11);
+      ctx.fillStyle = '#f4efe4'; ctx.fillRect(x - w / 2, y - 6, w, 9);
+      ctx.fillStyle = r.col === '#f1c40f' ? '#b08a00' : r.col; ctx.fillText(r.text, x, y + 1);
+    }
+    ctx.globalAlpha = 1;
+  }
+
   function mapChanged() {
     dg.clearRect(0, 0, W, H);
     casings.length = debris.length = souls.length = dust.length = ghosts.length = rings.length = trails.length = 0;

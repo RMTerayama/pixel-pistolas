@@ -78,7 +78,7 @@ Todas as mensagens são JSON com o campo `t`.
 | `join` | `name`, `token` (identifica a aba), `room`, `skin` (até 10 inteiros), `color` | Ao conectar. `room = {mode:'create', name, game}`, `{mode:'join', id}` ou `{mode:'resume', name, game}`. Sem `room`, entra na sala "Principal" (clientes antigos). |
 | `in` | `c`: lista de comandos (máx. 30 por mensagem) | A cada quadro com comandos. |
 | `vote` | `map`: índice do mapa | Tela de resultado. |
-| `emote` | `i`: 0 a 3 | Teclas 1 a 4 (máximo 1 a cada 1,2 s). |
+| `emote` | `i`: índice em `C.EMOTES` (0 a 8) | Roda na tecla T ou teclas 1 a 9 (máximo 1 a cada `C.EMOTE_CD` = 1,2 s). Novos emotes entram sempre no fim da lista. |
 | `ping` | `ts` | A cada segundo. |
 | `err` | `msg` | Erro de JavaScript no navegador; aparece no console do servidor como `[erro no navegador de ...]`. |
 
@@ -129,7 +129,8 @@ Todas as mensagens são JSON com o campo `t`.
 | `flag` | Bandeira: `act` = `take`, `drop`, `capture` ou `return`; `team` (dono da bandeira), `name`, `by` |
 | `round` | Eliminação: `act` = `prep`, `go` ou `end`; `n`, `team` (vencedor, -1 se empate), `timeUp` |
 | `msg` | Texto para o feed (entrou, saiu, trocou de time...) |
-| `emote` | Emote de um jogador |
+| `emote` | Emote de um jogador: `id, i` |
+| `chorus` | Coro: o mesmo emote `i` de duas pessoas ou mais (`ids`) em até `C.CHORUS` s; no máximo um por emote a cada 2,5 s |
 | `say` | Fala livre num balão: `id, text` (a Faísca no treino; no máximo 1 a cada 2,5 s) |
 | `matchstart`, `matchend` | Nova partida (`map`, `mode`); fim (`winner`, `wc`, `reason`) |
 
@@ -224,6 +225,7 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `arena.test.js` | Dash bloqueado e recarga; destruição e reconstrução de paredes |
 | `arsenal.test.js` | Entregas de caixas, coleta e troca de armas, munição, ricochete |
 | `combate.test.js` | Nascimento longe do agressor e de granadas; direção do dano |
+| `emotes.test.js` | Lista e limites dos emotes, intervalo por jogador, coro |
 | `faca.test.js` | Alcance, arco, recarga, abate e esquiva da faca |
 | `lobby.test.js` | Salas independentes, treino, fechamento, retomada |
 | `modos.test.js` | Validação de `game`; treino solo; times (divisão, fogo amigo, vitória, rebalanceamento); domínio; corrida; eliminação; bandeira; modificadores |

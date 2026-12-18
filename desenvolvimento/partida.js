@@ -493,8 +493,23 @@ module.exports = function createMatch(wsSend, game) {
       if (match.phase === 'results' && match.choices.includes(msg.map | 0)) match.votes.set(player.id, msg.map | 0);
     } else if (msg.t === 'emote' && player) {
       const now = Date.now(), i = msg.i | 0;
-      if (i >= 0 && i < 4 && now - (player.lastEmote || 0) > 1200) { player.lastEmote = now; events.push({ t: 'emote', id: player.id, i }); }
+      if (i >= 0 && i < G.EMOTES.length && now - (player.lastEmote || 0) > G.EMOTE_CD * 1000) {
+        player.lastEmote = now;
+        events.push({ t: 'emote', id: player.id, i });
+        chorus(player, i, now);
+      }
     }
+  }
+
+  // coro: o mesmo emote mandado por outra pessoa em até G.CHORUS s. Um coro por emote a cada 2,5 s.
+  const recentEmotes = [], chorusAt = new Map();
+  function chorus(player, i, now) {
+    while (recentEmotes.length && now - recentEmotes[0].at > G.CHORUS * 1000) recentEmotes.shift();
+    recentEmotes.push({ id: player.id, i, at: now });
+    const ids = [...new Set(recentEmotes.filter(r => r.i === i).map(r => r.id))];
+    if (ids.length < 2 || now - (chorusAt.get(i) ?? -1e9) < 2500) return;
+    chorusAt.set(i, now);
+    events.push({ t: 'chorus', i, ids });
   }
 
   function leave(player) {
