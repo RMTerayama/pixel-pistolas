@@ -120,7 +120,7 @@ Todas as mensagens são JSON com o campo `t`.
 |---|---|
 | `shot`, `spark` | Disparo; bala batendo na parede |
 | `hit` | Dano: `id` (vítima), `owner`, `amount`, `angle`, `blast`, `knife`, `sh` (dano que o escudo segurou; o cliente toca o "TONG!") |
-| `kill` | Abate: `killer, kc, victim, vc` (cores do time nos modos com times), `blast`, `knife`, `revenge` (1 vingança, 2+ vingança dupla), `king` (a vítima era a única líder em abates), `lost` (sequência perdida, quando ≥ 3), `slept` (a vítima estava dormindo) |
+| `kill` | Abate: `killer, kc, victim, vc` (cores do time nos modos com times), `blast`, `knife`, `revenge` (1 vingança, 2+ vingança dupla; só entre jogadores, nunca com monstros da horda), `king` (a vítima era a única líder em abates), `lost` (sequência perdida, quando ≥ 3), `slept` (a vítima estava dormindo) |
 | `slash` | Golpe de faca (`hit` se acertou alguém) |
 | `throw`, `blast` | Granada lançada; explosão |
 | `jump`, `dash` | Pulo; arrancada (com início e fim) |
@@ -231,7 +231,7 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `modos.test.js` | Validação de `game`; treino solo; times (divisão, fogo amigo, vitória, rebalanceamento); domínio; corrida; eliminação; bandeira; modificadores |
 | `partida.test.js` | Formato e conectividade de todos os mapas; bases, nascimentos por lado e itens; mapa inicial e retorno à Arena; treino no mapa escolhido; votação com todos os outros mapas; bandeira e eliminação em cada mapa |
 | `skins.test.js` | Eixos e limites; migração do visual antigo; normalização e sorteio |
-| `zoeira.test.js` | Vingança e vingança dupla; derrubar o rei; sequência perdida; escudo no `hit`; prêmios do vexame; falas da Faísca; dorminhoco |
+| `zoeira.test.js` | Vingança e vingança dupla; derrubar o rei; sequência perdida; escudo no `hit`; prêmios do vexame; falas da Faísca; dorminhoco; horda sem vingança nem rei para monstros |
 
 ## 10. Limitações conhecidas
 

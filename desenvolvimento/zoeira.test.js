@@ -126,3 +126,16 @@ test('dorminhoco: parado sem nenhuma ação vira zz e o abate avisa que dormiu n
   assert.equal(kill(a, b).slept, true, 'abatido dormindo');
   assert.equal(kill(b, a).slept, undefined, 'a acabou de agir');
 });
+
+test('horda: monstros não geram vingança nem rei, e o resultado tem prêmios', () => {
+  let state; const kills = [];
+  const m = createMatch((_, msg) => { state = JSON.parse(msg); kills.push(...state.e.filter(e => e.t === 'kill')); }, { mode: 'zombie', map: 6 });
+  const a = m.join({ name: 'A' }, {});
+  Object.assign(a, { x: 40, y: 24, bits: G.B.FIRE | G.B.AIM });
+  for (let i = 0; i < 6000 && !state?.res; i++) m.tick(1 / 60, i, i % 10 === 0);
+  assert(state.res, 'a partida terminou');
+  assert(kills.some(e => e.victim === 'A'), 'a horda abateu o jogador');
+  assert(kills.every(e => !e.revenge), 'sem vingança envolvendo monstros');
+  assert(kills.filter(e => e.victim !== 'A').every(e => !e.king), 'monstro nunca é rei');
+  assert(Array.isArray(state.res.awards));
+});
