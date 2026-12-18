@@ -44,9 +44,11 @@ function createGame() {
   // faca: golpe corpo a corpo num arco à frente da mira
   C.KNIFE = { damage: 50, reach: 20, arc: 1.05, cd: 0.55, anim: 0.22 };
   // emotes (teclas 1–9 ou roda na tecla T). Novos emotes sempre entram no fim.
-  C.EMOTES = ['GG!', 'KKKKK', 'VEM!', '♪ ♫', 'F', 'VACILOU', 'FOI MAL', 'BORA!', 'CALMA'];
+  // Os três últimos são ícones pixelados (o cliente desenha em vez do texto).
+  C.EMOTES = ['GG!', 'KKKKK', 'VEM!', '♪ ♫', 'F', 'VACILOU', 'FOI MAL', 'BORA!', 'CALMA', 'CAVEIRA', 'FOGO', 'CORAÇÃO PARTIDO'];
   C.EMOTE_CD = 1.2;    // segundos entre emotes do mesmo jogador
   C.CHORUS = 1;        // mesmo emote de outra pessoa até 1 s depois = coro
+  C.SLEEP = 3;         // segundos sem nenhuma ação (nem girar a mira) para virar dorminhoco
   C.DROP_TIME = 3;
   C.TAKE_RADIUS = 18;
   C.GUNS = [

@@ -18,19 +18,21 @@ function room(n = 3) {
   return { ps, at, emote, flush, done: () => { Date.now = realNow; } };
 }
 
-test('emotes: nove na lista, índices fora dela são ignorados e há intervalo por jogador', t => {
+test('emotes: doze na lista (três ícones), índices fora dela são ignorados e há intervalo por jogador', t => {
   const r = room(1); t.after(r.done);
-  assert.equal(G.EMOTES.length, 9);
+  assert.equal(G.EMOTES.length, 12);
+  assert.deepEqual(G.EMOTES.slice(9), ['CAVEIRA', 'FOGO', 'CORAÇÃO PARTIDO']);
   assert.deepEqual(G.EMOTES.slice(0, 4), ['GG!', 'KKKKK', 'VEM!', '♪ ♫'], 'os 4 antigos mantêm o índice');
   const [a] = r.ps;
-  r.emote(a, 8);
-  assert.deepEqual(r.flush().filter(e => e.t === 'emote').map(e => e.i), [8]);
-  r.at(2000); r.emote(a, 9); r.emote(a, -1);
-  assert.equal(r.flush().filter(e => e.t === 'emote').length, 0, 'fora da lista');
+  const mine = () => r.flush().filter(e => e.t === 'emote' && e.id === a.id);   // sozinho = treino; o eco da Faísca não conta aqui
+  r.emote(a, 11);
+  assert.deepEqual(mine().map(e => e.i), [11]);
+  r.at(2000); r.emote(a, 12); r.emote(a, -1);
+  assert.equal(mine().length, 0, 'fora da lista');
   r.emote(a, 4); r.at(500); r.emote(a, 5);
-  assert.deepEqual(r.flush().filter(e => e.t === 'emote').map(e => e.i), [4], 'segundo emote antes de 1,2 s é ignorado');
+  assert.deepEqual(mine().map(e => e.i), [4], 'segundo emote antes de 1,2 s é ignorado');
   r.at(G.EMOTE_CD * 1000 + 1); r.emote(a, 5);
-  assert.deepEqual(r.flush().filter(e => e.t === 'emote').map(e => e.i), [5]);
+  assert.deepEqual(mine().map(e => e.i), [5]);
 });
 
 test('coro: mesmo emote de duas pessoas em até 1 s, uma vez por rajada', t => {
@@ -55,4 +57,27 @@ test('coro: não conta emotes diferentes, a mesma pessoa ou atraso maior que 1 s
   r.at(1300); r.emote(a, 1);                       // mesma pessoa: não é coro
   r.at(G.CHORUS * 1000 + 50); r.emote(b, 1);       // tarde demais
   assert.equal(r.flush().filter(e => e.t === 'chorus').length, 0);
+});
+
+test('Faísca faz coro no treino: repete o emote depois de um instante (quando o sorteio deixa)', t => {
+  const r = room(1); t.after(r.done);
+  const realRandom = Math.random; t.after(() => { Math.random = realRandom; });
+  const [a] = r.ps;
+  r.flush();
+  Math.random = () => 0.99;                      // sorteio contra: sem eco
+  r.emote(a, 1);
+  const quiet = r.flush(); r.at(900); quiet.push(...r.flush());
+  assert.equal(quiet.filter(e => e.t === 'emote' && e.id !== a.id).length, 0);
+  r.at(2000);
+  Math.random = () => 0;                         // sorteio a favor: eco em 250 ms
+  r.emote(a, 7);
+  let ev = r.flush();
+  assert.equal(ev.filter(e => e.t === 'emote' && e.id !== a.id).length, 0, 'não responde no mesmo instante');
+  r.at(300); ev = r.flush();
+  const echo = ev.find(e => e.t === 'emote' && e.id !== a.id);
+  assert(echo, 'Faísca repetiu');
+  assert.equal(echo.i, 7);
+  const ch = ev.find(e => e.t === 'chorus');
+  assert(ch, 'virou coro');
+  assert.deepEqual(ch.ids.sort(), [a.id, echo.id].sort());
 });

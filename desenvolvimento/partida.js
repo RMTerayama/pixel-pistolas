@@ -149,6 +149,7 @@ module.exports = function createMatch(wsSend, game) {
     p.ammo = G.MAG_SIZE; p.reload = 0; p.cool = 0; p.knife = 0; p.spawnProt = G.PROTECTION; p.jump = 0; p.jcd = 0;
     // Só quem acaba de entrar pode ficar esperando sem participar da partida.
     p.idle = !!p.sock && !players.has(p.id);
+    p.sleepT = 0;
     rules.spawned(p);
   }
 
@@ -239,7 +240,7 @@ module.exports = function createMatch(wsSend, game) {
     events.push({ t: 'hit', id: p.id, owner, amount, x: blast ? p.x : projectile.x,
       y: blast ? p.y : projectile.y, angle: bearing(projectile, p, blast), blast, knife, sh: absorbed || undefined });
     if (p.hp) return true;
-    const king = isKing(p), lost = p.streak || 0;   // antes de mexer no placar
+    const king = isKing(p), lost = p.streak || 0, slept = p.sleepT >= G.SLEEP;   // antes de mexer no placar
     p.alive = false; p.respawn = G.RESPAWN_TIME;
     p.killerId = owner === p.id ? null : owner;
     if (rules.supplies) supplies.drop(p);
@@ -263,7 +264,7 @@ module.exports = function createMatch(wsSend, game) {
     if (p === bot) say(bot, ['VOLTO JÁ', 'FOI SORTE!', 'LAG!', 'AI AI AI', 'ME ESPERA...'], true);
     events.push({ t: 'kill', killer: k?.name || '?', kc: k ? rules.colorOf(k) : '#fff',
       victim: p.name, vc: rules.colorOf(p), x: p.x, y: p.y, blast, knife,
-      revenge, king: king && k && k !== p ? true : undefined, lost: lost >= 3 ? lost : undefined });
+      revenge, king: king && k && k !== p ? true : undefined, lost: lost >= 3 ? lost : undefined, slept: slept || undefined });
     rules.onKill(k, p, { blast, knife: !!knife });
     return true;
   }
@@ -341,6 +342,12 @@ module.exports = function createMatch(wsSend, game) {
       human.stillT = still ? (human.stillT || 0) + dt : 0;
       human.lastX = human.x; human.lastY = human.y;
       if (human.stillT > 5 && bot.alive) { human.stillT = 0; say(bot, ['TÁ DORMINDO?', 'ACORDA!', 'CADÊ VOCÊ?', 'zzz...', 'BORA, PÔ!']); }
+      // eco do emote (coro com o jogador)
+      const now = Date.now();
+      if (bot.echo && now >= bot.echo.at) {
+        if (bot.alive && now - (bot.lastEmote || 0) > G.EMOTE_CD * 1000) sendEmote(bot, bot.echo.i, now);
+        bot.echo = null;
+      }
     }
   }
 
@@ -366,6 +373,9 @@ module.exports = function createMatch(wsSend, game) {
       }
       if (p.spawnProt > 0) p.spawnProt -= dt;
       if (p.idle && p.bits) p.idle = false;          // qualquer ação (andar, atirar, mirar, pular...) encerra a proteção
+      // dorminhoco: nenhuma tecla, nenhum botão e a mira parada (a proteção de quem acabou de entrar não conta)
+      const awake = p.bits || p.idle || p.sleepA === undefined || Math.abs(p.a - p.sleepA) > 0.01;
+      p.sleepT = awake ? 0 : (p.sleepT || 0) + dt; p.sleepA = p.a;
       p.grenade = Math.max(0, p.grenade - dt);
       p.boost = Math.max(0, p.boost - dt);
       p.knife = Math.max(0, p.knife - dt);
@@ -429,7 +439,7 @@ module.exports = function createMatch(wsSend, game) {
         id: p.id, n: p.name, c: p.color, sk: p.skin || undefined, x: r2(p.x), y: r2(p.y), a: r2(p.a), hp: p.hp, al: p.alive ? 1 : 0,
         k: bot ? p.practiceKills : p.kills, d: bot ? p.practiceDeaths : p.deaths,
         dc: r2(p.dc), shield: p.shield, am: p.ammo, rl: p.reload > 0 ? 1 : 0, rs: p.alive ? 0 : Math.ceil(p.respawn),
-        m: (p.bits & B.AIM) ? 1 : 0, j: r2(p.jump), jc: r2(p.jcd), sp: r2(Math.max(0, p.spawnProt)), ip: p.idle && p.alive ? 1 : 0,
+        m: (p.bits & B.AIM) ? 1 : 0, j: r2(p.jump), jc: r2(p.jcd), sp: r2(Math.max(0, p.spawnProt)), ip: p.idle && p.alive ? 1 : 0, zz: p.alive && p.sleepT >= G.SLEEP ? 1 : 0,
         reloadLeft: r2(p.reload),
         gc: Math.ceil(p.grenade * 10) / 10, boost: Math.ceil(p.boost), kn: r2(p.knife),
         gun: p.gun, special: p.special, rounds: p.rounds,
@@ -494,13 +504,18 @@ module.exports = function createMatch(wsSend, game) {
     } else if (msg.t === 'emote' && player) {
       const now = Date.now(), i = msg.i | 0;
       if (i >= 0 && i < G.EMOTES.length && now - (player.lastEmote || 0) > G.EMOTE_CD * 1000) {
-        player.lastEmote = now;
-        events.push({ t: 'emote', id: player.id, i });
-        chorus(player, i, now);
+        sendEmote(player, i, now);
+        // no treino, a Faísca às vezes faz coro com você
+        if (bot && player !== bot && Math.random() < 0.5) bot.echo = { i, at: now + 250 + Math.random() * 500 };
       }
     }
   }
 
+  function sendEmote(player, i, now) {
+    player.lastEmote = now;
+    events.push({ t: 'emote', id: player.id, i });
+    chorus(player, i, now);
+  }
   // coro: o mesmo emote mandado por outra pessoa em até G.CHORUS s. Um coro por emote a cada 2,5 s.
   const recentEmotes = [], chorusAt = new Map();
   function chorus(player, i, now) {

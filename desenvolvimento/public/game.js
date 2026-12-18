@@ -278,6 +278,7 @@ function onState(m) {
     } else if (e.t === 'kill') {
       for (let i = 0; i < 24; i++) particles.push(part(e.x, e.y, i % 2 ? '#c0392b' : e.vc, 90));
       feed.push({ ...e, life: 5 });
+      if (e.slept) feed.push({ t: 'msg', text: `${e.victim} dormiu no ponto  zzz`, life: 5, color: '#bfd4ff' });
       sfxKill();
     } else if (e.t === 'msg') {
       feed.push({ t: 'msg', text: e.text, life: 4 });

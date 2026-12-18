@@ -68,7 +68,7 @@ Visão geral (detalhes no `AGENTS.md`):
 | Pegar caixa ou arma no chão | **E** |
 | Alternar pistola e arma especial | **Q** |
 | Placar | **Tab** (segurar) |
-| Emotes: GG, risada, provocar, dancinha, F, vacilou, foi mal, bora, calma | **T** (segure, aponte com o mouse e solte; clique esquerdo também escolhe e o direito cancela) ou **1** a **9** |
+| Emotes: GG, risada, provocar, dancinha, F, vacilou, foi mal, bora, calma e os ícones caveira, fogo e coração partido | **T** (segure, aponte com o mouse e solte; clique esquerdo também escolhe e o direito cancela) ou **1** a **9** (os ícones só pela roda) |
 | Votar no próximo mapa (tela de resultado) | **1 a 9** ou clique |
 | Sair da sala | **Esc** |
 
@@ -140,7 +140,8 @@ Nos modos com times, o personagem ganha uma faixa na cor do time no ombro, sem p
 - **Sequência perdida**: morrer depois de 3 ou mais abates seguidos toca um trombone triste. Se explodir com a própria granada, leva vaia.
 - **Escudo**: o tiro que bate no escudo faz "TONG!" e solta faíscas azuis.
 - **Giz e tontura**: cada morte deixa um contorno de giz no chão por alguns segundos. Quem dá dash direto na parede fica com estrelinhas na cabeça.
-- **Coro**: se duas pessoas mandam o mesmo emote em até 1 segundo, a sala canta junto e chovem balões.
+- **Coro**: se duas pessoas mandam o mesmo emote em até 1 segundo, a sala canta junto e chovem balões. No treino, a Faísca às vezes repete o seu emote e faz coro com você.
+- **Dorminhoco**: quem passa 3 segundos sem fazer nada (nem mexer a mira) solta "zzz". Se morrer assim, o feed avisa que dormiu no ponto.
 - **Faísca falante**: no treino, o bot provoca quando abate, reclama quando morre e chama quem fica parado.
 - **Prêmios do vexame**: na tela de resultado, aparecem Peneira de Chumbo (mais mortes), Mão de Alface (pior pontaria, com 10 tiros ou mais), Tatu do Escudo (mais escudos), Coveiro (mais abates de granada) e Faca de Pau (mais facadas).
 

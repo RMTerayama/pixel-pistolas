@@ -105,3 +105,24 @@ test('Faísca falante: provoca no abate, reclama ao morrer e acorda quem fica pa
   assert(events.some(e => e.t === 'say' && e.id === botP.id && ['VOLTO JÁ', 'FOI SORTE!', 'LAG!', 'AI AI AI', 'ME ESPERA...'].includes(e.text)));
   void me;
 });
+
+test('dorminhoco: parado sem nenhuma ação vira zz e o abate avisa que dormiu no ponto', () => {
+  const { ps, seen, tick, kill, match } = room(2);
+  const [a, b] = ps;
+  for (const p of ps) { p.spawnProt = 0; p.idle = false; }
+  const steps = Math.ceil(G.SLEEP * 60) + 2;
+  for (let i = 0; i < steps; i++) {
+    a.budget = 1;
+    match.receive(a, { t: 'in', c: [[a.ack + 1, i % 2 ? G.B.U : G.B.D, 0]] });   // a anda; b fica parado
+    tick();
+  }
+  const zz = id => seen.state.p.find(p => p.id === id).zz;
+  assert.equal(zz(b.id), 1, 'b dormiu');
+  assert.equal(zz(a.id), 0, 'a está acordado');
+  // girar a mira acorda
+  b.budget = 1; match.receive(b, { t: 'in', c: [[b.ack + 1, 0, 1.5]] }); tick();
+  assert.equal(zz(b.id), 0, 'mexer a mira acorda');
+  for (let i = 0; i < steps; i++) tick();
+  assert.equal(kill(a, b).slept, true, 'abatido dormindo');
+  assert.equal(kill(b, a).slept, undefined, 'a acabou de agir');
+});
