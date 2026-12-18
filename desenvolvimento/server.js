@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const os = require('os');
 const TEST = process.env.PP_TEST !== '0';
 const PORT = TEST ? 37300 : 37310;
-const TICK_MS = 1000 / 60;            // simulação e envio a 60 Hz
+const TICK_MS = 1000 / 60;            // simulação a 60 Hz, instantâneos a cada dois passos
 const BUILD = process.env.PP_BUILD || String(Date.now());
 const IDLE_TIMEOUT = 8000;            // sem notícias do cliente por 8s = conexão morta
 
@@ -16,13 +16,13 @@ const IDLE_TIMEOUT = 8000;            // sem notícias do cliente por 8s = conex
 process.on('uncaughtException', err => console.error('[erro ignorado]', err && err.stack || err));
 const Lobby = require('./lobby');
 const lobby = new Lobby(wsSend);
-let last = Date.now();
+let last = Date.now(), send = false;
 setInterval(() => {
   const now = Date.now();
   const dt = Math.min((now - last) / 1000, 0.1);
-  last = now;
+  last = now; send = !send;
   for (const room of lobby.rooms.values()) {
-    try { room.match.tick(dt, now); }
+    try { lobby.tick(room, dt, now, send); }
     catch (err) { console.error('Sala', room.name, err); }
   }
 }, TICK_MS);
@@ -107,12 +107,13 @@ server.on('upgrade', (req, sock) => {
       const { player, room } = session;
       wsSend(sock, JSON.stringify({ t: 'welcome', id: player.id, name: player.name, build: BUILD,
         map: room.match.info().mapIndex, room: { id: room.id, name: room.name, game: room.match.game } }));
+      lobby.sync(room);
       console.log('+', player.name, room.name);
-    } else if (session) session.room.match.receive(session.player, msg);
+    } else if (session) lobby.receive(session, msg);
   }
 
   function cleanup() {
-    if (session) lobby.leave(session);
+    if (session) lobby.leave(session,true);
     session = null;
   }
   sock.on('close', cleanup);

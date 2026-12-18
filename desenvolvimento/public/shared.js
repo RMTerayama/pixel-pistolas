@@ -50,7 +50,12 @@ function createGame() {
     { name: 'ESCOPETA', color: '#ff9950', ammo: 6, damage: 19, delay: 0.72, speed: 410, life: 0.32, pellets: 6, spread: 0.52 },
     { name: 'SMG', color: '#68ffd9', ammo: 32, damage: 15, delay: 0.09, speed: 430, life: 0.62, spread: 0.34 },
     { name: 'PRECISÃO', color: '#ff8bc8', ammo: 5, damage: 82, delay: 0.95, speed: 850, life: 0.85, spread: 0.42 },
-    { name: 'RICOCHETE', color: '#bc9bff', ammo: 12, damage: 38, delay: 0.32, speed: 360, life: 1.35, bounces: 2, spread: 0.18 }
+    { name: 'RICOCHETE', color: '#bc9bff', ammo: 12, damage: 38, delay: 0.32, speed: 360, life: 1.35, bounces: 2, spread: 0.18 },
+    { name: 'FUZIL', color: '#83bfff', ammo: 24, damage: 25, delay: 0.15, speed: 540, life: 0.72, spread: 0.19 },
+    { name: 'REVÓLVER', color: '#ffba6a', ammo: 6, damage: 58, delay: 0.49, speed: 630, life: 0.65, spread: 0.12 },
+    { name: 'BESTA', color: '#bafa76', ammo: 7, damage: 74, delay: 0.78, speed: 315, life: 1.5, spread: 0.04, pierce: 2 },
+    { name: 'GÊMEAS', color: '#ff7587', ammo: 16, damage: 22, delay: 0.24, speed: 425, life: 0.55, spread: 0.13, pellets: 2 },
+    { name: 'PLASMA', color: '#58f5ff', ammo: 10, damage: 34, delay: 0.4, speed: 285, life: 1.55, spread: 0.1, bounces: 3, pierce: 1 }
   ];
 
   // ---------- modos de jogo ----------
@@ -71,6 +76,8 @@ function createGame() {
     { id: 'bandeira', name: 'Captura de bandeira', short: 'BANDEIRA', teams: true, limit: 3, time: 480, unit: 'capturas',
       desc: 'Leve a bandeira inimiga até a sua base com a sua em casa. 3 capturas vencem.' },
   ];
+  C.MODES.push({ id: 'zombie', name: 'Horda zumbi', short: 'HORDA', teams: false, limit: 10, time: 0, unit: 'ondas',
+    desc: 'Sobreviva a 10 ondas, sozinho ou em equipe. Aliados caídos voltam na próxima onda.' });
   C.MODS = [
     { id: 'faca', name: 'Só faca' },
     { id: 'semcaixas', name: 'Sem caixas' },
@@ -250,6 +257,27 @@ function createGame() {
       bases: [[3, 12], [36, 12]],
       sites: [[12, 4], [27, 19], [7, 12], [32, 12], [19, 2], [20, 21], [16, 8], [23, 15], [3, 17], [36, 6]] },
   ];
+  // Obstáculos e decorações compartilham as mesmas coordenadas.
+  function district(name, theme, blocks, props, lanes) {
+    const grid = Array.from({length:24}, (_, y) => Array.from({length:40}, (_, x) =>
+      !x || !y || x === 39 || y === 23 ? '#' : '.'));
+    for (const [x,y,w,h] of [...blocks,...props])
+      for (let j=y;j<y+h;j++) for (let i=x;i<x+w;i++) grid[j][i]='#';
+    for (const x of [2,12,27,37]) for (const y of [2,21]) grid[y][x]='S';
+    for (const x of [2,37]) grid[12][x]='S';
+    C.MAPS.push({ ...C.MAPS[0], name, theme, props, lanes, rows:grid.map(r=>r.join('')) });
+  }
+  district('Fazenda','farm',
+    [[3,9,6,1],[6,10,1,3],[31,14,6,1],[33,11,1,3],[13,4,1,5],[26,15,1,5],
+     [15,14,4,1],[21,9,4,1],[10,16,1,4],[29,4,1,4],[16,18,5,1],[19,5,5,1]],
+    [[4,3,5,4],[31,17,5,4],[23,12,2,2],[15,10,2,2],[5,17,3,2],[32,5,3,2]],
+    {rows:[[11,12]],cols:[[19,20]]});
+  district('Cidade','city',
+    [[4,3,5,3],[31,18,5,3],[31,3,5,3],[4,18,5,3],[12,5,5,1],[23,18,5,1],
+     [12,13,1,4],[27,7,1,4],[15,9,3,1],[22,14,3,1],[4,13,4,1],[32,10,4,1],
+     [17,16,1,4],[22,4,1,4],[6,8,1,3],[33,13,1,3]],
+    [[9,8,2,1],[29,15,2,1],[18,6,1,2],[21,16,1,2],[14,12,2,1],[24,11,2,1],[9,15,2,1],[29,8,2,1]],
+    {rows:[[8,8],[11,12],[15,15]],cols:[[18,21]]});
   let original = MAP.slice();
   C.mapIndex = 0;
   C.mapName = C.MAPS[0].name;

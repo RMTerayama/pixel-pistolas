@@ -11,7 +11,9 @@ test('salas independentes, treino sem contar o bot e saída do último humano', 
   assert.ok(create('   ').error);
   const join = () => lobby.join({ name: 'Leo', room: { mode: 'join', id: a.room.id } }, {});
   const second = join();
-  for (const room of lobby.rooms.values()) room.match.tick(1/60, Date.now());
+  lobby.receive(a,{t:'start'});
+  lobby.receive(b,{t:'start'});
+  for (const room of lobby.rooms.values()) lobby.tick(room,1/60,Date.now(),true);
   assert.equal(a.player.sock.state.practice, false);
   assert.equal(b.player.sock.state.practice, true);
   assert.deepEqual(lobby.list().map(r => r.count), [2, 1]);

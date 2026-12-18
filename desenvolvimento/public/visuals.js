@@ -21,7 +21,7 @@
     const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
     o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
     g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-    o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+    o.connect(g).connect(Painel.output(ac)); o.start(t0); o.stop(t0 + dur + 0.02);
   }
   const fanfare = (n) => [523, 659, 784, 1047, 1319].slice(0, n).forEach((f, i) => tone(f, f * 1.01, 0.12, 0.06, 'square', i * 0.07));
 
@@ -467,6 +467,12 @@
       if (b.life <= 0) { banners.splice(i, 1); continue; }
       const age = b.max - b.life;
       const pop = age < 0.15 ? 1.6 - age / 0.15 * 0.6 : 1;
+      if(b.big && b.key!==b.text && b.key!=='go') {
+        ctx.save();ctx.translate(W/2,by-19);ctx.scale(pop,pop);
+        ctx.fillStyle='#b44d4f';ctx.fillRect(-4,1,3,8);ctx.fillRect(1,1,3,8);
+        ctx.rotate(Math.PI/4);ctx.fillStyle='#ffbc43';ctx.fillRect(-5,-5,10,10);
+        ctx.fillStyle='#fff2aa';ctx.fillRect(-3,-3,6,6);ctx.restore();
+      }
       const size = Math.round((b.big ? 16 : 11) * pop);
       ctx.globalAlpha = Math.min(1, b.life * 2);
       text(ctx, b.text, W / 2 + (age < 0.15 ? (Math.random() - 0.5) * 3 : 0), by, b.color || '#fff', size);
@@ -482,7 +488,7 @@
       text(ctx, 'aperte qualquer tecla ou botão para entrar na luta', W / 2, H - 34, '#e8e3d3', 8, 2);
       ctx.globalAlpha = 1;
     }
-    if (meP && !meP.al && killedBy) text(ctx, `abatido por ${killedBy.name}`, W / 2, H / 2 + 30, killedBy.c || '#fff', 10, 2);
+    if (meP && !meP.al && killedBy && !info.latest.res) text(ctx, `abatido por ${killedBy.name}`, W / 2, H / 2 + 30, killedBy.c || '#fff', 10, 2);
   }
 
   // ================== PARTIDA, VOTAÇÃO E EMOTES ==================
@@ -552,6 +558,7 @@
       g.fillStyle = ch === '#' ? '#5e5280' : ch === 'S' ? '#6fb6e0' : (x + y) % 2 ? '#2a3b2c' : '#283829';
       g.fillRect(x, y, 1, 1);
     }));
+    if(def.theme){ c.width=320;c.height=192;Ambiente.preview(c,i); }
     thumbs.set(i, c); return c;
   }
   const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -569,7 +576,9 @@
     const md = info.latest.md || {}, def = G2.modeOf(md.id);
     const round = md.rd;                 // eliminação: [rodada, fase 0/1/2, segundos, último vencedor]
     let label;
-    if (phase === 1) label = `TREINO • ${G2.mapName} • chame os amigos!`;
+    const h=info.latest.horde;
+    if(h) label='HORDA  •  '+(h.rest?'ONDA '+(h.wave+1)+' EM '+h.rest+'s':'ONDA '+h.wave+'/10   •   '+h.left+' RESTANTES')+'  •  '+G2.mapName;
+    else if (phase === 1) label = `TREINO • ${G2.mapName} • chame os amigos!`;
     else if (round) label = `RODADA ${round[0]}  •  ${round[1] === 0 ? 'PREPARAR ' + round[2] + 's' : round[1] === 1 ? fmt(round[2]) : 'FIM DA RODADA'}  •  VENCE QUEM FIZER ${limit}  •  ${G2.mapName}`;
     else {
       // líder individual: pela pontuação do modo (arma, pontos) ou por abates
@@ -640,18 +649,20 @@
       text(ctx, r.sc === undefined ? `${r.k} abates` : res.unit === 'armas' ? `arma ${r.sc}` : `${r.sc} ${res.unit}`, cx, base + 22, '#c9c2db', 7, 1);
     }
 
+    if(rows.length) text(ctx,'★ DESTAQUE  •  '+rows[0].n,160,66,'#ffdb72',10,1);
     // tabela de estatísticas
     const scored = rows.some(r => r.sc !== undefined);
     const tx = 300, cols = [[scored ? (res.unit === 'armas' ? 'ARMA' : String(res.unit).toUpperCase()) : 'ABATES'], ['MORTES'], ['PRECISÃO'], ['SEQUÊNCIA'], [scored ? 'ABATES' : 'GRANADA']];
-    ctx.fillStyle = 'rgba(31,26,46,.9)'; ctx.fillRect(tx - 6, 62, 336, 22 + Math.min(8, rows.length) * 14);
+    const spacing=rows.length>11 ? 9 : 13;
+    ctx.fillStyle = 'rgba(31,26,46,.9)'; ctx.fillRect(tx - 6, 62, 336, 25 + rows.length * spacing);
     ctx.font = 'bold 7px "Courier New", monospace'; ctx.textAlign = 'left'; ctx.fillStyle = '#9a93ad';
     ctx.fillText('JOGADOR', tx, 74);
     cols.forEach(([h], i) => { ctx.textAlign = 'right'; ctx.fillText(h, tx + 150 + i * 44, 74); });
     // destaques
     const bestAcc = Math.max(...rows.map(r => r.acc)), bestStreak = Math.max(...rows.map(r => r.best));
-    rows.slice(0, 8).forEach((r, k) => {
-      const y = 90 + k * 14, mine = r.id === info.myId;
-      if (mine) { ctx.fillStyle = 'rgba(241,196,15,.12)'; ctx.fillRect(tx - 6, y - 9, 336, 13); }
+    rows.forEach((r, k) => {
+      const y = 87 + k * spacing, mine = r.id === info.myId;
+      if (mine) { ctx.fillStyle = 'rgba(241,196,15,.12)'; ctx.fillRect(tx - 6, y - 8, 336, spacing); }
       ctx.fillStyle = r.tm === 0 || r.tm === 1 ? T[r.tm].color : r.c; ctx.fillRect(tx, y - 6, 5, 5);
       ctx.font = 'bold 8px "Courier New", monospace'; ctx.textAlign = 'left';
       ctx.fillStyle = mine ? '#f1c40f' : '#fff'; ctx.fillText(`${k + 1}. ${r.n}`, tx + 9, y);
@@ -666,7 +677,7 @@
     // votação do próximo mapa
     const choices = res.choices || [], votes = res.votes || [], mine = (res.mine || {})[info.myId];
     // até 3 opções: cartões grandes numa linha; mais que isso: grade compacta de 3 colunas
-    const n = Math.min(choices.length, 9), big = n <= 3, perRow = big ? n : 3, lines = Math.ceil(n / perRow);
+    const n = Math.min(choices.length, 9), big = n <= 3, perRow = big ? n : n>6?4:3, lines = Math.ceil(n / perRow);
     const keys = n > 1 ? `tecla 1–${n} ou clique` : 'tecla 1 ou clique';
     text(ctx, `VOTE NO PRÓXIMO MAPA  (${keys})`, W / 2, big ? 252 : 248, '#e8e3d3', 9, 1);
     const cw = big ? 150 : 150, ch = big ? 96 : 50, gap = big ? 16 : 10, gapY = 6, y0 = big ? 260 : 255;
@@ -691,7 +702,7 @@
       for (let v = 0; v < (votes[k] || 0); v++) {
         ctx.fillStyle = '#f1c40f';
         if (big) ctx.fillRect(x + cw - 12 - v * 8, y + 4, 6, 6);
-        else ctx.fillRect(x + 72 + (v % 9) * 8, y + 32 + Math.floor(v / 9) * 8, 6, 6);
+        else ctx.fillRect(x + 72 + (v % 9) * 8, y + 32 + Math.floor(v / 9) * 7, 6, 6);
       }
     });
     text(ctx, `próxima partida em ${next}s`, W / 2, 374, '#9a93ad', 8, 1);
@@ -717,6 +728,7 @@
     dg.clearRect(0, 0, W, H);
     casings.length = debris.length = souls.length = dust.length = ghosts.length = rings.length = trails.length = 0;
     balloons.clear(); prevBullets = [];
+    banners.length=0; streak.clear();multi.clear();lastKillAt.clear(); killedBy=null;
   }
 
   window.FX = { decorateMap, onEvent, under, over, screen, mapChanged, bobOf, flashOf: id => hitFlash.get(id) || 0 };

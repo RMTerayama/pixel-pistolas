@@ -1,0 +1,50 @@
+const AudioJogo = (() => {
+const G = window.GAME;
+// ---------- som (WebAudio, sem arquivos) ----------
+let ac;
+function audioInit() {
+  try {
+    ac = ac || new AudioContext();
+    if (ac.state === 'suspended') ac.resume();
+  } catch {}
+}
+addEventListener('pointerdown', audioInit);
+addEventListener('keydown', audioInit);
+for (const button of document.querySelectorAll('[data-cue]')) {
+  button.onclick = () => {
+    audioInit();
+    const cue = button.dataset.cue;
+    actionSound(ac, cue, cue === 'foot' ? -0.7 : 0);
+    if (cue === 'slash') setTimeout(() => actionSound(ac, 'stab'), 70);
+    if (cue === 'reload') setTimeout(() => actionSound(ac, 'ready'), G.RELOAD_TIME * 1000);
+    if (cue === 'foot') for (let i = 1; i <= 3; i++)
+      setTimeout(() => actionSound(ac, 'foot', -0.7 + i * 0.47, 0.9), i * 255);
+  };
+}
+function noise(dur, vol, freq) {
+  if (!ac) return;
+  const len = Math.floor(ac.sampleRate * dur), b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+  const s = ac.createBufferSource(); s.buffer = b;
+  const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq;
+  const g = ac.createGain(); g.gain.value = vol;
+  s.connect(f).connect(g).connect(Painel.output(ac)); s.start();
+}
+function tone(f0, f1, dur, vol, type = 'square') {
+  if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
+  o.frequency.setValueAtTime(f0, ac.currentTime); o.frequency.exponentialRampToValueAtTime(f1, ac.currentTime + dur);
+  g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+  o.connect(g).connect(Painel.output(ac)); o.start(); o.stop(ac.currentTime + dur);
+}
+function sfxShot(v, gun = 0) {
+  const [duration, freq, pitch] = [[0.12,2500,300],[0.31,1200,160],[0.07,3200,380],[0.33,4100,550],[0.12,1800,920],[.1,2500,210],[.23,1650,180],[.14,4900,710],[.115,3440,460],[.24,780,1240]][gun];
+  noise(duration, 0.35 * v, freq);
+  tone(pitch, gun === 4 ? 230 : 60, duration * 0.8, 0.12 * v, gun === 4 || gun === 9 ? 'sine' : 'square');
+}
+function sfxHit() { tone(200, 80, 0.15, 0.2, 'sawtooth'); }
+function sfxKill() { tone(500, 900, 0.1, 0.08); setTimeout(() => tone(700, 1200, 0.12, 0.08), 90); }
+
+
+return {audioInit, noise, tone, sfxShot, sfxHit, sfxKill, get context(){return ac;}};
+})();

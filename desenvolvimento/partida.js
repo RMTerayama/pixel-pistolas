@@ -14,7 +14,7 @@ module.exports = function createMatch(wsSend, game) {
   const COLORS = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c', '#ff6fb5', '#ecf0f1', '#95a5a6'];
 
   const players = new Map();   // id -> player
-  const ghosts = new Map();    // nome -> placar de quem caiu (para reconectar sem perder pontos)
+  const ghosts = new Map();    // token da aba -> placar de quem caiu (para reconectar sem perder pontos)
   let bullets = [];
   let grenades = [];
   let bot = null;
@@ -67,13 +67,16 @@ module.exports = function createMatch(wsSend, game) {
   const match = { phase: 'play', time: rules.def.time, next: 0, results: null, choices: [], votes: new Map() };
   const realPlayers = () => [...players.values()].filter(p => p.sock);
   function resetStats(p) { p.kills = p.deaths = p.shots = p.hits = p.streak = p.best = p.gkills = 0; p.practiceKills = p.practiceDeaths = 0; }
+  const horde = game.mode === 'zombie' ? require('./horda')(G, players, spawn, damage, e => events.push(e)) : null;
+  function targets() { return horde ? [...players.values(), ...horde.mobs.values()] : players.values(); }
   function endMatch(reason) {
     const ranked = realPlayers().sort(rules.rank);
-    const win = rules.winner(ranked);
+    const win = !horde ? rules.winner(ranked) : reason === 'victory'
+      ? {n:'A EQUIPE',c:'#67f1c7'} : {n:'A HORDA',c:'#ff7587'};
     match.phase = 'results'; match.next = RESULTS_TIME;
     match.choices = G.MAPS.map((_, i) => i).filter(i => i !== G.mapIndex);
     match.votes.clear();
-    match.results = { reason, map: G.mapName, mode: rules.def.name, why: rules.why(reason), win, ts: rules.teamScores(),
+    match.results = { reason, map: G.mapName, mode: rules.def.name, why: horde ? 'Onda ' + horde.state().wave + ' de 10' : rules.why(reason), win, ts: rules.teamScores(),
       unit: rules.def.unit, rows: ranked.map(p => ({
         id: p.id, n: p.name, c: p.color, sk: p.skin || undefined, k: p.kills, d: p.deaths, tm: p.team, sc: rules.score(p),
         acc: Math.round(100 * (p.hits || 0) / Math.max(1, p.shots || 0)), best: p.best || 0, gk: p.gkills || 0 })) };
@@ -93,7 +96,7 @@ module.exports = function createMatch(wsSend, game) {
     G.loadMap(mapIndex);
     zoneIndex = 0; buildPickups();
     supplies = new Supplies(); bullets = []; grenades = [];
-    ghosts.clear();
+    ghosts.clear(); horde?.reset();
     rules = makeRules();
     rules.start();
     zone = newZone(0);
@@ -108,6 +111,11 @@ module.exports = function createMatch(wsSend, game) {
       if (match.next <= 0) startMatch(chooseMap());
       return;
     }
+    if (horde) {
+      const result = horde.tick(dt);
+      if (result) endMatch(result);
+      return;
+    }
     if (bot) return;                     // treino: sem relógio nem vitória
     if (rules.def.time) match.time = Math.max(0, match.time - dt);
     const reason = rules.finished() || (rules.def.time && match.time <= 0 ? 'time' : null);
@@ -120,34 +128,50 @@ module.exports = function createMatch(wsSend, game) {
     rules.beforeSpawn(p);
     const s = pickSpawn(p, players, grenades, { teams: rules.teams, strict: rules.strictSides });
     p.killerId = null;
-    p.x = s.x; p.y = s.y; p.hp = rules.hp; p.alive = true; p.hv = 0;
+    p.x = s.x; p.y = s.y; p.hp = p.maxHp = rules.hp; p.alive = true; p.hv = 0;
     p.grenade = p.boost = p.bits = 0;
     p.dc = p.shield = 0;
     p.gun = p.special = p.rounds = 0;
     p.dest = null;
     p.ammo = G.MAG_SIZE; p.reload = 0; p.cool = 0; p.knife = 0; p.spawnProt = G.PROTECTION; p.jump = 0; p.jcd = 0;
     // Só quem acaba de entrar pode ficar esperando sem participar da partida.
-    p.idle = !!p.sock && !players.has(p.id);
+    p.idle = !horde && !!p.sock && !players.has(p.id);
     rules.spawned(p);
+    if (game.gun) {
+      p.special=p.gun=game.gun;
+      p.rounds=G.GUNS[p.gun].ammo;
+    }
   }
 
-  function addPlayer(name, sock) {
-    const ghost = ghosts.get(name.toLowerCase());
-    ghosts.delete(name.toLowerCase());
+  function addPlayer(name, sock, token) {
+    const ghost = token && ghosts.get(token);
+    ghosts.delete(token);
     const used = new Set([...players.values()].map(p => p.color));
     const color = (ghost && !used.has(ghost.color) && ghost.color) ||
       COLORS.find(c => !used.has(c)) || COLORS[Math.floor(Math.random() * COLORS.length)];
     const p = {
       id: nextId++, name, color, sock,
       x: 0, y: 0, a: 0, hp: G.MAX_HP, alive: true,
-      kills: ghost ? ghost.kills : 0, deaths: ghost ? ghost.deaths : 0,
       ammo: G.MAG_SIZE, reload: 0, cool: 0, respawn: 0, spawnProt: 0, jump: 0, jcd: 0,
       bits: 0, ack: 0, budget: 0.1, seen: Date.now(),
     };
+    resetStats(p);
+    if (ghost) Object.assign(p, ghost.stats);
     rules.join(p, ghost);
     spawn(p);
     players.set(p.id, p);
     rules.joined(p);
+    if (ghost && match.votes.has(ghost.id)) {
+      match.votes.set(p.id, match.votes.get(ghost.id));
+      match.votes.delete(ghost.id);
+    }
+    if (horde && ghost) {
+      Object.assign(p,ghost.survivor);
+      if (G.boxHitsWall(p.x,p.y,G.RADIUS)) {
+        const safe = pickSpawn(p,players,grenades);
+        p.x=safe.x; p.y=safe.y;
+      }
+    }
     if (sock) events.push({ t: 'msg', text: ghost ? `${name} voltou para a sala` : `${name} entrou na sala` });
     return p;
   }
@@ -190,7 +214,7 @@ module.exports = function createMatch(wsSend, game) {
     p.knife = cd;
     p.spawnProt = 0;
     let hit = false;
-    for (const o of players.values()) {
+    for (const o of targets()) {
       if (o === p || !o.alive || o.idle || o.jump > 0 || rules.friendly(p, o)) continue;
       const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy);
       if (d > reach + G.RADIUS) continue;
@@ -208,10 +232,13 @@ module.exports = function createMatch(wsSend, game) {
   function damage(p, projectile, amount, blast = false) {
     if (p.spawnProt > 0 || p.idle || match.phase !== 'play') return false;
     const { owner, knife } = projectile;
-    const shooter = players.get(owner);
+    const shooter = players.get(owner) || horde?.mobs.get(owner);
     if (rules.friendly(shooter, p)) return false;         // sem fogo amigo
     if (rules.lethal && !blast) amount = p.hp + p.shield;  // modificador "um tiro mata"
-    if (shooter && shooter !== p && !knife) shooter.hits = (shooter.hits || 0) + 1;
+    if (shooter && shooter !== p && !knife && !blast && !projectile.volley?.hit) {
+      shooter.hits++;
+      if (projectile.volley) projectile.volley.hit = true;
+    }
     const absorbed = Math.min(p.shield, amount);
     p.shield -= absorbed;
     p.hp = Math.max(0, p.hp - amount + absorbed);
@@ -220,12 +247,12 @@ module.exports = function createMatch(wsSend, game) {
     if (p.hp) return true;
     p.alive = false; p.respawn = G.RESPAWN_TIME;
     p.killerId = owner === p.id ? null : owner;
-    if (rules.supplies) supplies.drop(p);
+    if (rules.supplies && p.id > 0) supplies.drop(p);
     if (bot) p.practiceDeaths++;
-    else p.deaths++;
-    const k = players.get(owner);
+    else if (p.id > 0) p.deaths++;
+    const k = shooter;
     p.streak = 0;
-    if (k && k !== p) {
+    if (k && k.id > 0 && k !== p) {
       if (bot) k.practiceKills++;
       else k.kills++;
       k.streak = (k.streak || 0) + 1; k.best = Math.max(k.best || 0, k.streak);
@@ -240,7 +267,7 @@ module.exports = function createMatch(wsSend, game) {
   function explode(g) {
     events.push({ t: 'blast', x: g.x, y: g.y });
     const thrower = players.get(g.owner);
-    for (const p of players.values()) {
+    for (const p of targets()) {
       const dx = p.x - g.x, dy = p.y - g.y, d = Math.hypot(dx, dy);
       if (!p.alive || d >= G.BLAST || rules.friendly(thrower, p)) continue;
       const steps = Math.ceil(d);
@@ -293,13 +320,14 @@ module.exports = function createMatch(wsSend, game) {
   }
 
   function update(dt) {
-    updatePractice(dt);
+    if (!horde) updatePractice(dt);
     if (!players.size) {                 // sala vazia: a próxima turma começa uma partida do zero
       if (match.phase !== 'play' || match.time !== rules.def.time) { match.phase = 'play'; match.time = rules.def.time; match.results = null; }
       return;
     }
     updateMatch(dt);
-    walls.update(dt, players, grenades, supplies.items);
+    if (match.phase === 'results') return;
+    walls.update(dt, horde ? [...targets()] : players, grenades, supplies.items);
     updateZone(dt);
     rules.update(dt);
     if (rules.supplies) supplies.update(dt, players.size, zone, events);
@@ -342,10 +370,15 @@ module.exports = function createMatch(wsSend, game) {
         p.reload = G.RELOAD_TIME;
       }
       if ((bits & B.FIRE) && p.cool <= 0 && rules.canFire(p) && (p.gun || (!p.reload && p.ammo)))
-        fire(p, b => bullets.push({ ...b, id: nextBulletId++ }), events), p.shots = (p.shots || 0) + 1;
+      {
+        const volley = {hit:false};
+        fire(p, b => bullets.push({ ...b, volley, id: nextBulletId++ }), events);
+        p.shots++;
+      }
     }
 
     // balas (sub-passos para não atravessar paredes)
+    const victims = [...targets()];
     bullets = bullets.filter(b => {
       const gun = G.GUNS[b.gun];
       const travel = Math.min(dt, b.life);
@@ -353,11 +386,15 @@ module.exports = function createMatch(wsSend, game) {
       const shooter = players.get(b.owner);
       for (let i = 0; i < steps; i++) {
         if (!advance(b, travel / steps, events)) return false;
-        for (const p of players.values()) {
-          if (!p.alive || p.id === b.owner || p.jump > 0 || p.idle) continue;   // bala atravessa quem está protegido
+        for (const p of victims) {
+          if (!p.alive || b.struck?.has(p.id) || p.id === b.owner || p.jump > 0 || p.idle) continue;   // bala atravessa quem está protegido
           if (rules.friendly(shooter, p)) continue;                             // e os aliados
           if (Math.hypot(p.x - b.x, p.y - b.y) < G.RADIUS + 2) {
-            damage(p, b, gun.damage);
+            if (!damage(p, b, gun.damage)) continue;
+            if (gun.pierce) {
+              (b.struck ??= new Set()).add(p.id);
+              if (b.struck.size <= gun.pierce) continue;
+            }
             return false;
           }
         }
@@ -391,7 +428,7 @@ module.exports = function createMatch(wsSend, game) {
       g: grenades.map(g => [r2(g.x), r2(g.y), r2(g.fuse)]),
       practice: !!bot, zone: [zone.x, zone.y, Math.ceil(zone.delay), Math.ceil(zone.time), r2(zone.progress / G.CAPTURE),
         zone.holder || 0, rules.zonePoints ? 1 : 0],
-      md: rules.state(),
+      md: rules.state(), horde: horde?.state(),
       items: pickups.map(i => [i.x, i.y, i.boost, Math.ceil(i.cd)]),
       map: G.mapIndex,
       match: [match.phase === 'results' ? 2 : bot ? 1 : 0, Math.ceil(match.time), rules.def.limit, Math.ceil(match.next)],
@@ -406,7 +443,11 @@ module.exports = function createMatch(wsSend, game) {
 
 
   // placar guardado de quem saiu, para reconectar sem perder pontos nem o time
-  const ghostOf = p => ({ kills: p.kills, deaths: p.deaths, color: p.color, team: p.team, score: p.score, level: p.level });
+  const ghostOf = p => ({
+    id:p.id, color:p.color, team:p.team, score:p.score, level:p.level,
+    stats:Object.fromEntries(['kills','deaths','shots','hits','best','streak','gkills','practiceKills','practiceDeaths'].map(key=>[key,p[key]])),
+    survivor:{alive:p.alive,hp:p.hp,x:p.x,y:p.y,spawnProt:p.spawnProt,gun:p.gun,special:p.special,rounds:p.rounds,shield:p.shield}
+  });
 
   function join(msg, sock) {
       // mesma aba reconectando: remove a conexão antiga (que pode estar "pendurada")
@@ -415,14 +456,14 @@ module.exports = function createMatch(wsSend, game) {
         if (o.token !== token) continue;
         rules.leave(o);
         players.delete(o.id);
-        ghosts.set(o.name.toLowerCase(), ghostOf(o));
+        ghosts.set(token, ghostOf(o));
         o.sock.destroy();
       }
       const base = String(msg.name || '').replace(/[^\p{L}\p{N} _\-.]/gu, '').trim().slice(0, 12) || 'Jogador';
       let name = base, n = 2;
       const taken = nm => [...players.values()].some(p => p.name.toLowerCase() === nm.toLowerCase());
       while (taken(name)) name = `${base}${n++}`;
-      const player = addPlayer(name, sock);
+      const player = addPlayer(name, sock, token);
       player.token = token;
       // visual escolhido na tela de entrada (só números pequenos; o cliente interpreta)
       player.skin = Array.isArray(msg.skin) ? msg.skin.slice(0, 10).map(v => Math.max(0, Math.min(31, v | 0))) : null;
@@ -433,7 +474,7 @@ module.exports = function createMatch(wsSend, game) {
   }
 
   function receive(player, msg) {
-    if (msg.t === 'in' && player) {
+    if (msg.t === 'in' && player && match.phase === 'play') {
       if (Array.isArray(msg.c)) applyCommands(player, msg.c.slice(0, 30));
     } else if (msg.t === 'err') {
       console.log(`[erro no navegador de ${player ? player.name : player.sock.remoteAddress}] ${String(msg.msg).slice(0, 300)}`);
@@ -452,7 +493,7 @@ module.exports = function createMatch(wsSend, game) {
       bullets = bullets.filter(b => b.owner !== player.id);
       grenades = grenades.filter(g => g.owner !== player.id);
       if (!players.size) for (const item of pickups) item.cd = 0;
-      ghosts.set(player.name.toLowerCase(), ghostOf(player));
+      if (player.token) ghosts.set(player.token, ghostOf(player));
       events.push({ t: 'msg', text: `${player.name} saiu da sala` });
       console.log(`- ${player.name} desconectou`);
     }
@@ -463,6 +504,6 @@ module.exports = function createMatch(wsSend, game) {
     game,
     info: () => ({ count: realPlayers().length, map: G.mapName, mapIndex: G.mapIndex, results: match.phase === 'results',
       mode: G.modeOf(game.mode).name, mods: game.mods }),
-    tick(dt, now) { update(dt); broadcast(now); }
+    tick(dt, now, send = true) { update(dt); if (send) broadcast(now); }
   };
 };

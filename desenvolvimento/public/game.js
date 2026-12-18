@@ -1,5 +1,6 @@
 (() => {
 const G = window.GAME;
+const {audioInit,noise,tone,sfxShot,sfxHit,sfxKill}=AudioJogo;
 const { MAP, TILE, B, STEP } = G;
 const W = 640, H = 384;            // resolução interna (pixel art)
 const INTERP_MS = 50;              // atraso de interpolação dos OUTROS jogadores (absorve oscilação da rede)
@@ -23,6 +24,7 @@ let seq = 0, acc = 0;
 const smooth = { x: 0, y: 0 };     // correção visual suave
 let ping = 0, pingShown = 0;
 
+const recoil = new Map();
 const particles = [], feed = [], flashes = [];
 const effects = [];
 const threats = new Map();
@@ -72,6 +74,7 @@ function enterRoom(name, choice) {
 }
 function exitRoom() {
   const wasIn = connected;
+  NET.send({t:'quit'});
   joinedName = null; connected = false; roomChoice = null;
   if (ws) { ws.onclose = null; try { ws.close(); } catch {} ws = null; }
   rooms.leave.open && rooms.leave.close();
@@ -84,7 +87,7 @@ function exitRoom() {
 const rooms = roomMenu(enterRoom, exitRoom);
 // ESC (ou sair da tela cheia) durante o jogo: pergunta se quer sair da sala
 function askLeave() {
-  if (!connected || rooms.leave.open) return;
+  if (!connected || rooms.waiting.open || rooms.leave.open) return;
   releaseAll();
   rooms.leave.showModal();
 }
@@ -100,7 +103,7 @@ addEventListener('error', e => reportError(`${e.message} @${(e.filename || '').s
 addEventListener('unhandledrejection', e => reportError(e.reason && e.reason.stack || e.reason));
 
 // identifica esta aba: ao reconectar, o servidor troca a conexão velha pela nova (sem boneco duplicado)
-const TOKEN = sessionStorage.getItem('pp_token') || Math.random().toString(36).slice(2) + Date.now().toString(36);
+const TOKEN = sessionStorage.getItem('pp_token') || Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
 sessionStorage.setItem('pp_token', TOKEN);
 
 function connect(name) {
@@ -130,7 +133,21 @@ function applyMap(i) {
   fx('mapChanged');
 }
 function handleMsg(m, name) {
-  if (m.t === 'state') onState(m);
+  if (m.t === 'lobby') {
+    myId=m.me;
+    roomChoice={mode:'resume', name:m.name, game:m.game};
+    if (m.waiting) {
+      recoil.clear();
+      releaseKeysLocal(); pred=null; pending=[]; snaps.length=0;
+      latest={p:[],b:[]}; cv.style.display='none';
+      particles.length=feed.length=effects.length=flashes.length=0;
+      slashes.clear(); threats.clear(); knifeReadyAt=0;
+      fx('mapChanged');
+    } else cv.style.display='block';
+    rooms.lobby(m);
+  }
+  else if(m.t==='pause') { releaseKeysLocal(); latest.paused=true; }
+  else if (m.t === 'state') onState(m);
   else if (m.t === 'pong') { const r = performance.now() - m.ts; ping = ping ? ping * 0.7 + r * 0.3 : r; }
   else if (m.t === 'roomError') {           // sala fechou, nome em uso etc.: volta ao menu de salas
     joinedName = null; roomChoice = null;
@@ -195,7 +212,7 @@ function onState(m) {
   const bm = new Map(); for (const b of m.b) bm.set(b[0], b);
   snaps.push({ ts: m.ts, p: pm, b: bm });
   while (snaps.length > 40) snaps.shift();
-  hearMovement(ac, latest, m, myId);
+  hearMovement(AudioJogo.context, latest, m, myId);
   latest = m;
 
   // reconciliação: parte da posição oficial e reaplica os comandos ainda não confirmados
@@ -214,6 +231,7 @@ function onState(m) {
   for (const e of m.e) {
     fx('onEvent', e, myId, latest);
     if (e.t === 'shot') {
+      recoil.set(e.id,performance.now());
       flashes.push({ x: e.x, y: e.y, life: 0.06 });
       sfxShot(e.id === myId ? 1 : 0.45, e.gun);
     } else if (e.t === 'incoming') {
@@ -236,7 +254,7 @@ function onState(m) {
       if (e.id !== myId) {
         startSlash(e.id);
         const self = meLatest();
-        if (self) actionSound(ac, 'slash', (e.x - self.x) / 90,
+        if (self) actionSound(AudioJogo.context, 'slash', (e.x - self.x) / 90,
           Math.max(0, 0.8 - Math.hypot(e.x - self.x, e.y - self.y) / 200));
       }
     } else if (e.t === 'shield') {
@@ -244,7 +262,7 @@ function onState(m) {
       if (e.id === myId) tone(260, 1050, 0.35, 0.09, 'triangle');
     } else if (e.t === 'throw') {
       const self = meLatest();
-      if (self) actionSound(ac, 'armed', (e.x - self.x) / 115,
+      if (self) actionSound(AudioJogo.context, 'armed', (e.x - self.x) / 115,
         Math.max(0.12, 1 - Math.hypot(e.x - self.x, e.y - self.y) / 300));
     } else if (e.t === 'blast') {
       effects.push({ ...e, life: 0.28 });
@@ -260,12 +278,12 @@ function onState(m) {
     } else if (e.t === 'hit') {
       if (e.id === myId && Number.isFinite(e.angle))
         threats.set(e.owner, { angle: e.angle, blast: e.blast, life: 1.05 });
-      if (e.owner === myId) effects.push({ ...e, label: '-' + e.amount, color: '#ffb48c', life: 0.6 });
+      if (Painel.prefs.numbers && e.owner === myId) effects.push({ ...e, label: '-' + e.amount, color: '#ffb48c', life: 0.6 });
       for (let i = 0; i < 8; i++) particles.push(part(e.x, e.y, '#c0392b', 60));
       if (e.knife) {
         const self = meLatest(), near = e.id === myId || e.owner === myId;
         for (let i = 0; i < 10; i++) particles.push(part(e.x, e.y, i % 3 ? '#e0283c' : '#fff', 110));
-        if (self) actionSound(ac, 'stab', near ? 0 : (e.x - self.x) / 90,
+        if (self) actionSound(AudioJogo.context, 'stab', near ? 0 : (e.x - self.x) / 90,
           near ? 1 : Math.max(0, 0.8 - Math.hypot(e.x - self.x, e.y - self.y) / 200));
         if (e.owner === myId) shake = Math.max(shake, 2);
       }
@@ -273,6 +291,7 @@ function onState(m) {
     } else if (e.t === 'kill') {
       for (let i = 0; i < 24; i++) particles.push(part(e.x, e.y, i % 2 ? '#c0392b' : e.vc, 90));
       feed.push({ ...e, life: 5 });
+      if(feed.length>6) feed.splice(0,feed.length-6);
       sfxKill();
     } else if (e.t === 'msg') {
       feed.push({ t: 'msg', text: e.text, life: 4 });
@@ -319,6 +338,7 @@ const KEYMAP = { KeyW: 'w', ArrowUp: 'w', KeyS: 's', ArrowDown: 's', KeyA: 'a', 
   KeyD: 'd', ArrowRight: 'd', Space: ' ', KeyR: 'r', KeyG: 'g', Tab: 'tab' };
 addEventListener('keydown', e => {
   if (!connected || document.querySelector('dialog[open]')) return;
+  if(e.code==='KeyM' && !e.repeat) document.getElementById('radar').click();
   if (e.code === 'KeyE' || e.code === 'KeyQ') {
     if (!e.repeat && meLatest()?.al) weaponAction = e.code === 'KeyE' ? B.TAKE : B.SWAP;
     return;
@@ -374,14 +394,14 @@ addEventListener('pointermove', e => {
 });
 addEventListener('mousedown', e => {
   if (!inGame()) return;
-  if (e.button === 0) aimHeld = true;
-  if (e.button === 2) fireHeld = true;
+  if (e.button === (Painel.prefs.reverse?2:0)) aimHeld = true;
+  if (e.button === (Painel.prefs.reverse?0:2)) fireHeld = true;
   if (e.button === 1 && meLatest()?.al) knifeQueued = true;
   e.preventDefault();
 });
 addEventListener('mouseup', e => {
-  if (e.button === 0) aimHeld = false;
-  if (e.button === 2) fireHeld = false;
+  if (e.button === (Painel.prefs.reverse?2:0)) aimHeld = false;
+  if (e.button === (Painel.prefs.reverse?0:2)) fireHeld = false;
   if (e.button === 3 || e.button === 4) block(e);  // botões laterais (voltar/avançar)
 });
 // pergunta antes de fechar/recarregar a aba sem querer no meio da partida
@@ -396,7 +416,7 @@ function currentBits() {
 
 // gera comandos em passos fixos de 1/60 s, aplica localmente (predição) e envia em lote
 function processInput(dt) {
-  if (!connected || ws.readyState !== 1) return;
+  if (!connected || ws.readyState !== 1 || rooms.waiting.open || latest.paused) return;
   acc = Math.min(acc + dt, 0.25);
   const out = [];
   while (acc >= STEP) {
@@ -424,7 +444,7 @@ function processInput(dt) {
         cmd[1] |= B.KNIFE;
         knifeReadyAt = now + G.KNIFE.cd * 1000 + 40;   // folga: não anima golpe que o servidor recusaria
         startSlash(myId);                       // resposta imediata; o servidor confirma o acerto
-        actionSound(ac, 'slash');
+        actionSound(AudioJogo.context, 'slash');
       }
     }
     if (pred) { if (G.step(pred, bits, STEP)) tone(180, 420, 0.12, 0.07); pending.push(cmd); }
@@ -434,32 +454,6 @@ function processInput(dt) {
   if (out.length) ws.send(JSON.stringify({ t: 'in', c: out }));
 }
 
-// ---------- interpolação ----------
-function lerpAngle(a, b, t) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; }
-function interpView() {
-  if (!snaps.length) return { players: [], bullets: [] };
-  const rt = performance.now() + clockOffset - INTERP_MS;
-  let s0 = snaps[0], s1 = snaps[snaps.length - 1];
-  for (let i = snaps.length - 1; i > 0; i--) {
-    if (snaps[i - 1].ts <= rt) { s0 = snaps[i - 1]; s1 = snaps[i]; break; }
-  }
-  const t = s1.ts > s0.ts ? Math.max(0, Math.min(1, (rt - s0.ts) / (s1.ts - s0.ts))) : 1;
-  const players = [];
-  for (const p1 of s1.p.values()) {
-    const p0 = s0.p.get(p1.id);
-    if (!p0 || !p0.al || !p1.al) { players.push({ ...p1, jz: G.jumpHeight(p1.j), mv: false }); continue; }
-    const x = p0.x + (p1.x - p0.x) * t, y = p0.y + (p1.y - p0.y) * t;
-    players.push({ ...p1, x, y, a: lerpAngle(p0.a, p1.a, t), jz: G.jumpHeight(p0.j + (p1.j - p0.j) * t),
-      mv: Math.abs(p1.x - p0.x) + Math.abs(p1.y - p0.y) > 0.2 });
-  }
-  const bullets = [];
-  for (const b1 of s1.b.values()) {
-    const b0 = s0.b.get(b1[0]);
-    if (b0) bullets.push([b0[1] + (b1[1] - b0[1]) * t, b0[2] + (b1[2] - b0[2]) * t, b1[5]]);
-    else if (t > 0.5) bullets.push([b1[1], b1[2], b1[5]]);
-  }
-  return { players, bullets };
-}
 function myRenderPos() {
   if (pred) return { x: pred.x + smooth.x, y: pred.y + smooth.y };
   const p = latest.p.find(p => p.id === myId);
@@ -512,52 +506,8 @@ function buildMap() {
     }
   }
   fx('decorateMap', g);
+  Ambiente.build(g,G);
 }
-
-// ---------- som (WebAudio, sem arquivos) ----------
-let ac;
-function audioInit() {
-  try {
-    ac = ac || new AudioContext();
-    if (ac.state === 'suspended') ac.resume();
-  } catch {}
-}
-addEventListener('pointerdown', audioInit);
-addEventListener('keydown', audioInit);
-for (const button of document.querySelectorAll('[data-cue]')) {
-  button.onclick = () => {
-    audioInit();
-    const cue = button.dataset.cue;
-    actionSound(ac, cue, cue === 'foot' ? -0.7 : 0);
-    if (cue === 'slash') setTimeout(() => actionSound(ac, 'stab'), 70);
-    if (cue === 'reload') setTimeout(() => actionSound(ac, 'ready'), G.RELOAD_TIME * 1000);
-    if (cue === 'foot') for (let i = 1; i <= 3; i++)
-      setTimeout(() => actionSound(ac, 'foot', -0.7 + i * 0.47, 0.9), i * 255);
-  };
-}
-function noise(dur, vol, freq) {
-  if (!ac) return;
-  const len = Math.floor(ac.sampleRate * dur), b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
-  const s = ac.createBufferSource(); s.buffer = b;
-  const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq;
-  const g = ac.createGain(); g.gain.value = vol;
-  s.connect(f).connect(g).connect(ac.destination); s.start();
-}
-function tone(f0, f1, dur, vol, type = 'square') {
-  if (!ac) return;
-  const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
-  o.frequency.setValueAtTime(f0, ac.currentTime); o.frequency.exponentialRampToValueAtTime(f1, ac.currentTime + dur);
-  g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
-  o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
-}
-function sfxShot(v, gun = 0) {
-  const [duration, freq, pitch] = [[0.12,2500,300],[0.31,1200,160],[0.07,3200,380],[0.33,4100,550],[0.12,1800,920]][gun];
-  noise(duration, 0.35 * v, freq);
-  tone(pitch, gun === 4 ? 230 : 60, duration * 0.8, 0.12 * v, gun === 4 ? 'sine' : 'square');
-}
-function sfxHit() { tone(200, 80, 0.15, 0.2, 'sawtooth'); }
-function sfxKill() { tone(500, 900, 0.1, 0.08); setTimeout(() => tone(700, 1200, 0.12, 0.08), 90); }
 
 // ---------- desenho ----------
 function shade(hex, f) {
@@ -638,6 +588,11 @@ function drawPlayer(p, t) {
   const slash = slashes.get(p.id);
   if (slash && slash.life > 0) { drawSlash(px, py, a, slash); drawTag(p, px, py, isMe); ctx.restore(); ctx.globalAlpha = 1; return; }
   ctx.save(); ctx.translate(px, py); ctx.rotate(a); if (flip) ctx.scale(1, -1);
+  if (!Painel.prefs.lightFx && recoil.has(p.id)) {
+    const kick = Math.max(0,1-(performance.now()-recoil.get(p.id))/115);
+    if(!kick) recoil.delete(p.id);
+    ctx.translate(-kick*2,0);ctx.rotate(-kick*.17);
+  }
   ctx.fillStyle = '#f2c79a'; ctx.fillRect(3, -1, 2, 2);
   if (p.kf) {                            // só faca (modificador ou fim da corrida)
     ctx.fillStyle = '#5a3a22'; ctx.fillRect(5, -1, 3, 2);
@@ -650,7 +605,11 @@ function drawPlayer(p, t) {
   }
   if (p.gun && !p.kf) {
     ctx.fillStyle = G.GUNS[p.gun].color;
-    ctx.fillRect(4, -2, [0, 8, 6, 11, 7][p.gun], 2);
+    ctx.fillRect(4, -2, [0,8,6,11,7,10,6,9,7,8][p.gun], 2);
+    if(p.gun===7) ctx.fillRect(10,-6,1,10);
+    if(p.gun===8) ctx.fillRect(4,2,7,2);
+    if(p.gun===9) ctx.fillRect(8,-3,3,4);
+    if(p.gun===5) ctx.fillRect(7,0,3,3);
     if (p.gun === 3) ctx.fillRect(6, -4, 4, 1);
     if (p.gun === 2) ctx.fillRect(8, 0, 2, 3);
   }
@@ -745,12 +704,14 @@ function frame(now) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#1b1726'; ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(VIEW.k, 0, 0, VIEW.k, VIEW.ox, VIEW.oy); ctx.imageSmoothingEnabled = false;
   const t = now / 1000;
-  const view = interpView();
+  const view = interpView(G,snaps,clockOffset,INTERP_MS);
   const info = fxInfo(view);
 
   ctx.save();
+  if(Painel.prefs.lightFx) { shake=0; if(particles.length>35) particles.splice(0,particles.length-35); }
   if (shake > 0) { ctx.translate(Math.round((Math.random() - .5) * shake), Math.round((Math.random() - .5) * shake)); shake = Math.max(0, shake - dt * 20); }
   ctx.drawImage(mapLayer, 0, 0, W, H);
+  Ambiente.fauna(ctx,G,view.players,t,dt);
   drawRubble(t);
   drawItems(t);
   drawBases(t);
@@ -759,6 +720,7 @@ function frame(now) {
 
   for (const [id, s] of slashes) { s.life -= dt; if (s.life < -1) slashes.delete(id); }
   const ps = view.players.sort((a, b) => (a.al - b.al) || (a.y - b.y));
+  Painel.enemies(ctx,latest.horde?.list,t,dt);
   for (const p of ps) drawPlayer(p, t);
   drawEffects(dt);
 
@@ -783,7 +745,9 @@ function frame(now) {
   ctx.restore();
 
   ctx.setTransform(VIEW.hk, 0, 0, VIEW.hk, VIEW.hx, VIEW.hy);      // HUD sempre inteiro na tela
-  drawHUD(dt);
+  if(!latest.res || !connected) drawHUD(dt);
+  if(!showBoard) Painel.radar(ctx,G,latest,meLatest());
+  if(latest.paused) txt('Aguardando reconexão • até 15 s',320,192,'#ffe18b','center',13);
   fx('screen', ctx, dt, t, info);
   ctx.setTransform(VIEW.k, 0, 0, VIEW.k, VIEW.ox, VIEW.oy);        // mira no mesmo lugar do mouse
   drawCursor();
@@ -1012,9 +976,11 @@ function drawHUD(dt) {
       ctx.fillStyle = '#0a1020dc'; ctx.fillRect(W / 2 - 51, H - 34, 102, 14);
       txt(label, W / 2, H - 24, m.sp ? '#9df6ff' : '#ffcd50', 'center');
     }
-    if (!m.al) {
+    if (!m.al && !latest.res) {
       ctx.fillStyle = 'rgba(80,0,0,.35)'; ctx.fillRect(0, 0, W, H);
-      if (mode().rd) {                   // eliminação: espera a próxima rodada
+      if(latest.horde) {
+        txt('Você volta na próxima onda',320,174,'#ffe18b','center',12);
+      } else if (mode().rd) {                   // eliminação: espera a próxima rodada
         txt('ELIMINADO', W / 2, H / 2 - 6, '#e74c3c', 'center', 20);
         txt('assista aos aliados • você volta na próxima rodada', W / 2, H / 2 + 12, '#fff', 'center', 10);
       } else {
