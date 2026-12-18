@@ -1,0 +1,101 @@
+function roomMenu(enter, exit) {
+  const el = id => document.getElementById(id);
+  const dialog = el('rooms'), nick = el('nickname'), leave = el('leaveRoom');
+  let timer, request, busy = false;
+  function open(create) {
+    clearInterval(timer); request?.abort();
+    el('roomError').textContent = el('err').textContent = '';
+    el('roomTitle').textContent = create ? 'Criar sala' : 'Entrar em sala existente';
+    el('createRoom').hidden = !create;
+    el('browseRooms').hidden = create;
+    if (!dialog.open) {
+      nick.value = el('name').value;
+      dialog.showModal();
+    }
+    if (!create) {
+      el('roomList').replaceChildren();
+      el('roomCount').textContent = 'Buscando salas…';
+      refresh();
+      timer = setInterval(refresh, 1500);
+    }
+    if (!nick.value) nick.focus();
+    else if (create) el('roomName').focus();
+  }
+  async function refresh() {
+    if (!dialog.open || el('browseRooms').hidden) return;
+    request?.abort();
+    const controller = request = new AbortController();
+    const list = el('roomList');
+    try {
+      const res = await fetch('/salas', { cache: 'no-store', signal: controller.signal });
+      if (!res.ok) throw Error();
+      const data = await res.json();
+      if (controller.signal.aborted) return;
+      el('roomCount').textContent = data.length ? (data.length === 1 ? '1 sala ativa' : data.length + ' salas ativas') : 'Nenhuma sala com jogadores agora.';
+      const old = new Map([...list.children].map(node => [node.dataset.id, node]));
+      for (const r of data) {
+        let button = old.get(r.id);
+        if (!button) {
+          button = document.createElement('button');
+          button.type = 'button'; button.dataset.id = r.id;
+          const title = document.createElement('span'), action = document.createElement('b');
+          title.textContent = r.name;
+          title.append(document.createElement('small'));
+          action.textContent = 'Entrar →';
+          button.append(title, action);
+          button.onclick = () => select({ mode: 'join', id: r.id });
+          list.append(button);
+        }
+        button.querySelector('small').textContent = r.count + (r.count === 1 ? ' jogador' : ' jogadores') + ' · ' + r.map + (r.results ? ' · Votação' : '');
+        old.delete(r.id);
+      }
+      for (const node of old.values()) node.remove();
+    } catch {
+      if (!controller.signal.aborted) {
+        list.replaceChildren();
+        el('roomCount').textContent = 'Sem conexão. Tentando novamente…';
+      }
+    }
+  }
+  function select(choice) {
+    if (busy) return;
+    const name = nick.value.trim();
+    if (!name) { el('roomError').textContent = 'Digite seu nome.'; nick.focus(); return; }
+    localStorage.setItem('pp_name', name);
+    el('roomError').textContent = 'Conectando…';
+    busy = true;
+    enter(name, choice);
+  }
+  el('form').onsubmit = e => { e.preventDefault(); open(true); };
+  el('createRoom').onsubmit = e => { e.preventDefault(); select({ mode: 'create', name: el('roomName').value }); };
+  el('browse').onclick = () => open(false);
+  el('refresh').onclick = refresh;
+  el('newRoom').onclick = () => open(true);
+  el('closeRooms').onclick = () => dialog.close();
+  dialog.onclose = () => {
+    clearInterval(timer); request?.abort();
+    el('name').value = nick.value;
+    if (busy) exit();
+  };
+  el('continueGame').onclick = () => leave.close();
+  el('leaveGame').onclick = exit;
+  if (sessionStorage.getItem('pp_browse')) {
+    sessionStorage.removeItem('pp_browse');
+    open(false);
+  }
+  return {
+    leave,
+    error(text) {
+      busy = false;
+      if (!dialog.open) open(false);
+      el('roomError').textContent = text;
+      refresh();
+    },
+    welcome(name) {
+      busy = false;
+      dialog.close();
+      document.title = name + ' · Pixel Pistolas';
+      el('currentRoom').textContent = name + ' · Voltar à lista de salas?';
+    }
+  };
+}

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Pixel Pistolas</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  @font-face { font-family: px; src: local('Courier New'); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0d0b14; color: #e8e3d3; font-family: "Courier New", monospace; overflow: hidden; }
+  #game { position: fixed; inset: 0; width: 100vw; height: 100vh; image-rendering: pixelated; image-rendering: crisp-edges; cursor: none; display: none; }
+  #login { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: repeating-linear-gradient(0deg, #15121f 0 4px, #110e19 4px 8px); }
+  .box { background: #1f1a2e; border: 4px solid #e8e3d3; box-shadow: 8px 8px 0 #000; padding: 32px 36px; width: 360px; text-align: center; }
+  h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: 2px; color: #f1c40f; text-shadow: 3px 3px 0 #a33; }
+  .sub { font-size: 13px; color: #9a93ad; margin-bottom: 24px; }
+  label { display: block; text-align: left; font-size: 13px; margin-bottom: 6px; color: #c9c2db; }
+  input { width: 100%; font: inherit; font-size: 18px; padding: 10px; background: #0d0b14; color: #fff; border: 3px solid #6d6485; outline: none; }
+  input:focus { border-color: #f1c40f; }
+  button { margin-top: 18px; width: 100%; font: inherit; font-size: 18px; font-weight: bold; padding: 12px; cursor: pointer;
+    background: #2ecc71; color: #0d0b14; border: 3px solid #000; box-shadow: 4px 4px 0 #000; }
+  button:hover { background: #4be08a; }
+  button:active { transform: translate(4px, 4px); box-shadow: none; }
+  .ctrl { margin-top: 22px; font-size: 12px; color: #9a93ad; text-align: left; line-height: 1.7; }
+  .ctrl b { color: #e8e3d3; background: #0d0b14; padding: 0 5px; border: 1px solid #6d6485; }
+  #err { color: #ff6b6b; font-size: 13px; min-height: 18px; margin-top: 10px; }
+  #login { overflow: auto; }
+  #form { margin: auto; width: min(736px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 30px; text-align: left; padding: 28px; }
+  .ctrl { margin: 0; color: #c1bbd2; }
+  .arsenal { background: #141023; padding: 16px; border-top: 3px solid #ffda62; margin-top: 8px; }
+  .arsenal h2 { color: #ffda62; font-size: 15px; letter-spacing: 1px; margin: 0 0 12px; }
+  .arsenal p { font-size: 12px; line-height: 1.5; color: #c1bbd2; margin: 8px 0; }
+  .arsenal strong { display: inline-block; min-width: 86px; }
+  .ctrl hr { margin: 14px 0; }
+  @media (max-width: 720px) { #form { width: min(420px, 100%); grid-template-columns: 1fr; gap: 12px; padding: 18px; } }
+  #login { background-color:#090d19; background-image:linear-gradient(#191f3244 1px,transparent 1px),linear-gradient(90deg,#191f3244 1px,transparent 1px),radial-gradient(ellipse at 20% 25%,#12404777,transparent 55%),radial-gradient(ellipse at 85% 80%,#462c6877,transparent 55%); background-size:24px 24px,24px 24px,cover,cover; padding:16px; }
+  #form { width:min(860px,100%); padding:26px 32px; background:#13182b; border:2px solid #435074; box-shadow:0 -4px #69fbd0,8px 10px #050812; gap:36px; }
+  h1 { font-size:34px; line-height:1; color:#ffe18b; text-shadow:0 3px #bc5f39, 3px 5px #070a14; }
+  .sub { margin:12px 0 18px; color:#9db3cb; }
+  .ctrl { line-height:1.9; font-size:13px; }
+  .ctrl h2, .arsenal h2 { margin:0 0 10px; letter-spacing:2px; }
+  .ctrl b { background:#202b44; color:#dceafe; border-color:#455576; box-shadow:0 2px #080d1b; }
+  #name { border:2px solid #455576; background:#090f1e; }
+  #name:focus { border-color:#77e8d0; }
+  button[type=submit] { background:#67f1c7; border:0; box-shadow:0 4px #278b79; letter-spacing:1px; }
+  button[type=submit]:hover { background:#a0ffdf; }
+  #err:empty { display:none; }
+  #form .arsenal { margin-top:22px; background:#0d1122; border-top:2px solid #b7955a; padding:12px 16px; }
+  #form .arsenal p { margin:4px 0; }
+  .sound { display:flex; gap:6px; margin-top:8px; }
+  .sound button { margin:0; font-size:12px; color:#a7e8ff; background:#1d3148; border:1px solid #43627e; padding:8px 0; box-shadow:0 2px #090e1c; }
+  .sound button:hover { color:#fff; background:#30516b; }
+  @media(max-width:790px){ #form { grid-template-columns:1fr; width:min(445px,100%); padding:16px; gap:20px; } #login {padding:6px} h1 {font-size:27px} }
+  #form .room-actions { display:grid; gap:10px; margin-top:18px; }
+  .room-actions button, dialog button { margin:0; font-size:15px; padding:11px; border:0; box-shadow:0 3px #278b79; background:#67f1c7; }
+  button.secondary { color:#bde9ff; background:#233952; box-shadow:0 3px #142539; border:1px solid #476486; }
+  button.secondary:hover { background:#344f70; }
+  dialog { width:min(470px,94vw); padding:23px; color:#f1f6ff; border:2px solid #435074; background:#13182b; box-shadow:0 -4px #69fbd0,8px 10px #050812; }
+  dialog::backdrop { background:#050817d9; }
+  dialog h2 { margin:0; color:#ffe18b; font-size:20px; }
+  dialog header { display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; }
+  dialog header button { padding:2px 8px; width:auto; font-size:20px; }
+  dialog input { border:2px solid #455576; font-size:16px; margin-bottom:14px; }
+  dialog input:focus { border-color:#67f1c7; }
+  dialog p, #roomStatus { color:#a1b6d5; font-size:13px; line-height:1.5; }
+  #roomStatus { display:flex; align-items:center; justify-content:space-between; margin:4px 0 12px; }
+  #roomStatus button { font-size:12px; width:auto; padding:6px 10px; }
+  #roomList { max-height:40vh; overflow-y:auto; }
+  #roomList button { display:flex; align-items:center; justify-content:space-between; text-align:left; gap:8px; color:#f1f7ff; background:#1b2a42; border:1px solid #344967; box-shadow:none; margin-bottom:8px; }
+  #roomList button:hover, #roomList button:focus { border-color:#67f1c7; background:#223d4e; }
+  #roomList span { overflow-wrap:anywhere; }
+  #roomList small { display:block; color:#b3c5df; font-size:12px; font-weight:normal; margin-top:6px; }
+  #roomList b { color:#67f1c7; white-space:nowrap; font-size:13px; }
+  #roomError { color:#ff9e9e; margin-top:10px; font-size:13px; }
+  #roomError:empty { display:none; }
+  dialog footer { display:flex; gap:12px; margin-top:15px; }
+</style>
+</head>
+<body>
+<div id="login">
+  <form class="box" id="form">
+    <section>
+    <h1>PIXEL PISTOLAS</h1>
+    <div class="sub">Arena LAN · Treino solo automático</div>
+    <label for="name">Seu nome</label>
+    <input id="name" maxlength="12" autocomplete="off" autofocus placeholder="ex: Atirador99">
+    <div id="skin-editor"></div>
+    <div class="room-actions">
+      <button type="submit">CRIAR SALA</button>
+      <button type="button" class="secondary" id="browse">ENTRAR EM SALA EXISTENTE</button>
+    </div>
+    <div id="err"></div>
+    <div class="arsenal">
+      <h2>SUPRIMENTOS AÉREOS</h2>
+      <p><strong style="color:#ff9950">ESCOPETA</strong>6 projéteis por tiro</p>
+      <p><strong style="color:#68ffd9">SMG</strong>32 tiros rápidos</p>
+      <p><strong style="color:#ff8bc8">PRECISÃO</strong>82 de dano por tiro</p>
+      <p><strong style="color:#bc9bff">RICOCHETE</strong>até 2 rebotes</p>
+    </div>
+    </section>
+    <div class="ctrl">
+      <h2 style="font-size:15px;color:#fff">CONTROLES</h2>
+      <b>W A S D</b> ou setas: andar<br>
+      <b>Botão esquerdo</b> (segurar) mirar — tiro preciso<br>
+      <b>Botão direito</b> atirar<br>
+      <b>ESPAÇO</b> pular — esquiva das balas<br>
+      <b>SHIFT</b> em movimento — arrancada a cada 3s<br>
+      <b>G</b> granada • abre passagens por 15s<br>
+      <b>R</b> recarregar &nbsp; <b>TAB</b> placar &nbsp; <b>ESC</b> sair da sala<br>
+      <b>1</b> GG &nbsp; <b>2</b> risada &nbsp; <b>3</b> provocar &nbsp; <b>4</b> dancinha<br>
+      Partida: <b>15 abates</b> ou <b>5 min</b> • no fim, vote no próximo mapa (1-3 ou clique)
+      <hr style="border:1px solid #39334c">
+      <b>E</b> pegar caixa ou arma no chão<br>
+      <b>Q</b> alternar entre pistola e arma especial<br>
+      <p>Guarde uma arma especial por vez. Quando a munição acabar, você volta à pistola. Ao morrer, deixa a arma no chão por 10s.</p>
+      <hr style="border:1px solid #39334c">
+      <strong style="color:#62fdb1">+ Cura</strong> até 40 de vida ao passar<br>
+      <strong style="color:#ffcd50">⚡ Raio central</strong> tiro rápido por 6 segundos<br>
+      <strong style="color:#72edff">Zona azul</strong> fique 1,5s sem rivais para ganhar 35 de escudo
+      <hr style="border:1px solid #39334c">
+      <strong style="color:#72edff">TESTAR SONS</strong>
+      <div class="sound">
+        <button type="button" data-cue="reload">Recarga</button>
+        <button type="button" data-cue="armed">Granada</button>
+        <button type="button" data-cue="foot">Passos</button>
+      </div>
+    </div>
+  </form>
+</div>
+<canvas id="game"></canvas>
+<dialog id="rooms" aria-labelledby="roomTitle">
+  <header><h2 id="roomTitle"></h2><button type="button" class="secondary" id="closeRooms" aria-label="Voltar">×</button></header>
+  <label for="nickname">Seu nome</label>
+  <input id="nickname" maxlength="12" autocomplete="off">
+  <form id="createRoom">
+    <label for="roomName">Nome da sala</label>
+    <input id="roomName" maxlength="24" placeholder="Ex. Turma da tarde" autocomplete="off" required>
+    <p>Seus amigos verão a sala na lista. Enquanto você estiver só, pode treinar com o Faísca.</p>
+    <button type="submit">CRIAR E ENTRAR</button>
+  </form>
+  <section id="browseRooms">
+    <div id="roomStatus"><span id="roomCount" aria-live="polite"></span><button type="button" class="secondary" id="refresh">Atualizar</button></div>
+    <div id="roomList"></div>
+    <button id="newRoom" type="button" class="secondary">+ Criar sala</button>
+  </section>
+  <div id="roomError" role="alert"></div>
+</dialog>
+<dialog id="leaveRoom" aria-labelledby="leaveTitle">
+  <h2 id="leaveTitle">Sair da sala?</h2>
+  <p id="currentRoom"></p>
+  <footer><button id="continueGame" class="secondary">Continuar</button><button id="leaveGame">Sair da sala</button></footer>
+</dialog>
+
+<script src="shared.js"></script>
+<script src="visuals.js"></script>
+<script src="skins.js"></script>
+<script src="action.js"></script>
+<script src="rooms.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

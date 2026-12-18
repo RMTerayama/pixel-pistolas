@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Pixel Pistolas</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  @font-face { font-family: px; src: local('Courier New'); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0d0b14; color: #e8e3d3; font-family: "Courier New", monospace; overflow: hidden; }
+  #game { position: absolute; inset: 0; margin: auto; image-rendering: pixelated; image-rendering: crisp-edges; cursor: none; display: none; }
+  #login { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: repeating-linear-gradient(0deg, #15121f 0 4px, #110e19 4px 8px); }
+  .box { background: #1f1a2e; border: 4px solid #e8e3d3; box-shadow: 8px 8px 0 #000; padding: 32px 36px; width: 360px; text-align: center; }
+  h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: 2px; color: #f1c40f; text-shadow: 3px 3px 0 #a33; }
+  .sub { font-size: 13px; color: #9a93ad; margin-bottom: 24px; }
+  label { display: block; text-align: left; font-size: 13px; margin-bottom: 6px; color: #c9c2db; }
+  input { width: 100%; font: inherit; font-size: 18px; padding: 10px; background: #0d0b14; color: #fff; border: 3px solid #6d6485; outline: none; }
+  input:focus { border-color: #f1c40f; }
+  button { margin-top: 18px; width: 100%; font: inherit; font-size: 18px; font-weight: bold; padding: 12px; cursor: pointer;
+    background: #2ecc71; color: #0d0b14; border: 3px solid #000; box-shadow: 4px 4px 0 #000; }
+  button:hover { background: #4be08a; }
+  button:active { transform: translate(4px, 4px); box-shadow: none; }
+  .ctrl { margin-top: 22px; font-size: 12px; color: #9a93ad; text-align: left; line-height: 1.7; }
+  .ctrl b { color: #e8e3d3; background: #0d0b14; padding: 0 5px; border: 1px solid #6d6485; }
+  #err { color: #ff6b6b; font-size: 13px; min-height: 18px; margin-top: 10px; }
+  #login { overflow: auto; }
+  #form { margin: auto; width: min(736px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 30px; text-align: left; padding: 28px; }
+  .ctrl { margin: 0; color: #c1bbd2; }
+  .arsenal { background: #141023; padding: 16px; border-top: 3px solid #ffda62; margin-top: 8px; }
+  .arsenal h2 { color: #ffda62; font-size: 15px; letter-spacing: 1px; margin: 0 0 12px; }
+  .arsenal p { font-size: 12px; line-height: 1.5; color: #c1bbd2; margin: 8px 0; }
+  .arsenal strong { display: inline-block; min-width: 86px; }
+  .ctrl hr { margin: 14px 0; }
+  @media (max-width: 720px) { #form { width: min(420px, 100%); grid-template-columns: 1fr; gap: 12px; padding: 18px; } }
+</style>
+</head>
+<body>
+<div id="login">
+  <form class="box" id="form">
+    <section>
+    <h1>PIXEL PISTOLAS</h1>
+    <div class="sub">Arena LAN • Treino automático se estiver só</div>
+    <label for="name">Seu nome</label>
+    <input id="name" maxlength="14" autocomplete="off" autofocus placeholder="ex: Atirador99">
+    <div id="skin-editor"></div>
+    <button type="submit">ENTRAR NA SALA</button>
+    <div id="err"></div>
+    <div class="arsenal">
+      <h2>SUPRIMENTOS AÉREOS</h2>
+      <p><strong style="color:#ff9950">ESCOPETA</strong>6 projéteis por tiro</p>
+      <p><strong style="color:#68ffd9">SMG</strong>32 tiros rápidos</p>
+      <p><strong style="color:#ff8bc8">PRECISÃO</strong>82 de dano por tiro</p>
+      <p><strong style="color:#bc9bff">RICOCHETE</strong>até 2 rebotes</p>
+    </div>
+    </section>
+    <div class="ctrl">
+      <h2 style="font-size:15px;color:#fff">CONTROLES</h2>
+      <b>W A S D</b> ou setas: andar<br>
+      <b>Botão esquerdo</b> (segurar) mirar — tiro preciso<br>
+      <b>Botão direito</b> atirar<br>
+      <b>ESPAÇO</b> pular — esquiva das balas<br>
+      <b>SHIFT</b> em movimento — arrancada a cada 3s<br>
+      <b>G</b> granada • abre passagens por 15s<br>
+      <b>R</b> recarregar pistola &nbsp; <b>TAB</b> placar
+      <hr style="border:1px solid #39334c">
+      <b>E</b> pegar caixa ou arma no chão<br>
+      <b>Q</b> alternar entre pistola e arma especial<br>
+      <p>Guarde uma arma especial por vez. Quando a munição acabar, você volta à pistola. Ao morrer, deixa a arma no chão por 10s.</p>
+      <hr style="border:1px solid #39334c">
+      <strong style="color:#62fdb1">+ Cura</strong> até 40 de vida ao passar<br>
+      <strong style="color:#ffcd50">⚡ Raio central</strong> tiro rápido por 6 segundos<br>
+      <strong style="color:#72edff">Zona azul</strong> fique 1,5s sem rivais para ganhar 35 de escudo
+    </div>
+  </form>
+</div>
+<canvas id="game"></canvas>
+
+<script src="shared.js"></script>
+<script src="visuals.js"></script>
+<script src="skins.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

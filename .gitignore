@@ -1,0 +1,5 @@
+.salas/
+node_modules/
+*.log
+*.err
+*.tmp

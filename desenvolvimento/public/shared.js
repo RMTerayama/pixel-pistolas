@@ -1,0 +1,235 @@
+// Código compartilhado entre servidor (Node) e navegador.
+// Cliente e servidor rodam EXATAMENTE a mesma física de movimento,
+// o que permite a predição no cliente sem divergência.
+function createGame() {
+  const TILE = 16;
+  const MAP = [
+    '########################################',
+    '#S.................##.................S#',
+    '#......................................#',
+    '#..####......####..........####....##..#',
+    '#..#..........#..............#.....##..#',
+    '#..#....S.....#......S.......#.........#',
+    '#.......................##.............#',
+    '#........###............##.......###...#',
+    '#........#...........................S.#',
+    '#....S...#.....####........####........#',
+    '#...................##.................#',
+    '###.....................S...........####',
+    '#...................##.................#',
+    '#....##........####........####....S...#',
+    '#....##.......................#........#',
+    '#.S.......###...........##....#........#',
+    '#.........#.............##.............#',
+    '#.........#.....S..............####....#',
+    '#..####..........#..........S.....#....#',
+    '#..#.............#................#....#',
+    '#..#.......####..#.....####............#',
+    '#......................................#',
+    '#S.................##.................S#',
+    '########################################',
+  ];
+  const C = {
+    TILE, MAP, MAP_W: MAP[0].length, MAP_H: MAP.length,
+    SPEED: 90, RADIUS: 5, MAX_HP: 100, DAMAGE: 34,
+    BULLET_SPEED: 380, BULLET_LIFE: 1.2, FIRE_DELAY: 0.28, MAG_SIZE: 8, RELOAD_TIME: 1.3,
+    RESPAWN_TIME: 3, JUMP_TIME: 0.5, JUMP_COOLDOWN: 1.2,
+    FUSE: 1.15, BLAST: 55, RANGE: 170, GRENADE_CD: 7,
+    HEAL: 40, BOOST: 6, PROTECTION: 1.8,
+    DASH_CD: 3, SHIELD: 35, ZONE_RADIUS: 23, CAPTURE: 1.5,
+    STEP: 1 / 60,          // cada comando de entrada = 1/60 s de movimento
+  };
+  // bits do comando de entrada
+  C.B = { U: 1, D: 2, L: 4, R: 8, FIRE: 16, AIM: 32, JUMP: 64, RELOAD: 128, THROW: 256, DASH: 512, TAKE: 1024, SWAP: 2048 };
+  C.DROP_TIME = 3;
+  C.TAKE_RADIUS = 18;
+  C.GUNS = [
+    { name: 'PISTOLA', color: '#ffda62', ammo: C.MAG_SIZE, damage: C.DAMAGE, delay: C.FIRE_DELAY, speed: C.BULLET_SPEED, life: C.BULLET_LIFE, spread: 0.28 },
+    { name: 'ESCOPETA', color: '#ff9950', ammo: 6, damage: 19, delay: 0.72, speed: 410, life: 0.32, pellets: 6, spread: 0.52 },
+    { name: 'SMG', color: '#68ffd9', ammo: 32, damage: 15, delay: 0.09, speed: 430, life: 0.62, spread: 0.34 },
+    { name: 'PRECISÃO', color: '#ff8bc8', ammo: 5, damage: 82, delay: 0.95, speed: 850, life: 0.85, spread: 0.42 },
+    { name: 'RICOCHETE', color: '#bc9bff', ammo: 12, damage: 38, delay: 0.32, speed: 360, life: 1.35, bounces: 2, spread: 0.18 }
+  ];
+
+  // ---------- mapas ----------
+  // Todos têm 40x24. 'S' = nascimento. zones/pickups/sites em coordenadas de tile (ajustadas ao chão mais próximo).
+  const rows = list => list.map(String);
+  C.MAPS = [
+    { name: 'Arena', rows: MAP.slice(),
+      zones: [[12, 6], [27, 16], [8, 18], [32, 5]],
+      pickups: [[7, 11], [33, 11], [19, 5], [20, 18], [19, 11]],
+      sites: [[6, 6], [15, 11], [24, 9], [31, 7], [8, 15], [14, 18], [22, 15], [32, 16], [18, 7], [28, 11]] },
+    { name: "Corredores", rows: rows([
+      "########################################",
+      "#S.....#........................#.....S#",
+      "#......#........................#......#",
+      "#..##..#..######........######..#..##..#",
+      "#..#......#..................#......#..#",
+      "#..#..S...#...####....####...#...S..#..#",
+      "#.....#####...#..........#...#####.....#",
+      "#..............#........#..............#",
+      "####..####..S..#........#..S..####..####",
+      "#.........#.....##....##.....#.........#",
+      "#..S......#..................#......S..#",
+      "#.....#####.....#......#.....#####.....#",
+      "#.....#####.....#......#.....#####.....#",
+      "#..S......#..................#......S..#",
+      "#.........#.....##....##.....#.........#",
+      "####..####..S..#........#..S..####..####",
+      "#..............#........#..............#",
+      "#.....#####...#..........#...#####.....#",
+      "#..#..S...#...####....####...#...S..#..#",
+      "#..#......#..................#......#..#",
+      "#..##..#..######........######..#..##..#",
+      "#......#........................#......#",
+      "#S.....#........................#.....S#",
+      "########################################",
+    ]),
+      zones: [[19, 7], [20, 16], [5, 12], [34, 11]],
+      pickups: [[4, 9], [35, 14], [19, 2], [20, 21], [19, 11]],
+      sites: [[12, 4], [27, 4], [12, 19], [27, 19], [8, 12], [31, 11], [19, 5], [20, 18], [3, 6], [36, 17]] },
+    { name: "Pátio", rows: rows([
+      "########################################",
+      "#S....................................S#",
+      "#......................................#",
+      "#...##.......##..........##.......##...#",
+      "#...##.......##..........##.......##...#",
+      "#........S....................S........#",
+      "#......................................#",
+      "#.....##......##........##......##.....#",
+      "#.....#........#........#........#.....#",
+      "#.S..................................S.#",
+      "#..........##..............##..........#",
+      "#..........##..............##..........#",
+      "#..........##..............##..........#",
+      "#..........##..............##..........#",
+      "#.S..................................S.#",
+      "#.....#........#........#........#.....#",
+      "#.....##......##........##......##.....#",
+      "#......................................#",
+      "#........S....................S........#",
+      "#...##.......##..........##.......##...#",
+      "#...##.......##..........##.......##...#",
+      "#......................................#",
+      "#S....................................S#",
+      "########################################",
+    ]),
+      zones: [[19, 5], [20, 18], [7, 12], [32, 11]],
+      pickups: [[3, 11], [36, 12], [19, 2], [20, 21], [19, 11]],
+      sites: [[9, 3], [30, 3], [9, 20], [30, 20], [19, 8], [20, 15], [5, 6], [34, 17], [14, 11], [25, 12]] },
+    { name: "Fortaleza", rows: rows([
+      "########################################",
+      "#S.......#....................#.......S#",
+      "#........#....................#........#",
+      "#..###...#....S..........S....#...###..#",
+      "#..#................................#..#",
+      "#..#.....#####............#####.....#..#",
+      "#........#....................#........#",
+      "#####....#....###......###....#....#####",
+      "#.............#..........#.............#",
+      "#..S..........#..........#..........S..#",
+      "#.......##....................##.......#",
+      "#.......##.....S........S.....##.......#",
+      "#.......##.....S........S.....##.......#",
+      "#.......##....................##.......#",
+      "#..S..........#..........#..........S..#",
+      "#.............#..........#.............#",
+      "#####....#....###......###....#....#####",
+      "#........#....................#........#",
+      "#..#.....#####............#####.....#..#",
+      "#..#................................#..#",
+      "#..###...#....S..........S....#...###..#",
+      "#........#....................#........#",
+      "#S.......#....................#.......S#",
+      "########################################",
+    ]),
+      zones: [[19, 10], [5, 6], [34, 17], [20, 3]],
+      pickups: [[3, 6], [36, 17], [19, 20], [20, 3], [19, 11]],
+      sites: [[12, 4], [27, 4], [12, 19], [27, 19], [17, 9], [22, 14], [5, 11], [34, 12], [19, 6], [20, 17]] },
+  ];
+  let original = MAP.slice();
+  C.mapIndex = 0;
+  C.mapName = C.MAPS[0].name;
+  // tile de chão mais próximo (para zonas/itens nunca caírem dentro de parede)
+  function snapFloor(tx, ty) {
+    const seen = new Set(), q = [[tx, ty]];
+    while (q.length) {
+      const [x, y] = q.shift(), k = x + ',' + y;
+      if (seen.has(k) || x < 1 || y < 1 || x >= C.MAP_W - 1 || y >= C.MAP_H - 1) continue;
+      seen.add(k);
+      if (MAP[y][x] !== '#') return [x, y];
+      q.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+    }
+    return [1, 1];
+  }
+  // Troca o mapa ativo NO MESMO array (quem guardou G.MAP continua vendo o mapa certo).
+  C.loadMap = function (i) {
+    i = ((i | 0) % C.MAPS.length + C.MAPS.length) % C.MAPS.length;
+    const def = C.MAPS[i];
+    MAP.length = 0; MAP.push(...def.rows);
+    original = MAP.slice();
+    C.mapIndex = i; C.mapName = def.name;
+    C.ZONES = def.zones.map(([x, y]) => snapFloor(x, y));
+    C.PICKUPS = def.pickups.map(([x, y]) => snapFloor(x, y));
+    C.SITES = def.sites.map(([x, y]) => snapFloor(x, y));
+    C.mapVersion = (C.mapVersion || 0) + 1;
+    return def;
+  };
+  C.canBreak = (tx, ty) => tx > 0 && ty > 0 && tx < C.MAP_W - 1 && ty < C.MAP_H - 1 && original[ty][tx] === '#';
+  C.setBroken = function (id, open) {
+    const x = id % C.MAP_W, y = Math.floor(id / C.MAP_W);
+    if (!C.canBreak(x, y)) return;
+    MAP[y] = MAP[y].slice(0, x) + (open ? '.' : '#') + MAP[y].slice(x + 1);
+  };
+  C.loadMap(0);
+  C.isWall = function (px, py) {
+    const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
+    if (tx < 0 || ty < 0 || tx >= C.MAP_W || ty >= C.MAP_H) return true;
+    return MAP[ty][tx] === '#';
+  };
+  C.boxHitsWall = function (x, y, r) {
+    return C.isWall(x - r, y - r) || C.isWall(x + r, y - r) || C.isWall(x - r, y + r) || C.isWall(x + r, y + r);
+  };
+
+  // Aplica um comando a um estado {x, y, jump, jcd, dc}.
+  // Retorna true se começou um pulo neste passo.
+  C.step = function (s, bits, dt) {
+    const B = C.B;
+    let jumped = false;
+    // A rede transmite centésimos. Recupere o passo inteiro antes de prever o dash.
+    const remaining = Math.round((s.dc || 0) / C.STEP);
+    s.dc = Math.max(0, remaining - 1) * C.STEP;
+    if (s.jump > 0) s.jump = Math.max(0, s.jump - dt);
+    if (s.jcd > 0) s.jcd = Math.max(0, s.jcd - dt);
+    if ((bits & B.JUMP) && s.jump <= 0 && s.jcd <= 0) { s.jump = C.JUMP_TIME; s.jcd = C.JUMP_COOLDOWN; jumped = true; }
+    let mx = ((bits & B.R) ? 1 : 0) - ((bits & B.L) ? 1 : 0);
+    let my = ((bits & B.D) ? 1 : 0) - ((bits & B.U) ? 1 : 0);
+    if (mx || my) {
+      const len = Math.hypot(mx, my);
+      if ((bits & B.DASH) && !s.dc) {
+        let x = s.x, y = s.y;
+        for (let i = 0; i < 22; i++) {
+          const nx = x + 2 * mx / len, ny = y + 2 * my / len;
+          if (C.boxHitsWall(nx, ny, C.RADIUS)) break;
+          x = nx; y = ny;
+        }
+        // Sem espaço para avançar pelo menos um diâmetro, preserve a carga.
+        if (Math.hypot(x - s.x, y - s.y) >= 2 * C.RADIUS - 1e-6) {
+          s.x = x; s.y = y; s.dc = C.DASH_CD;
+        }
+      }
+      const sp = C.SPEED * ((bits & B.AIM) ? 0.55 : 1) * (s.jump > 0 ? 1.25 : 1);
+      mx = mx / len * sp * dt; my = my / len * sp * dt;
+      if (!C.boxHitsWall(s.x + mx, s.y, C.RADIUS)) s.x += mx;
+      if (!C.boxHitsWall(s.x, s.y + my, C.RADIUS)) s.y += my;
+    }
+    return jumped;
+  };
+  C.jumpHeight = j => j > 0 ? Math.sin(Math.PI * (1 - j / C.JUMP_TIME)) * 10 : 0;
+
+  return C;
+}
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = createGame();
+  module.exports.createGame = createGame;
+} else window.GAME = createGame();
