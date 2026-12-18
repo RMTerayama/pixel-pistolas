@@ -27,6 +27,8 @@ const particles = [], feed = [], flashes = [];
 const effects = [];
 const threats = new Map();
 let throwQueued = false;
+let knifeQueued = false, knifeReadyAt = 0;
+const slashes = new Map();   // id -> golpe de faca em andamento (animação)
 let weaponAction = 0;
 let dashUntil = 0, dashDirection = 0;
 const moveMask = B.U | B.D | B.L | B.R;
@@ -153,7 +155,7 @@ function handleMsg(m, name) {
     if (m.name && m.name !== name) feed.push({ t: 'msg', text: `nome já em uso: você é ${m.name}`, life: 6 });
   }
 }
-function releaseKeysLocal() { for (const k in keys) keys[k] = false; aimHeld = fireHeld = showBoard = throwQueued = false; weaponAction = dashUntil = dashDirection = 0; }
+function releaseKeysLocal() { for (const k in keys) keys[k] = false; aimHeld = fireHeld = showBoard = throwQueued = knifeQueued = false; weaponAction = dashUntil = dashDirection = 0; }
 { // depois de recarregar por versão nova, entra de novo automaticamente
   const auto = sessionStorage.getItem('pp_autojoin');
   const room = sessionStorage.getItem('pp_room');
@@ -227,6 +229,13 @@ function onState(m) {
         particles.push(part(e.x + (e.endX - e.x) * f, e.y + (e.endY - e.y) * f, i % 2 ? '#91ffff' : '#fff', 32));
       }
       if (e.id === myId) noise(0.2, 0.23, 1600);
+    } else if (e.t === 'slash') {
+      if (e.id !== myId) {
+        startSlash(e.id);
+        const self = meLatest();
+        if (self) actionSound(ac, 'slash', (e.x - self.x) / 90,
+          Math.max(0, 0.8 - Math.hypot(e.x - self.x, e.y - self.y) / 200));
+      }
     } else if (e.t === 'shield') {
       effects.push({ ...e, label: 'ESCUDO +' + G.SHIELD, color: '#72edff', life: 0.85 });
       if (e.id === myId) tone(260, 1050, 0.35, 0.09, 'triangle');
@@ -250,6 +259,13 @@ function onState(m) {
         threats.set(e.owner, { angle: e.angle, blast: e.blast, life: 1.05 });
       if (e.owner === myId) effects.push({ ...e, label: '-' + e.amount, color: '#ffb48c', life: 0.6 });
       for (let i = 0; i < 8; i++) particles.push(part(e.x, e.y, '#c0392b', 60));
+      if (e.knife) {
+        const self = meLatest(), near = e.id === myId || e.owner === myId;
+        for (let i = 0; i < 10; i++) particles.push(part(e.x, e.y, i % 3 ? '#e0283c' : '#fff', 110));
+        if (self) actionSound(ac, 'stab', near ? 0 : (e.x - self.x) / 90,
+          near ? 1 : Math.max(0, 0.8 - Math.hypot(e.x - self.x, e.y - self.y) / 200));
+        if (e.owner === myId) shake = Math.max(shake, 2);
+      }
       if (e.id === myId) { shake = 4; sfxHit(); }
     } else if (e.t === 'kill') {
       for (let i = 0; i < 24; i++) particles.push(part(e.x, e.y, i % 2 ? '#c0392b' : e.vc, 90));
@@ -260,6 +276,11 @@ function onState(m) {
     }
   }
   while (feed.length > 5) feed.shift();
+}
+// alterna o lado do corte a cada golpe (direita->esquerda, esquerda->direita)
+function startSlash(id) {
+  const old = slashes.get(id);
+  slashes.set(id, { life: G.KNIFE.anim, side: old && old.life > -0.4 ? -old.side : 1 });
 }
 function part(x, y, c, sp) {
   const a = Math.random() * Math.PI * 2, s = Math.random() * sp;
@@ -274,6 +295,10 @@ addEventListener('keydown', e => {
   if (!connected || document.querySelector('dialog[open]')) return;
   if (e.code === 'KeyE' || e.code === 'KeyQ') {
     if (!e.repeat && meLatest()?.al) weaponAction = e.code === 'KeyE' ? B.TAKE : B.SWAP;
+    return;
+  }
+  if (e.code === 'KeyF') {
+    if (!e.repeat && meLatest()?.al) knifeQueued = true;
     return;
   }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
@@ -325,6 +350,7 @@ addEventListener('mousedown', e => {
   if (!inGame()) return;
   if (e.button === 0) aimHeld = true;
   if (e.button === 2) fireHeld = true;
+  if (e.button === 1 && meLatest()?.al) knifeQueued = true;
   e.preventDefault();
 });
 addEventListener('mouseup', e => {
@@ -364,6 +390,16 @@ function processInput(dt) {
       cmd[1] |= B.THROW;
       cmd.push(Math.hypot(mouse.x - me.x, mouse.y - me.y));
       throwQueued = false;
+    }
+    if (knifeQueued) {
+      knifeQueued = false;
+      const now = performance.now();
+      if (pred && now >= knifeReadyAt) {
+        cmd[1] |= B.KNIFE;
+        knifeReadyAt = now + G.KNIFE.cd * 1000 + 40;   // folga: não anima golpe que o servidor recusaria
+        startSlash(myId);                       // resposta imediata; o servidor confirma o acerto
+        actionSound(ac, 'slash');
+      }
     }
     if (pred) { if (G.step(pred, bits, STEP)) tone(180, 420, 0.12, 0.07); pending.push(cmd); }
     out.push(cmd);
@@ -468,6 +504,7 @@ for (const button of document.querySelectorAll('[data-cue]')) {
     audioInit();
     const cue = button.dataset.cue;
     actionSound(ac, cue, cue === 'foot' ? -0.7 : 0);
+    if (cue === 'slash') setTimeout(() => actionSound(ac, 'stab'), 70);
     if (cue === 'reload') setTimeout(() => actionSound(ac, 'ready'), G.RELOAD_TIME * 1000);
     if (cue === 'foot') for (let i = 1; i <= 3; i++)
       setTimeout(() => actionSound(ac, 'foot', -0.7 + i * 0.47, 0.9), i * 255);
@@ -566,6 +603,8 @@ function drawPlayer(p, t) {
     ctx.fillStyle = shade(p.c, 0.45); ctx.fillRect(px - 3, py - 9, 6, 2);
     ctx.fillStyle = '#111'; ctx.fillRect(px + (flip ? -2 : 1), py - 6, 1, 1);
   }
+  const slash = slashes.get(p.id);
+  if (slash && slash.life > 0) { drawSlash(px, py, a, slash); drawTag(p, px, py, isMe); ctx.restore(); ctx.globalAlpha = 1; return; }
   ctx.save(); ctx.translate(px, py); ctx.rotate(a); if (flip) ctx.scale(1, -1);
   ctx.fillStyle = '#f2c79a'; ctx.fillRect(3, -1, 2, 2);
   ctx.fillStyle = '#333'; ctx.fillRect(4, -2, 6, 2); ctx.fillRect(5, 0, 2, 2);
@@ -577,14 +616,47 @@ function drawPlayer(p, t) {
     if (p.gun === 2) ctx.fillRect(8, 0, 2, 3);
   }
   ctx.restore();
+  drawTag(p, px, py, isMe);
+  ctx.restore();
+  ctx.globalAlpha = 1;
+}
+function drawTag(p, px, py, isMe) {
   ctx.font = 'bold 8px "Courier New", monospace'; ctx.textAlign = 'center';
   ctx.fillStyle = '#000'; ctx.fillText(p.n, px + 1, py - 15);
   ctx.fillStyle = isMe ? '#f1c40f' : '#fff'; ctx.fillText(p.n, px, py - 16);
   ctx.fillStyle = '#000'; ctx.fillRect(px - 8, py - 13, 16, 3);
   ctx.fillStyle = p.hp > 50 ? '#2ecc71' : p.hp > 25 ? '#f1c40f' : '#e74c3c';
   ctx.fillRect(px - 7, py - 12, Math.ceil(14 * p.hp / 100), 1);
+}
+// Corte da faca: rastro em leque + lâmina girando de um lado ao outro da mira.
+function drawSlash(px, py, a, s) {
+  const { arc, anim, reach } = G.KNIFE;
+  const f = 1 - s.life / anim, ease = 1 - (1 - f) ** 3;
+  const start = a - s.side * arc, swing = a - s.side * arc * (1 - 2 * ease);
+  const r = reach + 2;
+  // rastro: fatias finas do início do corte até a lâmina, mais fortes perto dela
+  const slices = 7;
+  for (let i = 0; i < slices; i++) {
+    const k0 = i / slices, k1 = (i + 1) / slices;
+    const a0 = start + (swing - start) * k0, a1 = start + (swing - start) * k1;
+    ctx.beginPath();
+    ctx.arc(px, py, r, Math.min(a0, a1), Math.max(a0, a1));
+    ctx.arc(px, py, r - 5 - 3 * k1, Math.max(a0, a1), Math.min(a0, a1), true);
+    ctx.closePath();
+    ctx.fillStyle = `rgba(235,245,255,${(0.08 + 0.5 * k1) * (1 - f * 0.7)})`;
+    ctx.fill();
+  }
+  ctx.beginPath(); ctx.arc(px, py, r, Math.min(start, swing), Math.max(start, swing));
+  ctx.strokeStyle = `rgba(255,255,255,${0.9 - f * 0.6})`; ctx.lineWidth = 1; ctx.stroke();
+  // braço + faca
+  ctx.save(); ctx.translate(px, py); ctx.rotate(swing);
+  ctx.fillStyle = '#f2c79a'; ctx.fillRect(3, -1, 3, 2);
+  ctx.fillStyle = '#5a3a22'; ctx.fillRect(6, -1, 3, 2);         // cabo
+  ctx.fillStyle = '#2b2b33'; ctx.fillRect(9, -2, 1, 4);         // guarda
+  ctx.fillStyle = '#c9d3df'; ctx.fillRect(10, -1, 7, 2);        // lâmina
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(10, -1, 6, 1);        // fio brilhando
+  ctx.fillStyle = '#c9d3df'; ctx.fillRect(17, 0, 1, 1);         // ponta
   ctx.restore();
-  ctx.globalAlpha = 1;
 }
 
 function txt(s, x, y, c = '#fff', align = 'left', size = 8) {
@@ -616,6 +688,7 @@ function frame(now) {
   fx('under', ctx, dt, t, info);
   drawDrops(t);
 
+  for (const [id, s] of slashes) { s.life -= dt; if (s.life < -1) slashes.delete(id); }
   const ps = view.players.sort((a, b) => (a.al - b.al) || (a.y - b.y));
   for (const p of ps) drawPlayer(p, t);
   drawEffects(dt);
@@ -810,7 +883,7 @@ function drawHUD(dt) {
   for (const f of feed) {
     if (f.t === 'kill') {
       ctx.font = 'bold 8px "Courier New", monospace';
-      const mid = f.blast ? ' [G] ' : '  ▸  ', vw = ctx.measureText(f.victim).width, mw = ctx.measureText(mid).width;
+      const mid = f.blast ? ' [G] ' : f.knife ? ' [F] ' : '  ▸  ', vw = ctx.measureText(f.victim).width, mw = ctx.measureText(mid).width;
       const total = ctx.measureText(f.killer).width + mw + vw;
       ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(W - total - 12, fy - 8, total + 8, 11);
       txt(f.victim, W - 8, fy, f.vc, 'right');
@@ -841,6 +914,7 @@ function drawHUD(dt) {
     slot(379, 101, '[SHIFT]', m.dc ? clock(m.dc) : 'DASH', '#85f7e2', 1 - m.dc / G.DASH_CD);
     slot(481, 80, 'PULO', m.jc ? clock(m.jc) : 'OK', '#caa0ff', 1 - m.jc / G.JUMP_COOLDOWN);
     slot(562, 78, 'PING', Math.round(pingShown) + 'ms', pingShown < 90 ? '#a0b9da' : '#ff887a', 1);
+    if (m.al) txt('[F] FACA ' + (m.kn ? clock(m.kn) : 'OK'), W - 8, H - 20, m.kn ? '#7d8aa3' : '#e6eefc', 'right');
     if (m.special) txt('[Q] ' + G.GUNS[m.gun ? 0 : m.special].name, 8, H - 20, '#fff');
     ctx.fillStyle = '#0a1020ef'; ctx.fillRect(78, 0, 370, 15);
     txt('ABATES ' + m.k + '    MORTES ' + m.d, 86, 10, '#ffdf88');

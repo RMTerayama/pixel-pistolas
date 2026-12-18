@@ -45,6 +45,18 @@ function actionSound(ac, cue, pan = 0, volume = 1) {
       for (const delay of [.22, .62, .86, 1.01])
         pulse(delay, .085, 1150 + 260 * delay, 1280 + 260 * delay, .13);
       break;
+    case 'slash':        // lâmina cortando o ar: chiado que sobe de tom
+      pulse(0, .05, 1700, 0, .22, 'noise');
+      pulse(.02, .07, 3600, 0, .3, 'noise');
+      pulse(.05, .07, 6500, 0, .2, 'noise');
+      pulse(0, .1, 900, 2400, .035, 'triangle');
+      break;
+    case 'stab':         // impacto seco na carne + tinido metálico
+      pulse(0, .1, 260, 70, .42, 'triangle');
+      pulse(0, .06, 700, 0, .5, 'noise');
+      pulse(.012, .28, 3150, 3050, .06);
+      pulse(.012, .22, 4730, 4650, .035);
+      break;
     case 'foot':
       pulse(0, .13, 176, 68, .32);
       pulse(.008, .11, 1150, 0, .38, 'noise');

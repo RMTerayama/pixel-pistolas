@@ -40,7 +40,9 @@ function createGame() {
     STEP: 1 / 60,          // cada comando de entrada = 1/60 s de movimento
   };
   // bits do comando de entrada
-  C.B = { U: 1, D: 2, L: 4, R: 8, FIRE: 16, AIM: 32, JUMP: 64, RELOAD: 128, THROW: 256, DASH: 512, TAKE: 1024, SWAP: 2048 };
+  C.B = { U: 1, D: 2, L: 4, R: 8, FIRE: 16, AIM: 32, JUMP: 64, RELOAD: 128, THROW: 256, DASH: 512, TAKE: 1024, SWAP: 2048, KNIFE: 4096 };
+  // faca: golpe corpo a corpo num arco à frente da mira
+  C.KNIFE = { damage: 50, reach: 20, arc: 1.05, cd: 0.55, anim: 0.22 };
   C.DROP_TIME = 3;
   C.TAKE_RADIUS = 18;
   C.GUNS = [

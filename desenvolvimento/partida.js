@@ -103,7 +103,7 @@ module.exports = function createMatch(wsSend) {
     p.dc = p.shield = 0;
     p.gun = p.special = p.rounds = 0;
     p.dest = null;
-    p.ammo = G.MAG_SIZE; p.reload = 0; p.cool = 0; p.spawnProt = G.PROTECTION; p.jump = 0; p.jcd = 0;
+    p.ammo = G.MAG_SIZE; p.reload = 0; p.cool = 0; p.knife = 0; p.spawnProt = G.PROTECTION; p.jump = 0; p.jcd = 0;
     // Só quem acaba de entrar pode ficar esperando sem participar da partida.
     p.idle = !!p.sock && !players.has(p.id);
   }
@@ -154,20 +154,43 @@ module.exports = function createMatch(wsSend) {
         p.spawnProt = 0;
         events.push({ t: 'throw', id: p.id, x: p.x, y: p.y });
       }
+      if ((p.bits & B.KNIFE) && p.knife <= 0) stab(p);
     }
   }
 
+  // Facada: acerta quem estiver ao alcance, dentro do arco da mira e sem parede no meio.
+  // Colado no alvo (corpos se tocando) acerta mesmo de lado.
+  function stab(p) {
+    const { damage: amount, reach, arc, cd } = G.KNIFE;
+    p.knife = cd;
+    p.spawnProt = 0;
+    let hit = false;
+    for (const o of players.values()) {
+      if (o === p || !o.alive || o.idle || o.jump > 0) continue;
+      const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy);
+      if (d > reach + G.RADIUS) continue;
+      let off = Math.abs(Math.atan2(dy, dx) - p.a) % (2 * Math.PI);
+      if (off > Math.PI) off = 2 * Math.PI - off;
+      if (d > G.RADIUS * 2 && off > arc) continue;
+      let blocked = false;
+      for (let i = 1; i < 6 && !blocked; i++) blocked = G.isWall(p.x + dx * i / 6, p.y + dy * i / 6);
+      if (blocked) continue;
+      if (damage(o, { owner: p.id, x: o.x, y: o.y, vx: dx, vy: dy, knife: true }, amount)) hit = true;
+    }
+    events.push({ t: 'slash', id: p.id, x: Math.round(p.x), y: Math.round(p.y), a: r2(p.a), hit });
+  }
+
   function damage(p, projectile, amount, blast = false) {
-    if (p.spawnProt > 0 || p.idle || match.phase !== 'play') return;
-    const { owner } = projectile;
+    if (p.spawnProt > 0 || p.idle || match.phase !== 'play') return false;
+    const { owner, knife } = projectile;
     const shooter = players.get(owner);
-    if (shooter && shooter !== p) shooter.hits = (shooter.hits || 0) + 1;
+    if (shooter && shooter !== p && !knife) shooter.hits = (shooter.hits || 0) + 1;
     const absorbed = Math.min(p.shield, amount);
     p.shield -= absorbed;
     p.hp = Math.max(0, p.hp - amount + absorbed);
     events.push({ t: 'hit', id: p.id, owner, amount, x: blast ? p.x : projectile.x,
-      y: blast ? p.y : projectile.y, angle: bearing(projectile, p, blast), blast });
-    if (p.hp) return;
+      y: blast ? p.y : projectile.y, angle: bearing(projectile, p, blast), blast, knife });
+    if (p.hp) return true;
     p.alive = false; p.respawn = G.RESPAWN_TIME;
     p.killerId = owner === p.id ? null : owner;
     supplies.drop(p);
@@ -182,7 +205,8 @@ module.exports = function createMatch(wsSend) {
       if (blast) k.gkills = (k.gkills || 0) + 1;
     }
     events.push({ t: 'kill', killer: k?.name || '?', kc: k?.color || '#fff',
-      victim: p.name, vc: p.color, x: p.x, y: p.y, blast });
+      victim: p.name, vc: p.color, x: p.x, y: p.y, blast, knife });
+    return true;
   }
 
   function explode(g) {
@@ -255,6 +279,8 @@ module.exports = function createMatch(wsSend) {
       if (p.idle && p.bits) p.idle = false;          // qualquer ação (andar, atirar, mirar, pular...) encerra a proteção
       p.grenade = Math.max(0, p.grenade - dt);
       p.boost = Math.max(0, p.boost - dt);
+      p.knife = Math.max(0, p.knife - dt);
+      if (p === bot && (p.bits & B.KNIFE) && !p.knife) stab(p);
       for (const item of pickups) {
         if (item.cd || Math.hypot(item.x - p.x, item.y - p.y) > 12) continue;
         const amount = Math.min(G.HEAL, G.MAX_HP - p.hp);
@@ -310,7 +336,7 @@ module.exports = function createMatch(wsSend) {
         dc: r2(p.dc), shield: p.shield, am: p.ammo, rl: p.reload > 0 ? 1 : 0, rs: p.alive ? 0 : Math.ceil(p.respawn),
         m: (p.bits & B.AIM) ? 1 : 0, j: r2(p.jump), jc: r2(p.jcd), sp: r2(Math.max(0, p.spawnProt)), ip: p.idle && p.alive ? 1 : 0,
         reloadLeft: r2(p.reload),
-        gc: Math.ceil(p.grenade * 10) / 10, boost: Math.ceil(p.boost),
+        gc: Math.ceil(p.grenade * 10) / 10, boost: Math.ceil(p.boost), kn: r2(p.knife),
         gun: p.gun, special: p.special, rounds: p.rounds,
       })),
       // balas: id, posição e velocidade -> o cliente as move suavemente entre pacotes

@@ -37,6 +37,8 @@ function forGame(G) {
       bot.bits = B.FIRE;
       bot.shotWait = 0.48;
     }
+    // colado no alvo: tenta a facada
+    if (visible && distance < G.KNIFE.reach && target.spawnProt <= 0 && !target.idle) bot.bits |= B.KNIFE;
     bot.acc = (bot.acc || 0) + dt;
     while (bot.acc >= G.STEP) {
       bot.acc -= G.STEP;
@@ -54,7 +56,7 @@ function forGame(G) {
         bot.bits |= Math.abs(dx) > Math.abs(dy) ? (side ? B.U : B.D) : (side ? B.L : B.R);
       }
       G.step(bot, bot.bits, G.STEP);
-      bot.bits &= B.FIRE;
+      bot.bits &= B.FIRE | B.KNIFE;
     }
   };
 }
