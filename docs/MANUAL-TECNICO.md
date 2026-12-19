@@ -391,6 +391,12 @@ Os scripts são clássicos (sem módulos). `const Painel`, `const Temas` etc. no
 
 `navegador-falso.js` carrega os scripts num `vm` e devolve `abrir()` → `{ frame(ms), tick(ms), open(), receive(msg), key(code, tipo), mouse(tipo, ev), eval(código), socket, errors, audioContexts, window, document }`. Os desenhos não geram imagem: o objetivo é pegar erro de JavaScript (campo novo no estado, evento novo, tecla nova). Para conferir desenho sem pixels, cada canvas guarda em `canvas.texts` os textos passados a `fillText`; `audioContexts` conta quantos `AudioContext` a aba criou. Evento ou campo novo no protocolo? Acrescente um exemplo em `cliente.test.js`.
 
+### Memória e navegadores (verificado em dez/2026)
+
+- **Servidor:** 400 salas abertas e fechadas em processo (todos os modos, ~67 min de jogo simulado) mais uma sala que nunca fecha com gente entrando e saindo: o heap fica em ~8 MB (começa em ~5). Ao medir, não guarde sessões em `Map` no script de teste (use `WeakMap`), senão é o teste que segura as partidas.
+- **Cliente:** 20 min de horda e mata-mata com troca de mapa: heap JS de ~4,5 para ~5,7 MB, zero erros. Os canvas fora da página crescem até encher os caches (`skins.js` até 2400, `cenario.js` 400, fumaça do `impacto.js` 600) e param; os elementos da página não mudam.
+- **Firefox:** tela inicial, mesa de som (71 sons), horda, roda de emotes, placar e resultado sem erros, 59 FPS e áudio funcionando. Dá para automatizar o Firefox do sistema com o Playwright pelo WebDriver BiDi: `firefox.launch({ channel: 'moz-firefox', executablePath: '/usr/lib/firefox/firefox' })`. Em modo headless a tela cheia usa 1366 px de largura: tire as fotos com essa largura. Safari (WebKit) não foi testado.
+
 ### Checklist de playtest (antes de pedir a publicação)
 
 Os testes não veem a tela. Depois de `node salas.js testar`, abra http://127.0.0.1:37300 e confira:
