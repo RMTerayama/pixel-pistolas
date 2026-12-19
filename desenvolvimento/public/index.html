@@ -30,7 +30,7 @@
   .arsenal { background: #141023; padding: 16px; border-top: 3px solid #ffda62; margin-top: 8px; }
   .arsenal h2 { color: #ffda62; font-size: 15px; letter-spacing: 1px; margin: 0 0 12px; }
   .arsenal p { font-size: 12px; line-height: 1.5; color: #c1bbd2; margin: 8px 0; }
-  .arsenal strong { display: inline-block; min-width: 86px; }
+  .arsenal strong { display: inline-block; min-width: 128px; margin-right: 4px; }
   .ctrl hr { margin: 14px 0; }
   @media (max-width: 720px) { #form { width: min(420px, 100%); grid-template-columns: 1fr; gap: 12px; padding: 18px; } }
   #login { background-color:#090d19; background-image:linear-gradient(#191f3244 1px,transparent 1px),linear-gradient(90deg,#191f3244 1px,transparent 1px),radial-gradient(ellipse at 20% 25%,#12404777,transparent 55%),radial-gradient(ellipse at 85% 80%,#462c6877,transparent 55%); background-size:24px 24px,24px 24px,cover,cover; padding:16px; }
@@ -120,7 +120,7 @@
   <form class="box" id="form">
     <section>
     <h1>PIXEL PISTOLAS</h1>
-    <div class="sub">Arena LAN · 8 mapas · 10 armas · Hordas cooperativas</div>
+    <div class="sub">Arena LAN · 8 mapas · 8 modos · 14 armas e 3 lâminas · Hordas cooperativas</div>
     <label for="name">Seu nome</label>
     <input id="name" maxlength="12" autocomplete="off" autofocus placeholder="ex: Atirador99">
     <div id="skin-editor"></div>
@@ -138,9 +138,17 @@
       <p><strong style="color:#bc9bff">RICOCHETE</strong>até 2 rebotes</p>
       <p><strong style="color:#83bfff">FUZIL</strong>24 tiros automáticos</p>
       <p><strong style="color:#ffba6a">REVÓLVER</strong>58 de dano por tiro</p>
-      <p><strong style="color:#bafa76">BESTA</strong>atravessa até 3 alvos</p>
+      <p><strong style="color:#bafa76">BESTA</strong>acerta até 3 alvos em linha</p>
       <p><strong style="color:#ff7587">GÊMEAS</strong>dois tiros por vez</p>
       <p><strong style="color:#58f5ff">PLASMA</strong>2 alvos e 3 rebotes</p>
+      <p><strong style="color:#ff5fa2">CHINELO</strong>o da mãe: quica 3 vezes</p>
+      <p><strong style="color:#ff7a1a">LANÇA-CHAMAS</strong>jato curto, até 3 alvos</p>
+      <p><strong style="color:#9bd34a">LANÇA-GRANADAS</strong>explode no impacto</p>
+      <p><strong style="color:#4fc3ff">BEXIGA</strong>empurra e deixa poça</p>
+      <h2 style="margin-top:12px">LÂMINAS (trocam a faca)</h2>
+      <p><strong style="color:#c98a4b">CHICOTE</strong>alcance longo e estreito</p>
+      <p><strong style="color:#ff8a1e">MOTOSSERRA</strong>segure F para cortar</p>
+      <p><strong style="color:#b8d4ff">ESPADA LONGA</strong>70 de dano, golpe largo</p>
     </div>
     </section>
     <div class="ctrl">
@@ -151,14 +159,14 @@
       <b>ESPAÇO</b> pular — esquiva das balas<br>
       <b>SHIFT</b> em movimento — arrancada a cada 3s<br>
       <b>G</b> granada • abre passagens por 15s<br>
-      <b>F</b> ou <b>botão do meio</b> faca — 50 de dano de perto<br>
-      <b>R</b> recarregar &nbsp; <b>TAB</b> placar &nbsp; <b>ESC</b> menu • <b>M</b> minimapa<br>
-      <b>1</b> GG &nbsp; <b>2</b> risada &nbsp; <b>3</b> provocar &nbsp; <b>4</b> dancinha<br>
+      <b>F</b> ou <b>botão do meio</b> faca (ou a lâmina da caixa) — 50 de dano de perto<br>
+      <b>R</b> recarregar &nbsp; <b>TAB</b> placar &nbsp; <b>ESC</b> menu • <b>M</b> minimapa • <b>N</b> sem som<br>
+      <b>T</b> roda de emotes (segure e aponte) • <b>1</b> a <b>9</b> emotes rápidos<br>
       Partida: depende do modo escolhido na sala • no fim, vote no próximo mapa (teclas numéricas ou clique)
       <hr style="border:1px solid #39334c">
       <b>E</b> pegar caixa ou arma no chão<br>
       <b>Q</b> alternar entre pistola e arma especial<br>
-      <p>Guarde uma arma especial por vez. Quando a munição acabar, você volta à pistola. Ao morrer, deixa a arma no chão por 10s.</p>
+      <p>Guarde uma arma especial por vez. Quando a munição acabar, você volta à pistola. A lâmina da caixa substitui a faca até gastar os usos. Ao morrer, deixa a arma e a lâmina no chão por 10s.</p>
       <hr style="border:1px solid #39334c">
       <strong style="color:#62fdb1">+ Cura</strong> até 40 de vida ao passar<br>
       <strong style="color:#ffcd50">⚡ Raio central</strong> tiro rápido por 6 segundos<br>

@@ -305,3 +305,18 @@ test('perfil na tela inicial: estatísticas do nome e Hall da Vergonha', async (
   assert.ok(b.document.getElementById('perfil').innerHTML.includes('Nenhuma partida de <b>Zé</b>'));
   semErros(b);
 });
+
+// A tela inicial lista todas as armas e lâminas da caixa, com a cor do jogo, e conta mapas, modos e armas certo.
+test('tela inicial de acordo com o jogo: contagem, armas e lâminas da caixa, teclas', () => {
+  const html = require('fs').readFileSync(require('path').join(__dirname, 'public', 'index.html'), 'utf8');
+  const login = html.slice(html.indexOf('<div id="login">'), html.indexOf('<dialog id="rooms"'));
+  const sub = /<div class="sub">([^<]+)<\/div>/.exec(login)[1];
+  assert.ok(sub.includes(`${G.MAPS.length} mapas`), sub);
+  assert.ok(sub.includes(`${G.MODES.length} modos`), sub);
+  assert.ok(sub.includes(`${G.GUNS.length} armas e ${G.BLADES.length - 1} lâminas`), sub);
+  const arsenal = login.slice(login.indexOf('class="arsenal"'), login.indexOf('</div>', login.indexOf('class="arsenal"')));
+  for (const w of [...G.GUNS.slice(1), ...G.BLADES.slice(1)])
+    assert.ok(arsenal.includes(`<strong style="color:${w.color}">${w.name}</strong>`), `falta ${w.name} (${w.color}) nos suprimentos`);
+  for (const k of ['W A S D', 'ESPAÇO', 'SHIFT', 'G', 'F', 'R', 'TAB', 'ESC', 'M', 'N', 'T', 'E', 'Q'])
+    assert.ok(login.includes(`<b>${k}</b>`), `tecla ${k} fora dos controles`);
+});
