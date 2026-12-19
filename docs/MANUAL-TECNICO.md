@@ -187,7 +187,7 @@ Cada mapa é montado por `place(name, theme, {blocks, props, lanes, ...pontos})`
 - `props`: objetos `[x, y, w, h, tipo]`. Bloqueiam como parede e o cliente desenha cada um inteiro (`temas.js`). Se uma granada abrir qualquer tile do objeto, ele some do desenho até reconstruir.
 - `mirror(lista)` copia a metade esquerda para a direita, para os dois lados ficarem iguais.
 - Os nascimentos são fixos (`SPAWNS`, 5 de cada lado); `place` recusa obstáculo em cima de um nascimento.
-- `theme` escolhe o desenho; `sea` (Praia) diz até que linha o chão é mar raso.
+- `theme` escolhe o desenho; `sea` (Praia) diz até que linha o chão é mar raso. **Tema novo precisa de um tipo de chão em `SURFACE` (`som.js`)** para os passos; o `som.test.js` falha se faltar.
 
 | Campo | Regra |
 |---|---|
@@ -256,7 +256,7 @@ No **treino** (sozinho com o bot), `practice = true`: vale sempre "todos contra 
 - **Empurrão e poças** ficam no `C.step` (como o clima): `kx, ky` somam ao movimento e caem rápido; dentro de `C.puddles` a aceleração escorrega. A arrancada é reconhecida pela recarga armada no passo (`dc === DASH_CD`), não pela distância.
 - **Lâminas** ficam em `C.BLADES`, e a faca é o índice 0 (`C.KNIFE`). Cada uma tem `damage, reach, arc, cd, anim`; as da caixa têm também `uses`, e a motosserra tem `hold`, para o cliente mandar `KNIFE` enquanto F estiver apertado. O jogador guarda `blade`/`bladeUses`; `stab()` usa a lâmina atual e gasta 1 uso por golpe.
 - **Caixas** (`arsenal.js`): o saco sorteia todas as armas especiais e as lâminas antes de repetir. Lâmina usa índice negativo no item, e `C.itemOf` resolve os dois casos. Pegar lâmina troca só a faca; morrer derruba a arma especial e a lâmina.
-- **Cliente** (`game.js`): desenho na mão (`drawPlayer`), projétil (`drawBullet`), golpe (`drawSlash`), lâmina nas costas (`drawBackBlade`), som do tiro (`audio.js → sfxShot`) e sons de ação (`action.js`).
+- **Cliente** (`game.js`): desenho na mão (`drawPlayer`), projétil (`drawBullet`), golpe (`drawSlash`), lâmina nas costas (`drawBackBlade`), som do tiro (`audio.js → sfxShot` → `Som.SHOT[arma]`) e sons de ação (`action.js` → `Som.CUES`). **Arma nova precisa de uma receita no fim de `SHOT` e de um ganho no fim de `GUN_GAIN` (`som.js`)**; o `som.test.js` falha se faltar.
 
 ## 6. Personagens (skins)
 
@@ -291,6 +291,18 @@ No **treino** (sozinho com o bot), `practice = true`: vale sempre "todos contra 
 - **Impactos (`impacto.js`):** bala na parede = faíscas + lascas na cor do entulho do lugar (`Cenario.dust`) + fio de fumaça; escudo = TONG! + faíscas azuis; chinelada = PLAFT!; facada = faíscas brancas; explosão = fumaça escura, fogo, faíscas e lascas; parede abrindo = lascas e poeira; caixa pousando = poeira; tiro = baforada no cano. Limpos no `matchstart`.
 - **HUD:** os espaços de baixo usam `Hud.panel` + ícone + `Hud.bar` (a vida tem rastro do dano que encolhe devagar); os **textos não mudaram** (os testes leem `fillText`). Acima do primeiro espaço fica o cartão com o desenho da arma na mão. A escala dos sprites no HUD passa por `crisp(s)` para cada subpixel cair num número inteiro de pixels da tela. Feed de abates: moldura (destacada quando envolve você) e o desenho da arma no lugar do `[tag]`. Barra de vida sobre a cabeça, painel do topo, pílulas, placar (TAB), minimapa (topo das paredes iluminado, você pulsando), roda de emotes, aviso de conquista (com o emblema) e prêmios do vexame no resultado (com o emblema) usam as mesmas molduras. Sem `hud.js`/`arsenal.js` tudo volta ao desenho antigo.
 - **Tela inicial:** CSS em pixel art (contorno `#0a0712`, luz em cima/esquerda com `box-shadow` em camadas, botões em três tons), um mapa sorteado com as sombras da Etapa 2 ao fundo (`#homebg`, passeio lento desligado com `prefers-reduced-motion`), armas desenhadas na lista de suprimentos, emblemas nas conquistas do perfil (bloqueadas em cinza), nos vexames e no Hall da Vergonha.
+
+### 6.2 Sons (`som.js`)
+
+Tudo é sintetizado com Web Audio na hora, sem arquivos de áudio. Só `audio.js` cria o `AudioContext`; `som.js` recebe o contexto (`Som.play(nome, opções, ac)`) ou usa `AudioJogo.context`.
+
+- **Caminho do som:** cada som passa por `chan` (filtro de distância → volume → `StereoPanner`) e entra num compressor no fim (`bus`), que vai para `Painel.output(ac)` (volume e mudo do painel). Uma parte vai também para um eco curto (convolver com resposta gerada na hora). Ruídos, curvas e ondas ficam em cache por contexto.
+- **Opções de `Som.play`:** `vol` (0–1), `pan` (−1 esquerda, 1 direita), `far` (0 perto, 1 longe: abaixa e abafa), `delay` (s) e campos próprios de alguns sons (`gun`, `kill`, `surface`, `last`, `hat`, `n`, `empate`).
+- **Tabelas:** `SHOT` (um tiro por arma, mesmo índice de `C.GUNS`), `SURFACE` (tema do mapa → `terra`, `areia`, `pedra` ou `grama`, para os passos), `CUES` (`nome: [função, quanto vai para o eco]`), `GAIN` e `GUN_GAIN` (ganho de cada som, calibrado para ficar no nível da explosão da granada).
+- **Som novo:** acrescente em `CUES` (e em `GAIN` se precisar), chame com `Som.play('nome', {...})` ou `actionSound(ac, 'nome', pan, vol)` e coloque um botão em `sons.html`. O `som.test.js` confere que todo nome pedido no código existe.
+- **`Som.tone`:** substitui os bipes antigos (`FX`, tutorial, chapéu, caos, emotes) com o mesmo jeito de chamar, mas timbre suave (onda quadrada vira pulso filtrado, triângulo ganha uma oitava).
+- **Granada mantida de propósito:** a granada armada (`armed` em `action.js`) e a explosão (`noise` + `tone` crus em `game.js`) continuam com o som antigo. O teste garante isso.
+- **Mesa de som:** `/sons.html` tem um botão para cada som, com volume, distância e lado.
 
 ## 7. Outras chaves de `localStorage`/`sessionStorage`
 
@@ -369,7 +381,7 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 
 ### Globais do cliente
 
-Os scripts são clássicos (sem módulos). `const Painel`, `const Temas` etc. no topo de um arquivo ficam visíveis pelo nome nos outros arquivos, mas **não** viram `window.Painel`. Para testar se existem, use `typeof Painel !== 'undefined'`. O que precisa estar em `window` é atribuído de propósito (`window.FX`, `window.GAME`, `window.HD2D`, `window.SKINS`, `window.Arsenal`, `window.Impacto`, `window.Hud`, `window.Killcam`, `window.Tutorial`, `window.Perfil`, `window.NET`).
+Os scripts são clássicos (sem módulos). `const Painel`, `const Temas` etc. no topo de um arquivo ficam visíveis pelo nome nos outros arquivos, mas **não** viram `window.Painel`. Para testar se existem, use `typeof Painel !== 'undefined'`. O que precisa estar em `window` é atribuído de propósito (`window.FX`, `window.GAME`, `window.HD2D`, `window.SKINS`, `window.Arsenal`, `window.Impacto`, `window.Hud`, `window.Som`, `window.Killcam`, `window.Tutorial`, `window.Perfil`, `window.NET`).
 
 ### Navegador falso
 
@@ -384,7 +396,8 @@ Os testes não veem a tela. Depois de `node salas.js testar`, abra http://127.0.
 3. Armas novas na mão (pegar de caixa): som, desenho do tiro e do golpe, quebra da lâmina.
 4. Tela pequena (janela estreita) e tela cheia: HUD sem sobreposição.
 5. Recarregar a aba no meio da partida: volta para a mesma sala sem boneco duplicado.
-6. Console do navegador sem erros. No servidor, nenhuma linha `[erro no navegador ...]`.
+6. Sons: abra http://127.0.0.1:37300/sons.html e toque os sons novos ou alterados ao lado dos vizinhos (volume parecido, sem estalo), também com distância e lado.
+7. Console do navegador sem erros. No servidor, nenhuma linha `[erro no navegador ...]`.
 
 ## 10. Limitações conhecidas
 
