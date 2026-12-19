@@ -86,6 +86,13 @@ const Som = (() => {
   }
   function voices(ac, out, t0) {
     const R = res(ac);
+    // tremolo em série, antes do envelope: o ganho oscila entre 1-am e 1 e o envelope continua mandando no fim
+    function trem(head, am, rate, t, dur, stop) {
+      const g = ac.createGain(), l = ac.createOscillator(), d = ac.createGain();
+      g.gain.value = 1 - am / 2; d.gain.value = am / 2; l.frequency.value = rate;
+      l.connect(d).connect(g.gain); stop.push(l);
+      head.connect(g); return g;
+    }
     // oscilador: tipo ('sine', 'triangle', 'sawtooth', 'square', 'pulse25', 'pulse12'), glissando f0 -> f1,
     // lp = filtro passa-baixa (fixo ou varrendo lp -> lp1), vib = vibrato (Hz de desvio), am = tremolo
     function osc(dt, { type = 'sine', f0, f1 = f0, dur, vol, a = 0.004, hold = 0, lp = 0, lp1 = 0, q = 0.7, vib = 0, vibRate = 6, vibDelay = 0, detune = 0, am = 0, amRate = 20 }) {
@@ -102,16 +109,13 @@ const Som = (() => {
         if (lp1) f.frequency.exponentialRampToValueAtTime(lp1, t + dur);
         head.connect(f); head = f;
       }
-      head.connect(env).connect(out);
       const stop = [o];
+      if (am) head = trem(head, am, amRate, t, dur, stop);
+      head.connect(env).connect(out);
       if (vib) {
         const l = ac.createOscillator(), d = ac.createGain(); l.frequency.value = vibRate;
         d.gain.setValueAtTime(0, t); d.gain.linearRampToValueAtTime(vib, t + vibDelay + 0.05);
         l.connect(d).connect(o.frequency); stop.push(l);
-      }
-      if (am) {
-        const l = ac.createOscillator(), d = ac.createGain(); l.frequency.value = amRate; d.gain.value = vol * am;
-        l.connect(d).connect(env.gain); stop.push(l);
       }
       for (const s of stop) { s.start(t); s.stop(t + dur + 0.05); }
     }
@@ -130,13 +134,12 @@ const Som = (() => {
         const sh = ac.createWaveShaper(); sh.curve = R.curve;
         head.connect(pre).connect(sh); head = sh;
       }
+      const lfo = [];
+      if (am) head = trem(head, am, amRate, t, dur, lfo);
       head.connect(env).connect(out);
       const off = Math.random() * 1.2;
       s.start(t, off, dur + 0.05);
-      if (am) {
-        const l = ac.createOscillator(), d = ac.createGain(); l.frequency.value = amRate; d.gain.value = vol * am;
-        l.connect(d).connect(env.gain); l.start(t); l.stop(t + dur + 0.05);
-      }
+      for (const l of lfo) { l.start(t); l.stop(t + dur + 0.05); }
     }
     // corda dedilhada (Karplus-Strong): besta, notas de "violão"
     function pluck(dt, { f, dur, vol, bright = 0.5 }) {
@@ -308,9 +311,28 @@ const Som = (() => {
     sword: 2, broke: 1.8, plaft: 2.2, equipar: 1.7, raio: 1.7, splash: 2.2, cura: 1.4, escudo: 1.3, roda: 2, contagem: 1.5,
     'bandeira-pega': 1.5, 'bandeira-volta': 1.5, 'bandeira-captura': 1.3, 'rodada-go': 1.3, 'rodada-fim': 1.4, fanfarra: 1.4, conquista: 1.3, vitoria: 1.2, boing: 1.4, bloop: 1.5 };
   const GUN_GAIN = [2, 1.1, 2.6, 1.3, 2, 1.8, 1, 0.75, 1.35, 2.1, 3, 1, 1.5, 2.2];
+  // limitador de vozes: com 8 jogadores de SMG ou lança-chamas o áudio sozinho pesaria quase um núcleo.
+  // Sons de longe (far > 0) do mesmo tipo tocam no máximo a cada FAR_GAP s, e há teto de vozes ao mesmo tempo
+  // (quem está longe perde primeiro). Som cortado devolve true: foi tratado, não precisa do som antigo.
+  const FAR_GAP = 0.06, MAX_FAR = 20, MAX_ALL = 36, VOICE_LEN = 0.35;
+  const busy = new WeakMap();
+  function admit(ac, name, o) {
+    let st = busy.get(ac);
+    if (!st) busy.set(ac, st = { ends: [], last: new Map() });
+    const at = ac.currentTime + (o.delay || 0);
+    st.ends = st.ends.filter(e => e > at);
+    if ((o.far || 0) > 0) {
+      const key = name === 'tiro' ? 'tiro' + o.gun : name;
+      if (Math.abs(at - (st.last.get(key) ?? -9)) < FAR_GAP || st.ends.length >= MAX_FAR) return false;
+      st.last.set(key, at);
+    } else if (st.ends.length >= MAX_ALL) return false;
+    st.ends.push(at + VOICE_LEN);
+    return true;
+  }
   function play(name, o = {}, acIn) {
     const cue = CUES[name], ac = acIn || ctxNow();
     if (!cue || !ac) return false;
+    if (!admit(ac, name, o)) return true;
     try {
       const k = (GAIN[name] || 1) * (name === 'tiro' ? GUN_GAIN[o.gun] || 1 : 1);
       const out = chan(ac, { pan: o.pan || 0, vol: (o.vol === undefined ? 1 : o.vol) * k, far: o.far || 0, verb: cue[1] });

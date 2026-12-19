@@ -32,7 +32,7 @@ const Hud = (() => {
     ctx.restore();
   }
   // barra: calha funda + preenchimento com luz em cima e sombra embaixo; segs = marcas; ghost = rastro claro
-  function bar(ctx, x, y, w, h, frac, color, { ghost = null, segs = 0, t = 0 } = {}) {
+  function bar(ctx, x, y, w, h, frac, color, { ghost = null, segs = 0, t = null } = {}) {
     const c = HD.hex2rgb(color), u = 1 / SUB;
     frac = Math.max(0, Math.min(1, frac || 0));
     ctx.fillStyle = OUT; ctx.fillRect(x, y, w, h);
@@ -46,7 +46,7 @@ const Hud = (() => {
       ctx.fillStyle = rgb(c); ctx.fillRect(x + u, y + u, fw, h - 2 * u);
       ctx.fillStyle = rgb(HD.mix(c, HD.LIGHT, 0.45)); ctx.fillRect(x + u, y + u, fw, u);
       ctx.fillStyle = rgb(HD.mix(HD.mul(c, 0.7), HD.SHADE, 0.3)); ctx.fillRect(x + u, y + h - 2 * u, fw, u);
-      const gx = ((t * 0.4) % 1.6) * iw;                 // reflexo correndo de vez em quando
+      const gx = t === null ? Infinity : ((t * 0.4) % 1.6) * iw;   // reflexo correndo de vez em quando (só com t)
       if (gx < fw - u) { ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(x + u + Math.round(gx * SUB) / SUB, y + u, u, h - 2 * u); }
     }
     if (segs > 1) {

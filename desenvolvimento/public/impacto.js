@@ -45,6 +45,29 @@ const Impacto = (() => {
       ctx.fillRect(q(x - hw), q(y + dy), Math.max(1 / 3, q(x + hw) - q(x - hw)), 1 / 3);
     }
   }
+  // o mesmo círculo pré-desenhado (3x, cor cheia) e reaproveitado com globalAlpha: uma baforada grande
+  // custava ~125 fillRect por quadro; agora é um drawImage. Sem document (Node) cai no disc() direto.
+  const discs = new Map();
+  function blob(ctx, x, y, r, col, a) {
+    const rq = Math.max(1, Math.round(r * 3));
+    if (typeof document === 'undefined' || rq > 90) {
+      ctx.fillStyle = `rgba(${col},${a.toFixed(3)})`; disc(ctx, x, y, r); return;
+    }
+    const key = col + '|' + rq;
+    let c = discs.get(key);
+    if (!c) {
+      if (discs.size > 600) discs.clear();
+      const R = rq / 3, sz = rq * 2 + 4;
+      c = document.createElement('canvas'); c.width = c.height = sz;
+      const g = c.getContext('2d'); g.scale(3, 3); g.fillStyle = `rgb(${col})`;
+      disc(g, sz / 6, sz / 6, R);
+      discs.set(key, c);
+    }
+    const prevA = ctx.globalAlpha, prevS = ctx.imageSmoothingEnabled;
+    ctx.globalAlpha = prevA * a; ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(c, q(x) - c.width / 6, q(y) - c.height / 6, c.width / 3, c.height / 3);
+    ctx.globalAlpha = prevA; ctx.imageSmoothingEnabled = prevS;
+  }
   // texto de quadrinho: contorno grosso escuro na cor do texto, metade de cima mais clara, estrela atrás
   function comic(ctx, w) {
     const age = w.max - w.life, pop = age < 0.1 ? 1.7 - age / 0.1 * 0.7 : 1, fade = Math.min(1, w.life / 0.25);
@@ -81,9 +104,8 @@ const Impacto = (() => {
       const f = 1 - s.life / s.max;
       s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= 0.96; s.vy *= 0.97;
       const r = s.r + s.grow * f, a = Math.min(1, s.life * 3) * (0.5 - f * 0.3);
-      const [cr, cg, cb] = s.col.split(',').map(Number);
-      ctx.fillStyle = `rgba(${cr},${cg},${cb},${a.toFixed(3)})`; disc(ctx, s.x, s.y, r);
-      ctx.fillStyle = `rgba(255,240,220,${(a * (s.dark ? 0.15 : 0.35)).toFixed(3)})`; disc(ctx, s.x - r * 0.3, s.y - r * 0.35, r * 0.55);   // lado da luz
+      blob(ctx, s.x, s.y, r, s.col, a);
+      blob(ctx, s.x - r * 0.3, s.y - r * 0.35, r * 0.55, '255,240,220', a * (s.dark ? 0.15 : 0.35));   // lado da luz
     }
     // lascas: caem com gravidade, quicam uma vez e somem
     for (let i = bits.length - 1; i >= 0; i--) {

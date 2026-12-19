@@ -6,8 +6,9 @@ const fs = require('fs');
 const path = require('path');
 
 // AudioContext falso: registra os nós criados; qualquer propriedade/método vira outro objeto falso
-function fakeAudio() {
+function fakeAudio({ clock = true } = {}) {
   const made = [];
+  let now = 0;   // com clock, cada leitura avança 1 s: os sons não se acumulam e o limitador de vozes não corta
   const any = () => {
     const f = function () {};
     return new Proxy(f, {
@@ -16,7 +17,7 @@ function fakeAudio() {
       apply: () => any(),
     });
   };
-  const ac = new Proxy({ sampleRate: 8000, currentTime: 0, destination: any() }, {
+  const ac = new Proxy({ sampleRate: 8000, get currentTime() { return clock ? now++ : 0; }, destination: any() }, {
     get(t, k) {
       if (k in t) return t[k];
       if (k === 'createBuffer') return (ch, len) => ({ getChannelData: () => new Float32Array(Math.min(len, 4000)) });
@@ -63,4 +64,19 @@ test('todo som pedido pelo jogo existe; a granada (armada e explosão) continua 
   assert.ok(!Som.CUES.armed);
   assert.match(fs.readFileSync(path.join(dir, 'action.js'), 'utf8'), /cue !== 'armed'/);
   assert.match(fs.readFileSync(path.join(dir, 'game.js'), 'utf8'), /noise\(0\.5, 0\.65, 1300\); tone\(130, 32, 0\.36, 0\.24, 'triangle'\);/);
+});
+
+test('limitador de vozes: tiros de longe da mesma arma se espaçam, os de perto sempre tocam, e há teto', () => {
+  const { ac, made } = fakeAudio({ clock: false });
+  const built = () => made.filter(k => k === 'createStereoPanner').length;
+  for (let i = 0; i < 10; i++) assert.equal(Som.play('tiro', { gun: 2, far: 0.55 }, ac), true, 'cortado também conta como tratado');
+  assert.equal(built(), 1, 'dez tiros de SMG de longe no mesmo instante viram um');
+  Som.play('tiro', { gun: 11, far: 0.55 }, ac);
+  assert.equal(built(), 2, 'outra arma de longe toca');
+  Som.play('tiro', { gun: 2, far: 0.55, delay: 0.1 }, ac);
+  assert.equal(built(), 3, 'a mesma arma volta a tocar depois do intervalo');
+  for (let i = 0; i < 5; i++) Som.play('tiro', { gun: 2 }, ac);
+  assert.equal(built(), 8, 'o meu tiro (perto) sempre toca');
+  for (let i = 0; i < 100; i++) Som.play('dano', {}, ac);
+  assert.ok(built() < 60, `teto de vozes ao mesmo tempo (${built()})`);
 });

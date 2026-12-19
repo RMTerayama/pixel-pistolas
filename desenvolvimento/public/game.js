@@ -363,8 +363,8 @@ function onState(m) {
       feed.push({ ...e, life: 5 });
       if (e.slept) feed.push({ t: 'msg', text: `${e.victim} dormiu no ponto  zzz`, life: 5, color: '#bfd4ff' });
       if(feed.length>6) feed.splice(0,feed.length-6);
-      sfxKill(e.kid === myId && e.vid !== myId);
-      if (e.vid === myId && window.Som) Som.play('morte');
+      if (e.vid === myId && window.Som) Som.play('morte');      // morri: só o som da morte
+      else sfxKill(e.kid === myId);
     } else if (e.t === 'msg') {
       feed.push({ t: 'msg', text: e.text, life: 4 });
     } else if (e.t === 'flag') {
@@ -874,7 +874,7 @@ function drawSlash(px, py, a, s, p) {
     }
     ctx.save(); ctx.translate(px, py); ctx.rotate(a);
     ctx.fillStyle = skin; ctx.fillRect(3, -1, 3, 2);
-    if (window.Arsenal) Arsenal.blade(ctx, 'chicote', 4);
+    if (window.Arsenal) Arsenal.blade(ctx, 'chicote', 4, Math.cos(a) < 0);
     else { ctx.fillStyle = '#5a3a22'; ctx.fillRect(5, -1, 4, 2); }
     ctx.restore();
     return;
@@ -882,7 +882,7 @@ function drawSlash(px, py, a, s, p) {
   if (w === 2) {                                     // motosserra
     const j = Math.random() < 0.5 ? 1 : 0;
     ctx.save(); ctx.translate(px, py + j * 0.5); ctx.rotate(a + (Math.random() - 0.5) * 0.08);
-    drawSaw(3);
+    drawSaw(3, Math.cos(a) < 0);
     ctx.restore();
     return;
   }
@@ -905,8 +905,8 @@ function drawSlash(px, py, a, s, p) {
   // braço + lâmina
   ctx.save(); ctx.translate(px, py); ctx.rotate(swing);
   ctx.fillStyle = skin; ctx.fillRect(3, -1, 3, 2);
-  if (sword) drawSword(5);
-  else if (window.Arsenal) Arsenal.blade(ctx, 'faca', 6);
+  if (sword) drawSword(5, Math.cos(swing) < 0);
+  else if (window.Arsenal) Arsenal.blade(ctx, 'faca', 6, Math.cos(swing) < 0);
   else {
     ctx.fillStyle = '#5a3a22'; ctx.fillRect(6, -1, 3, 2);         // cabo
     ctx.fillStyle = '#2b2b33'; ctx.fillRect(9, -2, 1, 4);         // guarda
@@ -917,8 +917,8 @@ function drawSlash(px, py, a, s, p) {
   ctx.restore();
 }
 // espada longa deitada no eixo x a partir de x0 (cabo, guarda dourada, lâmina comprida)
-function drawSword(x0) {
-  if (window.Arsenal) return Arsenal.blade(ctx, 'espada', x0);
+function drawSword(x0, flip = false) {
+  if (window.Arsenal) return Arsenal.blade(ctx, 'espada', x0, flip);
   ctx.fillStyle = '#3b2a4a'; ctx.fillRect(x0, -1, 4, 2);
   ctx.fillStyle = '#e6b84a'; ctx.fillRect(x0 + 4, -3, 2, 6);
   ctx.fillStyle = '#7f93b3'; ctx.fillRect(x0 + 6, -1, 22, 3);
@@ -926,8 +926,8 @@ function drawSword(x0) {
   ctx.fillStyle = '#b8d4ff'; ctx.fillRect(x0 + 28, 0, 1, 1);
 }
 // motosserra deitada no eixo x a partir de x0 (motor laranja, sabre com corrente correndo)
-function drawSaw(x0) {
-  if (window.Arsenal) return Arsenal.blade(ctx, 'serra', x0);
+function drawSaw(x0, flip = false) {
+  if (window.Arsenal) return Arsenal.blade(ctx, 'serra', x0, flip);
   ctx.fillStyle = '#2a1a0c'; ctx.fillRect(x0, -3, 8, 6);
   ctx.fillStyle = '#ff8a1e'; ctx.fillRect(x0 + 1, -2, 6, 4);
   ctx.fillStyle = '#ffd08a'; ctx.fillRect(x0 + 1, -2, 6, 1);
