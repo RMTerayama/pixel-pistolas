@@ -111,7 +111,7 @@ As caixas também trazem **lâminas**, que **substituem a faca** (tecla **F**) s
 
 No diálogo **Criar sala**, escolha:
 
-- **Nome da sala**, que aparece na lista para os amigos;
+- **Nome da sala**, que aparece na lista para os amigos (em branco, vira "Sala de <seu nome>");
 - **Mapa inicial** (os próximos são votados no fim de cada partida: a votação mostra até 6 mapas sorteados, nunca o atual, deixando por último os que saíram há pouco, e o cartão SURPRESA);
 - **Modo de jogo**;
 - **Modificadores**, que podem ser combinados.

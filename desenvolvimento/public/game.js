@@ -559,6 +559,14 @@ function myRenderPos() {
   const p = latest.p.find(p => p.id === myId);
   return p ? { x: p.x, y: p.y } : { x: W / 2, y: H / 2 };
 }
+// HUD por cima do próprio boneco (nasceu num canto): o texto fica transparente para não esconder o jogador
+function hudFade(x0, y0, x1, y1) {
+  if (!connected || !meLatest()) return 1;
+  const me = myRenderPos(), hx = v => (v * VIEW.k + VIEW.ox - VIEW.hx) / VIEW.hk, hy = v => (v * VIEW.k + VIEW.oy - VIEW.hy) / VIEW.hk;
+  const l = hx(me.x - 8), r = hx(me.x + 8), t = hy(me.y - 24), b = hy(me.y + 5);
+  return r > x0 && l < x1 && b > y0 && t < y1 ? 0.3 : 1;
+}
+window.hudFade = hudFade;            // a caixa da Faísca (tutorial.js) usa também
 function meLatest() { return latest.p.find(p => p.id === myId); }
 // ganchos da camada visual (visuals.js) — um erro lá nunca derruba o jogo
 // câmera de abate (killcam.js) e tutorial (tutorial.js): um erro neles também não derruba o jogo
@@ -1337,6 +1345,8 @@ function drawHUD(dt) {
     slot(481, 80, 'PULO', m.jc ? clock(m.jc) : 'OK', '#caa0ff', 1 - m.jc / G.JUMP_COOLDOWN, 'pulo');
     slot(562, 78, 'PING', Math.round(pingShown) + 'ms', pingShown < 90 ? '#a0b9da' : '#ff887a', 1, 'sinal');
     // cartão da arma na mão (sprite HD-2D) acima do primeiro espaço
+    const fadeL = hudFade(0, H - 50, 150, H - 15), fadeR = hudFade(W - 130, H - 54, W, H - 15);
+    ctx.globalAlpha = fadeL;
     if (window.Hud && window.Arsenal && m.al) {
       const art = m.kf ? 'faca' : (m.gun || 0), sc = crisp(1.5), aw = Arsenal.widthOf(art, sc), cw = Math.max(30, Math.ceil(aw) + 10), ch = 17;
       Hud.panel(ctx, 1, H - 19 - ch, cw, ch, { accent: m.kf ? '#c9d3df' : gun.color, alpha: 0.88 });
@@ -1344,6 +1354,7 @@ function drawHUD(dt) {
     }
     // ícone à esquerda de um texto alinhado à direita
     const tagIcon = (s, y, ic) => { if (!window.Hud) return; ctx.font = 'bold 8px "Courier New", monospace'; Hud.icon(ctx, ic, W - 8 - ctx.measureText(s).width - 7, y - 3, 1); };
+    ctx.globalAlpha = fadeR;
     if (m.al) {
       const blade = G.BLADES[m.bl || 0];
       const s = `[F] ${blade.name}${m.bl ? ' ' + m.bu : ''} ` + (m.kn > 0.15 ? clock(m.kn) : 'OK');
@@ -1352,10 +1363,12 @@ function drawHUD(dt) {
     }
     if (m.al) { tagIcon('[T] EMOTES', H - 32, 'emote'); txt('[T] EMOTES', W - 8, H - 32, '#9a93ad', 'right'); }
     if (Painel.prefs.mute) { tagIcon('SEM SOM (N)', H - 44, 'som'); txt('SEM SOM (N)', W - 8, H - 44, '#ff887a', 'right'); }
+    ctx.globalAlpha = fadeL;
     if (m.special) {
       const art = window.Arsenal && window.Hud && m.al ? Math.max(30, Math.ceil(Arsenal.widthOf(m.kf ? 'faca' : (m.gun || 0), crisp(1.5))) + 10) + 6 : 8;
       txt('[Q] ' + G.GUNS[m.gun ? 0 : m.special].name, art, H - 21, '#fff');
     }
+    ctx.globalAlpha = 1;
     if (window.Hud) Hud.panel(ctx, 78, -1, 370, 15);
     else { ctx.fillStyle = '#0a1020ef'; ctx.fillRect(78, 0, 370, 15); }
     txt('ABATES ' + m.k + '    MORTES ' + m.d, 86, 10, '#ffdf88');

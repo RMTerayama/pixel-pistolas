@@ -56,6 +56,7 @@ function roomMenu(enter, exit) {
     el('browseRooms').hidden = create;
     if (!dialog.open) {
       nick.value = el('name').value;
+      roomHint();
       dialog.showModal();
     }
     if (!create) {
@@ -114,7 +115,11 @@ function roomMenu(enter, exit) {
     enter(name, choice);
   }
   el('form').onsubmit = e => { e.preventDefault(); open(true); };
-  el('createRoom').onsubmit = e => { e.preventDefault(); select({ mode: 'create', name: el('roomName').value, game: chosenGame() }); };
+  // nome da sala em branco = "Sala de <seu nome>" (quem chega pela primeira vez não precisa inventar um)
+  const autoRoom = () => { const n = nick.value.trim(); return n ? ('Sala de ' + n).slice(0, 24) : ''; };
+  const roomHint = () => { el('roomName').placeholder = autoRoom() || 'Ex. Turma da tarde'; };
+  nick.addEventListener('input', roomHint);
+  el('createRoom').onsubmit = e => { e.preventDefault(); select({ mode: 'create', name: el('roomName').value.trim() || autoRoom(), game: chosenGame() }); };
   el('browse').onclick = () => open(false);
   el('refresh').onclick = refresh;
   el('newRoom').onclick = () => open(true);

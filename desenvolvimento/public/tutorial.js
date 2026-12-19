@@ -106,6 +106,8 @@
     ctx.font = 'bold 8px "Courier New", monospace';
     const lines = wrap(ctx, msg, w - 44);
     const h = 26 + lines.length * 10 + (progress ? 12 : 0);
+    ctx.save();
+    if (window.hudFade) ctx.globalAlpha = window.hudFade(x, y, x + w, y + h);
     ctx.fillStyle = 'rgba(13,11,20,.88)'; ctx.fillRect(x, y, w, h);
     ctx.fillStyle = '#ff9a3d'; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y, 1, h);
     // rostinho da Faísca (o mesmo visual do bot)
@@ -125,6 +127,7 @@
       }
       text(ctx, '[Enter] pular', x + w - 6, y + h - 5, '#7d7596', 7, 'right');
     }
+    ctx.restore();
   }
 
   addEventListener('keydown', e => {
