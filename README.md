@@ -194,6 +194,8 @@ Todos têm 40 × 24 tiles e são lugares temáticos, com cenário e bichos próp
 
 Os seis primeiros são espelhados: o lado vermelho (esquerda) é igual ao azul (direita).
 
+O cenário segue o mesmo estilo **HD-2D** dos personagens: cada lugar tem a sua luz (sol de tarde no Velho Oeste, sol a pino na Praia, lua no Cemitério, pôr do sol com sombras compridas na Cidade), paredes e objetos projetam sombra no chão e ganham luz no topo. Na Praia, quem anda no mar raso aparece refletido na água, com ondinhas e espuma. No Cemitério, as velas dos túmulos e os postes iluminam a noite. Curas, raio, caixas de suprimento (com paraquedas listrado), granadas e bichos têm sombra própria. Na **Queda de energia**, cada jogador acende uma lanterna para onde mira e as luzes de emergência piscam em vermelho.
+
 Elementos de todo mapa:
 
 - **Nascimentos:** pelo menos 4 em cada metade.

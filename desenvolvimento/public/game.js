@@ -572,6 +572,7 @@ function paintMap(g) {                 // camadas do mapa (tiles, decoração e 
   }
   fx('decorateMap', g);
   Ambiente.build(g,G);
+  if (typeof Cenario !== 'undefined') Cenario.finish(g, G);   // HD-2D: sombras projetadas, luz nas paredes, grão do chão
 }
 function buildMap() {
   mapDirty = false; mapDirtyCells.clear();
@@ -946,6 +947,11 @@ function frame(now) {
   if(Painel.prefs.lightFx) { shake=0; if(particles.length>35) particles.splice(0,particles.length-35); }
   if (shake > 0) { ctx.translate(Math.round((Math.random() - .5) * shake), Math.round((Math.random() - .5) * shake)); shake = Math.max(0, shake - dt * 20); }
   ctx.drawImage(mapLayer, 0, 0, W, H);
+  if (typeof Cenario !== 'undefined') {             // água animada e reflexo de quem pisa nela (Praia)
+    const me = myRenderPos();
+    const onMap = view.players.map(p => p.id === myId && pred ? { ...p, x: me.x, y: me.y } : p);
+    Cenario.water(ctx, G, t, onMap, p => window.SKINS && SKINS.draw(ctx, p, Math.round(p.x), Math.round(p.y), { moving: p.mv, t, jz: 0, flip: Math.cos(p.a) < 0 }));
+  }
   Ambiente.fauna(ctx,G,view.players,t,dt);
   drawRubble(t);
   drawItems(t);
@@ -1042,18 +1048,11 @@ function drawThreats(dt) {
 }
 
 function drawRubble(t) {
+  if (typeof Cenario !== 'undefined') return Cenario.rubble(ctx, G, openings, t, txt);
   for (const [id, tenths] of openings) {
     const x = id % G.MAP_W * TILE, y = Math.floor(id / G.MAP_W) * TILE;
     ctx.fillStyle = '#18132366'; ctx.fillRect(x, y, TILE, TILE);
-    for (let i = 0; i < 6; i++) {
-      ctx.fillStyle = i % 2 ? '#827398' : '#554764';
-      ctx.fillRect(x + Math.floor(rnd(id, i) * 13), y + Math.floor(rnd(i, id) * 14), 3, 2);
-    }
-    if (tenths > 30) continue;
-    ctx.fillStyle = Math.sin(t * 12) > 0 ? '#ffbf5680' : '#ffbf5633';
-    const height = Math.round((30 - tenths) * 0.45);
-    ctx.fillRect(x + 1, y + 15 - height, 14, height);
-    txt(tenths ? Math.ceil(tenths / 10) : '!', x + 8, y + 11, '#ffe99a', 'center');
+    if (tenths <= 30) txt(tenths ? Math.ceil(tenths / 10) : '!', x + 8, y + 11, '#ffe99a', 'center');
   }
 }
 
@@ -1064,11 +1063,16 @@ function drawDrops(t) {
     const near = !fall && me?.al && Math.hypot(me.x - x, me.y - y) <= G.TAKE_RADIUS;
     ctx.save();
     ctx.translate(x, y);
-    ctx.fillStyle = '#0a071899'; ctx.fillRect(-10, 4, 20, 4);
+    const hd = typeof Cenario !== 'undefined' && !used;
+    if (!hd) { ctx.fillStyle = '#0a071899'; ctx.fillRect(-10, 4, 20, 4); }
     ctx.strokeStyle = gun.color;
     ctx.beginPath(); ctx.arc(0, 0, fall ? 15 + 2 * Math.sin(t * 9) : 12, 0, Math.PI * 2);
     ctx.setLineDash([4, 4]); ctx.lineDashOffset = t * 10; ctx.stroke(); ctx.setLineDash([]);
-    if (fall) {
+    if (hd && (life > 3 || Math.sin(t * 15) > 0 || fall)) {   // caixa de madeira e paraquedas HD-2D
+      if (fall) txt('↓ ' + Math.ceil(fall) + 's', 0, 4, '#fff', 'center');
+      Cenario.supply(ctx, 0, 0, gun.color, fall, G.DROP_TIME, t);
+    }
+    if (fall && !hd) {
       txt('↓ ' + Math.ceil(fall) + 's', 0, 4, '#fff', 'center');
       ctx.translate(Math.round(Math.sin(t * 4) * fall), -Math.round(66 * fall / G.DROP_TIME));
       ctx.strokeStyle = '#fbf2d5'; ctx.beginPath();
@@ -1078,7 +1082,7 @@ function drawDrops(t) {
       ctx.fillRect(-14, -21, 28, 6); ctx.fillRect(-11, -24, 22, 4); ctx.fillRect(-6, -26, 12, 3);
       ctx.fillStyle = '#fff5d8'; ctx.fillRect(-4, -25, 8, 10);
     }
-    if (life > 3 || Math.sin(t * 15) > 0) {
+    if (!hd && (life > 3 || Math.sin(t * 15) > 0)) {
       ctx.fillStyle = '#130e23'; ctx.fillRect(-9, -7, 18, 14);
       ctx.fillStyle = gun.color;
       if (used) {
@@ -1129,7 +1133,13 @@ function drawItems(t) {
     ctx.restore();
     }
   }
-  for (const [x, y, boost, cooldown] of latest.items || []) {
+  for (const it of latest.items || []) {
+    const [x, y, boost, cooldown] = it;
+    if (typeof Cenario !== 'undefined') {           // kit de cura e raio HD-2D (sombra, flutuação, brilho)
+      Cenario.item(ctx, it, t);
+      if (cooldown) txt(cooldown, x, y - 8, '#ced7d5', 'center');
+      continue;
+    }
     const color = boost ? '#ffcd50' : '#62fdb1';
     ctx.fillStyle = '#0d121dcc'; ctx.fillRect(x - 8, y - 6, 16, 14);
     ctx.fillStyle = cooldown ? '#536168' : color;
@@ -1162,7 +1172,8 @@ function drawItems(t) {
       const h = Math.round(fall / G.SKY * 150), k = 1 - fall / G.SKY;
       ctx.beginPath(); ctx.arc(0, 0, G.BLAST, 0, Math.PI * 2);
       ctx.strokeStyle = Math.floor(total * 8) % 2 ? '#ff7a3d' : '#ff493d'; ctx.setLineDash([2, 5]); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = `rgba(0,0,0,${0.15 + 0.3 * k})`; ctx.fillRect(-2 - Math.round(k * 3), -1, 4 + Math.round(k * 6), 3);
+      if (typeof Cenario !== 'undefined') Cenario.grenadeShadow(ctx, 0, -4, h * 0.25);
+      else { ctx.fillStyle = `rgba(0,0,0,${0.15 + 0.3 * k})`; ctx.fillRect(-2 - Math.round(k * 3), -1, 4 + Math.round(k * 6), 3); }
       ctx.fillStyle = '#121222'; ctx.fillRect(-3, -h - 3, 6, 6);
       ctx.fillStyle = '#ed5231'; ctx.fillRect(-2, -h - 2, 4, 4);
       ctx.fillStyle = '#fff'; ctx.fillRect(-1, -h - 6, 2, 2);
@@ -1170,6 +1181,7 @@ function drawItems(t) {
       continue;
     }
     const flash = Math.floor(fuse * 12) % 2;
+    if (typeof Cenario !== 'undefined') Cenario.grenadeShadow(ctx, 0, 0, 0);
     ctx.beginPath(); ctx.arc(0, 0, G.BLAST, 0, Math.PI * 2);
     ctx.fillStyle = fuse < 0.4 ? '#ff451d35' : '#ff451d12'; ctx.fill();
     ctx.strokeStyle = flash ? '#ffa353' : '#ff493d';

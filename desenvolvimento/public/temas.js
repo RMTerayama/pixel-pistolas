@@ -294,9 +294,17 @@ const Temas = (() => {
   T.cemetery = {
     floor(k, c) {
       const { x, y, i, j, n, row, col } = c;
-      if (row || col) {
-        k.r(n > .5 ? '#5a5448' : '#565044', x, y, 16, 16);
-        specks(k, x, y, i, j, ['#6d675a', '#47423a'], 6);
+      if (row || col) {                   // caminho de pedras irregulares (rejunte escuro, topo claro)
+        k.r('#3a362e', x, y, 16, 16);
+        for (let r = 0; r < 4; r++) for (let q = -1; q < 4; q++) {
+          const sx = x + q * 5 + (r % 2 ? 2 : 0) + Math.floor(noise(i * 4 + q, j * 4 + r) * 2), sy = y + r * 4;
+          const w = 4 + (noise(q + i, r + j) > .6 ? 1 : 0), c = noise(i + q * 3, j + r * 5);
+          const x0 = Math.max(x, sx), x1 = Math.min(x + 16, sx + w);
+          if (x1 - x0 < 1) continue;
+          k.r(c > .66 ? '#6a6456' : c > .33 ? '#615b4e' : '#575246', x0, sy, x1 - x0, 3);
+          k.r('#7a7464', x0, sy, x1 - x0, 1);
+          if (c > .85) k.r('#4f6b48', x0, sy + 2, 1, 1);           // musgo entre as pedras
+        }
         return;
       }
       k.r(n > .5 ? '#2c3f33' : '#29392f', x, y, 16, 16);
@@ -320,7 +328,10 @@ const Temas = (() => {
           k.r('#4f4d58', 3, 2, 10, 13); k.r('#8d8b96', 4, 2, 8, 9); k.r('#8d8b96', 5, 1, 6, 1); k.r('#a9a7b2', 4, 2, 8, 1);
           k.r('#6a6873', 4, 11, 8, 3); k.r('#5a5862', 7, 4, 2, 6); k.r('#5a5862', 5, 6, 6, 1);
         }
-        if (idx % 2) { k.r('#c9475a', 3, 14, 2, 1); k.r('#e8d77a', 12, 14, 1, 1); }
+        if (idx % 2) {                    // flores e uma vela acesa (a luz vem de GLOW.lapide)
+          k.r('#c9475a', 3, 14, 2, 1);
+          k.r('#ffd36b33', 11, 9, 3, 3); k.r('#e8e2c8', 12, 11, 1, 4); k.r('#ffd36b', 12, 10, 1, 1);
+        }
       },
       tumulo(k, W) {
         k.r('#00000045', 3, 5, W, 12);
@@ -542,14 +553,14 @@ const Temas = (() => {
 
   // Clima de cada lugar (visuals.js): cor e força da sombra geral, cor das luzes e das partículas no ar.
   const LOOK = {
-    west: { dark: 'rgba(70,28,8,0.18)', light: '255,170,90', mote: '235,200,140' },     // fim de tarde
+    west: { dark: 'rgba(70,28,8,0.18)', light: '255,170,90', mote: '235,200,140', sun: '255,200,120' },     // fim de tarde
     station: { dark: 'rgba(12,14,34,0.26)', light: '255,214,140', mote: '225,225,235' },
     beach: { dark: 'rgba(0,40,70,0.05)', light: '255,236,170', mote: '255,255,255' },     // sol a pino
-    cemetery: { dark: 'rgba(4,6,26,0.78)', light: '255,180,80', mote: '170,255,140' },   // noite com vaga-lumes
+    cemetery: { dark: 'rgba(8,14,44,0.66)', light: '255,176,72', mote: '170,255,140' },  // noite de lua azulada, velas quentes e vaga-lumes
     port: { dark: 'rgba(10,22,44,0.28)', light: '255,220,150', mote: '210,220,232' },
     park: { dark: 'rgba(34,12,56,0.30)', light: '255,200,120', mote: '255,220,120' },    // anoitecer de parque
     farm: { dark: 'rgba(40,26,0,0.10)', light: '255,200,110', mote: '230,240,160' },
-    city: { dark: 'rgba(10,8,28,0.34)', light: '255,200,120', mote: '200,220,255' },
+    city: { dark: 'rgba(48,18,44,0.26)', light: '255,186,110', mote: '255,214,170', sun: '255,150,80' },   // fim de tarde: luz laranja baixa
   };
   // Pontos de luz de cada objeto: [dx, dy, raio] em pixels a partir do canto do objeto (W, H = tamanho).
   const GLOW = {
@@ -557,7 +568,7 @@ const Temas = (() => {
     xerife: (W, H) => [[W - 14, H - 4, 30]],
     bilheteria: (W, H) => [[W / 2, H - 2, 52]], locomotiva: (W, H) => [[3, H - 6, 40], [W - 3, H - 6, 40]], banca: (W, H) => [[W / 2, H - 4, 30]],
     quiosque: (W, H) => [[W / 2, H - 3, 38]], torre: (W, H) => [[W / 2, H - 9, 30]],
-    tumulo: () => [[5, 2, 34]], abobora: () => [[8, 10, 40]], cripta: (W, H) => [[W / 2, H - 4, 36]],
+    tumulo: () => [[5, 2, 34]], lapide: (W, H, idx) => idx % 2 ? [[12, 12, 26]] : [], abobora: () => [[8, 10, 40]], cripta: (W, H) => [[W / 2, H - 4, 36]],
     capela: (W, H) => [[18, H - 7, 40], [W - 18, H - 7, 40], [W / 2, H - 4, 36]],
     guindaste: (W) => [[W / 2, 18, 46]],
     carrossel: (W, H) => [[W / 2, H / 2, 70]], roda: (W) => [[W / 2, 6, 56]], tenda: (W, H) => [[W / 2, H - 6, 44]],
@@ -566,7 +577,7 @@ const Temas = (() => {
   const look = theme => LOOK[theme] || null;
   const lights = def => {
     const out = [];
-    for (const [i, j, w, h, kind] of def.props || []) for (const [dx, dy, r] of GLOW[kind] ? GLOW[kind](w * 16, h * 16) : [])
+    for (const [idx, [i, j, w, h, kind]] of (def.props || []).entries()) for (const [dx, dy, r] of GLOW[kind] ? GLOW[kind](w * 16, h * 16, idx) : [])
       out.push({ x: i * 16 + dx, y: j * 16 + dy - 6, r, ph: noise(i + dx, j + dy) * 10 });
     return out;
   };
