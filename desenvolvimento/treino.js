@@ -33,12 +33,13 @@ function forGame(G) {
     bot.a = Math.atan2(dy, dx);
     bot.reaction = visible ? (bot.reaction || 0) + dt : 0;
     bot.shotWait = Math.max(0, (bot.shotWait || 0) - dt);
-    if (bot.reaction > 0.45 && !bot.shotWait && !bot.reload && target.spawnProt <= 0 && !target.idle) {
+    // calm: durante o tutorial do treino a Faísca anda e serve de alvo, mas não ataca
+    if (!bot.calm && bot.reaction > 0.45 && !bot.shotWait && !bot.reload && target.spawnProt <= 0 && !target.idle) {
       bot.bits = B.FIRE;
       bot.shotWait = 0.48;
     }
     // ao alcance da lâmina (faca, ou a que pegou na caixa): golpeia
-    if (visible && distance < G.BLADES[bot.blade || 0].reach && target.spawnProt <= 0 && !target.idle) bot.bits |= B.KNIFE;
+    if (!bot.calm && visible && distance < G.BLADES[bot.blade || 0].reach && target.spawnProt <= 0 && !target.idle) bot.bits |= B.KNIFE;
     bot.acc = (bot.acc || 0) + dt;
     while (bot.acc >= G.STEP) {
       bot.acc -= G.STEP;

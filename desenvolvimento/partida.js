@@ -632,6 +632,8 @@ module.exports = function createMatch(wsSend, game) {
       console.log(`[erro no navegador de ${player ? player.name : player.sock.remoteAddress}] ${String(msg.msg).slice(0, 300)}`);
     } else if (msg.t === 'vote' && player) {
       if (match.phase === 'results' && match.choices.includes(msg.map | 0)) match.votes.set(player.id, msg.map | 0);
+    } else if (msg.t === 'tutorial' && player && bot && player !== bot) {
+      bot.calm = !!msg.on;               // tutorial do treino aberto: a Faísca não ataca
     } else if (msg.t === 'emote' && player) {
       const now = Date.now(), i = msg.i | 0;
       if (i >= 0 && i < G.EMOTES.length && now - (player.lastEmote || 0) > G.EMOTE_CD * 1000) {

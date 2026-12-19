@@ -232,8 +232,10 @@ function onState(m) {
     pred = base;
   } else { pred = null; pending = []; smooth.x = smooth.y = dashUntil = dashDirection = 0; }
 
+  tut('onState', m, myId);
   for (const e of m.e) {
     fx('onEvent', e, myId, latest);
+    tut('onEvent', e, myId);
     if (e.t === 'shot') {
       recoil.set(e.id,performance.now());
       flashes.push({ x: e.x, y: e.y, life: 0.06 });
@@ -500,11 +502,13 @@ function myRenderPos() {
 }
 function meLatest() { return latest.p.find(p => p.id === myId); }
 // ganchos da camada visual (visuals.js) — um erro lá nunca derruba o jogo
-// câmera de abate (killcam.js): um erro nela também não derruba o jogo
-function kc(fn, ...args) {
-  try { if (window.Killcam) window.Killcam[fn](...args); }
-  catch (err) { if (!kc.err) { kc.err = 1; reportError('Killcam.' + fn + ': ' + (err && err.stack || err)); } }
+// câmera de abate (killcam.js) e tutorial (tutorial.js): um erro neles também não derruba o jogo
+function safe(name, fn, ...args) {
+  try { const o = window[name]; if (o && o[fn]) o[fn](...args); }
+  catch (err) { if (!safe[name]) { safe[name] = 1; reportError(name + '.' + fn + ': ' + (err && err.stack || err)); } }
 }
+const kc = (fn, ...args) => safe('Killcam', fn, ...args);
+const tut = (fn, ...args) => safe('Tutorial', fn, ...args);
 function fx(fn, ...args) {
   try { if (window.FX && window.FX[fn]) window.FX[fn](...args); }
   catch (err) { if (!fx.err) { fx.err = 1; reportError('FX.' + fn + ': ' + (err && err.stack || err)); } }
@@ -887,7 +891,7 @@ function frame(now) {
 
   ctx.setTransform(VIEW.hk, 0, 0, VIEW.hk, VIEW.hx, VIEW.hy);      // HUD sempre inteiro na tela
   if(!latest.res || !connected) drawHUD(dt);
-  if (!latest.res) kc('hud', ctx, dt, t); else kc('stop');
+  if (!latest.res) { kc('hud', ctx, dt, t); tut('hud', ctx, dt, t); } else kc('stop');
   if(!showBoard) Painel.radar(ctx,G,latest,meLatest());
   if(latest.paused) txt('Aguardando reconexão • até 15 s',320,192,'#ffe18b','center',13);
   fx('screen', ctx, dt, t, info);

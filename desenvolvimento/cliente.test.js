@@ -185,6 +185,76 @@ test('câmera de abate: abre com replay quando você morre e fecha ao renascer',
   semErros(b);
 });
 
+test('tutorial da Faísca: passo a passo com as teclas, acalma o bot e não volta depois de feito', () => {
+  const { b, me, match, step, last } = ligar({ mode: 'ffa' }, 0);
+  step(5, false);
+  const T = () => JSON.parse(b.eval('JSON.stringify({ active: Tutorial.active, step: Tutorial.step })'));   // objeto de outro contexto vm
+  const sent = () => b.socket.sent.map(s => JSON.parse(s)).filter(m => m.t === 'tutorial');
+  assert.deepEqual(T(), { active: true, step: 0 });
+  assert.deepEqual(sent().at(-1), { t: 'tutorial', on: true });
+  const bot = last().p.find(p => p.n.startsWith('[BOT]'));
+  assert.ok(bot);
+  // 1. andar
+  for (const k of ['KeyD', 'KeyS', 'KeyA', 'KeyW']) { b.key(k); step(40, false); b.key(k, 'keyup'); }   // alguma direção tem parede perto
+  assert.equal(T().step, 1, 'andou');
+  // 2. atirar (botão direito), 3. faca, 4. granada, 5. pulo
+  b.mouse('mousedown', { button: 2 }); step(3, false); b.mouse('mouseup', { button: 2 }); step(30, false);
+  assert.equal(T().step, 2, 'atirou');
+  b.key('KeyF'); step(3, false); b.key('KeyF', 'keyup'); step(10, false);
+  assert.equal(T().step, 3, 'faca');
+  b.key('KeyG'); step(3, false); b.key('KeyG', 'keyup'); step(10, false);
+  assert.equal(T().step, 4, 'granada');
+  b.key('Space'); step(3, false); b.key('Space', 'keyup'); step(10, false);
+  assert.equal(T().step, 5, 'pulo');
+  // 6. arrancada: Shift andando (espera a recarga do pulo não importar)
+  for (const k of ['KeyA', 'KeyD', 'KeyW', 'KeyS']) {               // a arrancada precisa de espaço livre
+    if (T().step !== 5) break;
+    b.key(k); step(5, false); b.key('ShiftLeft'); step(5, false); b.key('ShiftLeft', 'keyup'); b.key(k, 'keyup'); step(70, false);
+  }
+  assert.equal(T().step, 6, 'dash');
+  // 7. caixa: o evento chega do servidor
+  b.receive({ ...last(), q: 0, e: [{ t: 'equip', id: me.id, x: me.x, y: me.y, gun: 3 }] });
+  assert.equal(T().step, 7, 'pegou a caixa');
+  // 8. emote pela tecla 1
+  b.key('Digit1'); step(10, false);
+  assert.equal(T().active, false, 'terminou');
+  assert.equal(b.window.localStorage.getItem('pp_tutorial'), 'feito');
+  assert.deepEqual(sent().at(-1), { t: 'tutorial', on: false });
+  for (let i = 0; i < 300; i++) b.frame(16);   // mensagem final some
+  semErros(b);
+  // mesmo navegador, sala nova de treino: não abre de novo
+  b.receive({ ...last(), q: 0, e: [] });
+  assert.equal(T().active, false);
+  assert.ok(match);
+});
+
+test('tutorial: Enter pula; com ele aberto a Faísca não ataca', () => {
+  const { b, me, match, step, last } = ligar({ mode: 'ffa' }, 0);
+  step(5, false);
+  assert.equal(b.eval('Tutorial.active'), true);
+  // colado na Faísca, sem proteção: o spawn é aleatório, então o humano vai até ela a cada quadro
+  const colar = () => {
+    const bot = last().p.find(q => q.id !== me.id);
+    Object.assign(me, { spawnProt: 0, idle: false, x: bot.x + 6, y: bot.y });
+  };
+  for (let i = 0; i < 360; i++) { colar(); step(1, false); }
+  assert.equal(me.hp, 100, 'Faísca calma');
+  b.key('Enter');
+  step(2, false);
+  assert.equal(b.eval('Tutorial.active'), false);
+  assert.equal(b.window.localStorage.getItem('pp_tutorial'), 'pulado');
+  // sem o tutorial ela volta a atacar
+  let hurt = false;
+  for (let i = 0; i < 60 * 10 && !hurt; i++) {
+    if (me.alive) colar();
+    step(1, false);
+    hurt = me.hp < 100 || !me.alive;
+  }
+  assert.ok(hurt, 'Faísca voltou a atacar');
+  assert.ok(match);
+  semErros(b);
+});
+
 test('tecla N liga e desliga o som e grava a preferência', () => {
   const { b, step } = ligar({ mode: 'ffa' }, 0);
   step(2);

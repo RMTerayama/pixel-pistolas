@@ -31,7 +31,7 @@ Não há dependências externas: o servidor HTTP e o WebSocket (RFC 6455) são i
 | `combate.js` | `pickSpawn` (nascimento longe de rivais, granadas e de quem te matou; lado do time) e `bearing` (direção do dano para o indicador). |
 | `arsenal.js` | `Supplies` (sorteio e entrega das caixas, coleta, descarte ao morrer), `fire` (disparo, dispersão, chumbos) e `advance` (bala com ricochete). |
 | `paredes.js` | Paredes abertas pela granada e reconstrução gradual (15 s mais um intervalo por tile). |
-| `treino.js` | Bot Faísca: busca em largura até o jogador, mira, tiro e faca. |
+| `treino.js` | Bot Faísca: busca em largura até o jogador, mira, tiro e faca. Com `bot.calm` (tutorial aberto) ela anda mas não atira nem esfaqueia. |
 | `chapeu.js` | Chapéu roubável (modificador `chapeu`): aparece, é pego, roubado no abate, cai no chão; dá `rules.bonus` a cada `C.HAT.every` s e soma `hatTime`. |
 | `caos.js` | Eventos do caos (modificador `caos`): ciclo espera → aviso → evento → fim, clima da física (`G.setClima`) e chuva de granadas. |
 
@@ -45,6 +45,7 @@ Não há dependências externas: o servidor HTTP e o WebSocket (RFC 6455) são i
 | `skins.js` | Personagens e zumbis: opções, normalização e migração do visual, desenho dos sprites com cache (mesma grade de meio pixel, contorno e animação para os dois) e editor da tela inicial. Exposto em `window.SKINS` (`draw`, `zombie`, `tone`). |
 | `painel.js` | Preferências, radar e a lista de zumbis da horda para desenhar (`Painel.enemies` devolve `{y, draw}`; o `game.js` ordena zumbis e jogadores pela altura na tela). |
 | `killcam.js` | Câmera de abate: holofote em quem te abateu, cartão (arma, vida que sobrou) e replay de 2 s com os estados guardados em `snaps`. Exposto em `window.Killcam` (`start`, `world`, `hud`, `stop`, `active`); o `game.js` chama por `kc()`, que não deixa um erro derrubar o jogo. |
+| `tutorial.js` | Tutorial da Faísca no treino: 8 passos (andar, tiro, faca, arremesso, pulo, dash, arma de caixa, emote) detectados pelo estado e pelos eventos. Painel no canto superior esquerdo; Enter pula. Manda `tutorial` ao servidor para acalmar a Faísca. Exposto em `window.Tutorial` (`onState`, `onEvent`, `hud`, `restart`, `active`, `step`); o `game.js` chama por `tut()`. |
 | `action.js` | Sons posicionais de ação (recarga, granada, passos, faca) via WebAudio. |
 | `temas.js` | Pintura dos mapas temáticos (Velho Oeste, Estação, Praia, Cemitério, Porto, Parque): chão, parede e cada objeto. Também o clima de cada lugar (`look`: escuridão, cor da luz e das partículas) e os pontos de luz dos objetos (`lights`), usados pela iluminação de `visuals.js`. Exposto em `Temas`; carregado antes de `ambiente.js`. |
 | `ambiente.js` | Camada de cenário: chama `Temas.paint` (ou pinta Fazenda e Cidade), miniaturas dos mapas e os bichos que fogem dos jogadores. |
@@ -85,6 +86,7 @@ Todas as mensagens são JSON com o campo `t`.
 | `in` | `c`: lista de comandos (máx. 30 por mensagem) | A cada quadro com comandos. |
 | `vote` | `map`: índice do mapa | Tela de resultado. |
 | `emote` | `i`: índice em `C.EMOTES` (0 a 11; os 3 últimos são ícones desenhados em `visuals.js → ICONS`) | Roda na tecla T ou teclas 1 a 9 (máximo 1 a cada `C.EMOTE_CD` = 1,2 s). Novos emotes entram sempre no fim da lista. |
+| `tutorial` | `on`: tutorial aberto (`true`) ou fechado | Ao abrir e ao fechar o tutorial do treino. Só vale no treino (o servidor liga `bot.calm`); fora dele é ignorada. |
 | `ping` | `ts` | A cada segundo. |
 | `err` | `msg` | Erro de JavaScript no navegador; aparece no console do servidor como `[erro no navegador de ...]`. |
 
@@ -256,6 +258,7 @@ No **treino** (sozinho com o bot), `practice = true`: vale sempre "todos contra 
 | `pp_token` (sessão) | Identifica a aba, para trocar uma conexão velha pela nova |
 | `pp_build`, `pp_autojoin`, `pp_room` (sessão) | Recarga automática ao detectar versão nova; `pp_room` guarda `{name, game}` da sala |
 | `pp_browse` (sessão) | Abrir a lista de salas depois de sair de uma |
+| `pp_tutorial` | `feito` ou `pulado`: o tutorial do treino não abre de novo sozinho (o botão "Rever o tutorial do treino" apaga a chave) |
 | `pp_volume`, `pp_mute`, `pp_zoeira`, `pp_killcam`, `pp_radar`, `pp_reverse`, `pp_lightFx`, `pp_numbers` | Preferências do painel (`painel.js`). `pp_mute` (tecla **N**) zera o volume; `pp_zoeira=false` cala vaia, trombone, coro e o bipe das falas da Faísca, mas mantém os sons do jogo; `pp_killcam=false` desliga a câmera de abate |
 
 ## 8. Versões com `salas.js`
@@ -287,7 +290,7 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `partida.test.js` | Formato e conectividade de todos os mapas; bases, nascimentos por lado e itens; mapa inicial e retorno ao primeiro mapa; treino no mapa escolhido; votação com todos os outros mapas e o cartão SURPRESA; bandeira e eliminação em cada mapa |
 | `temas.test.js` | Todo mapa tem tema, nomes únicos, cada objeto tem desenho e a pintura cobre o mapa, também com parede quebrada |
 | `skins.test.js` | Eixos e limites; migração do visual antigo; normalização e sorteio |
-| `cliente.test.js` | O cliente inteiro (`public/*.js`, na ordem do `index.html`) num navegador falso (`navegador-falso.js`: DOM, canvas, áudio e WebSocket de mentira) ligado a partidas reais de cada modo, com teclas e mouse; fim de partida e voto; todos os eventos do protocolo; tecla N e "Sons de zoeira"; câmera de abate (abre ao morrer, fecha ao renascer, respeita a preferência). Falha se o cliente mandar qualquer `err` |
+| `cliente.test.js` | O cliente inteiro (`public/*.js`, na ordem do `index.html`) num navegador falso (`navegador-falso.js`: DOM, canvas, áudio e WebSocket de mentira) ligado a partidas reais de cada modo, com teclas e mouse; fim de partida e voto; todos os eventos do protocolo; tecla N e "Sons de zoeira"; câmera de abate (abre ao morrer, fecha ao renascer, respeita a preferência); tutorial da Faísca (cada passo pelas teclas, Faísca calma com ele aberto, Enter pula). Falha se o cliente mandar qualquer `err` |
 | `surpresa.test.js` | Cartão SURPRESA vence: outro mapa e surpresa só na próxima partida; filtros por modo; só chinelo (infinito, sem caixas); motosserra e lança-granadas para todos; gelo por cima do caos; caos dobrado |
 | `bexiga.test.js` | Bexiga sem dano empurra o alvo e deixa poça; poça escorrega e seca; quem joga encostado leva o banho; predição com `kx, ky` e poças igual ao servidor |
 | `chapeu.test.js` | Chapéu desligado por padrão e só nos modos certos; aparece em lugar aberto; pegar; +1 a cada 30 s; roubo no abate; queda ao morrer sozinho ou sair; ponto para o time; fim de partida pelos pontos e prêmio REI DO CHAPÉU |
@@ -297,7 +300,7 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 
 ### Globais do cliente
 
-Os scripts são clássicos (sem módulos). `const Painel`, `const Temas` etc. no topo de um arquivo ficam visíveis pelo nome nos outros arquivos, mas **não** viram `window.Painel`. Para testar se existem, use `typeof Painel !== 'undefined'`. O que precisa estar em `window` é atribuído de propósito (`window.FX`, `window.GAME`, `window.SKINS`, `window.Killcam`, `window.NET`).
+Os scripts são clássicos (sem módulos). `const Painel`, `const Temas` etc. no topo de um arquivo ficam visíveis pelo nome nos outros arquivos, mas **não** viram `window.Painel`. Para testar se existem, use `typeof Painel !== 'undefined'`. O que precisa estar em `window` é atribuído de propósito (`window.FX`, `window.GAME`, `window.SKINS`, `window.Killcam`, `window.Tutorial`, `window.NET`).
 
 ### Navegador falso
 

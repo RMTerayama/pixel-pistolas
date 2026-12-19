@@ -113,6 +113,8 @@ No diálogo **Criar sala**, escolha:
 
 O modo e os modificadores ficam fixos na sala. Se você estiver sozinho, treina contra o bot Faísca em "Todos contra todos", com placar separado. A partida do modo escolhido começa quando entra o segundo jogador.
 
+Na primeira vez no treino, a Faísca dá um **tutorial** em 8 passos num painel no canto: andar, atirar, faca, arremessar a faca, pular, dash, pegar uma arma de caixa e mandar um emote. Cada passo avança sozinho quando você faz a ação. Enquanto o tutorial está aberto, a Faísca anda mas não ataca. **Enter** pula o tutorial; para ver de novo, use "Rever o tutorial do treino" no menu (Esc).
+
 ## Modos de jogo
 
 | Modo | Regra | Meta |
