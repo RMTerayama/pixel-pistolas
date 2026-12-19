@@ -108,6 +108,8 @@ test('cliente sem erros: todos os eventos do protocolo', () => {
   for (const act of ['drop', 'capture', 'return', 'take']) ev.push({ t: 'flag', act, team: 1, by: 0, name: me.name, x, y });
   for (const act of ['go', 'end', 'prep']) ev.push({ t: 'round', act, n: 2, team: 1, timeUp: act === 'end' });
   ev.push({ t: 'matchend', winner: me.name, wc: '#fff', reason: 'limit' });
+  for (let i = 0; i < G.CAOS.length; i++) for (const act of ['warn', 'go', 'end']) ev.push({ t: 'caos', act, i });
+  ev.push({ t: 'caos', act: 'go', i: 99 });
   ev.push({ t: 'evento-que-ainda-nao-existe', id });
   // em lotes, como chegariam de verdade
   for (let i = 0; i < ev.length; i += 25) {
@@ -115,6 +117,21 @@ test('cliente sem erros: todos os eventos do protocolo', () => {
     b.frame(16);
   }
   for (let i = 0; i < 200; i++) b.frame(16);     // deixa as animações terminarem
+  semErros(b);
+});
+
+test('cliente sem erros: cada evento do caos (aviso, valendo, fim) com o clima aplicado', () => {
+  const { b, match, step } = ligar({ mode: 'ffa', mods: ['caos'] }, 2);
+  step(10);
+  G.CAOS.forEach((ev, i) => {
+    match._caos.start(i);
+    step(Math.round(60 * (G.CAOS_WARN + 1.5)));
+    // o cliente aplicou o mesmo clima que o servidor (predição igual)
+    assert.deepEqual({ ...b.eval('GAME.clima') }, { ...G.CLIMA, ...(ev.clima || {}) }, ev.id);
+    for (let k = 0; k < 20; k++) { apertar(b, k); step(3); }
+    step(Math.round(60 * G.CAOS_TIME));
+  });
+  assert.deepEqual({ ...b.eval('GAME.clima') }, G.CLIMA);
   semErros(b);
 });
 

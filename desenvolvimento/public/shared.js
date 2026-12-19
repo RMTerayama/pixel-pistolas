@@ -82,6 +82,18 @@ function createGame() {
     { id: 'semcaixas', name: 'Sem caixas' },
     { id: 'umtiro', name: 'Um tiro mata' },
     { id: 'vidabaixa', name: 'Vida baixa' },
+    { id: 'caos', name: 'Eventos do caos' },
+  ];
+  // Eventos do caos (modificador "caos"): a cada CAOS_EVERY s, CAOS_WARN s de aviso e CAOS_TIME s de evento.
+  // clima: física que muda para todos (ver C.step). Novos eventos sempre no fim (o estado manda o índice).
+  C.CAOS_EVERY = 45; C.CAOS_WARN = 3; C.CAOS_TIME = 12; C.SKY = 0.9;
+  C.CAOS = [
+    { id: 'apagao', name: 'QUEDA DE ENERGIA', desc: 'as luzes vão apagar', color: '#9aa7ff' },
+    { id: 'rave', name: 'FESTA RAVE', desc: 'solta o som, DJ!', color: '#ff5fe0', clima: { speed: 1.15 } },
+    { id: 'granadas', name: 'CHUVA DE GRANADAS', desc: 'olhe para o chão', color: '#ff7a3d' },
+    { id: 'gelo', name: 'PISO ESCORREGADIO', desc: 'cuidado no gelo', color: '#8fe3ff', clima: { slip: 3 } },
+    { id: 'mola', name: 'PULO DE MOLA', desc: 'pulos altos e longos', color: '#b8ff6a', clima: { jump: 1.7 } },
+    { id: 'cafe', name: 'HORA DO CAFÉ', desc: 'todo mundo ligadão', color: '#d9a066', clima: { speed: 1.35 } },
   ];
   C.modeOf = id => C.MODES.find(m => m.id === id) || C.MODES[0];
   // modificadores que fazem sentido em cada modo (a corrida já define as armas)
@@ -251,7 +263,16 @@ function createGame() {
     return C.isWall(x - r, y - r) || C.isWall(x + r, y - r) || C.isWall(x - r, y + r) || C.isWall(x + r, y + r);
   };
 
-  // Aplica um comando a um estado {x, y, jump, jcd, dc}.
+  // Clima da partida (eventos do caos): muda a física de todos ao mesmo tempo.
+  //   slip: escorregar (0 = normal; senão, quanto da velocidade-alvo o boneco alcança por segundo)
+  //   jump: pulo de mola (multiplica duração e altura); speed: hora do café (multiplica a velocidade)
+  // O servidor manda o clima em state.cl e o cliente aplica antes de prever, para a predição bater.
+  C.CLIMA = { slip: 0, jump: 1, speed: 1 };
+  C.clima = { ...C.CLIMA };
+  C.setClima = cl => Object.assign(C.clima, C.CLIMA, cl || {});
+  C.climaNormal = () => C.clima.slip === 0 && C.clima.jump === 1 && C.clima.speed === 1;
+
+  // Aplica um comando a um estado {x, y, jump, jcd, dc, vx, vy}.
   // Retorna true se começou um pulo neste passo.
   C.step = function (s, bits, dt) {
     const B = C.B;
@@ -261,7 +282,7 @@ function createGame() {
     s.dc = Math.max(0, remaining - 1) * C.STEP;
     if (s.jump > 0) s.jump = Math.max(0, s.jump - dt);
     if (s.jcd > 0) s.jcd = Math.max(0, s.jcd - dt);
-    if ((bits & B.JUMP) && s.jump <= 0 && s.jcd <= 0) { s.jump = C.JUMP_TIME; s.jcd = C.JUMP_COOLDOWN; jumped = true; }
+    if ((bits & B.JUMP) && s.jump <= 0 && s.jcd <= 0) { s.jump = C.JUMP_TIME * C.clima.jump; s.jcd = C.JUMP_COOLDOWN; jumped = true; }
     let mx = ((bits & B.R) ? 1 : 0) - ((bits & B.L) ? 1 : 0);
     let my = ((bits & B.D) ? 1 : 0) - ((bits & B.U) ? 1 : 0);
     if (mx || my) {
@@ -278,14 +299,23 @@ function createGame() {
           s.x = x; s.y = y; s.dc = C.DASH_CD;
         }
       }
-      const sp = C.SPEED * ((bits & B.AIM) ? 0.55 : 1) * (s.jump > 0 ? 1.25 : 1) * (s.hv ? C.FLAG.slow : 1);
-      mx = mx / len * sp * dt; my = my / len * sp * dt;
-      if (!C.boxHitsWall(s.x + mx, s.y, C.RADIUS)) s.x += mx;
-      if (!C.boxHitsWall(s.x, s.y + my, C.RADIUS)) s.y += my;
+      const sp = C.SPEED * C.clima.speed * ((bits & B.AIM) ? 0.55 : 1) * (s.jump > 0 ? 1.25 : 1) * (s.hv ? C.FLAG.slow : 1);
+      mx = mx / len * sp; my = my / len * sp;
     }
+    // velocidade: sem escorregar ela vira a velocidade-alvo na hora (igual a antes); no gelo, aos poucos
+    const k = C.clima.slip ? 1 - Math.exp(-C.clima.slip * dt) : 1;
+    s.vx = (s.vx || 0) + (mx - (s.vx || 0)) * k;
+    s.vy = (s.vy || 0) + (my - (s.vy || 0)) * k;
+    if (Math.abs(s.vx) < 0.5 && !mx) s.vx = 0;
+    if (Math.abs(s.vy) < 0.5 && !my) s.vy = 0;
+    if (s.vx) { if (!C.boxHitsWall(s.x + s.vx * dt, s.y, C.RADIUS)) s.x += s.vx * dt; else s.vx = 0; }
+    if (s.vy) { if (!C.boxHitsWall(s.x, s.y + s.vy * dt, C.RADIUS)) s.y += s.vy * dt; else s.vy = 0; }
     return jumped;
   };
-  C.jumpHeight = j => j > 0 ? Math.sin(Math.PI * (1 - j / C.JUMP_TIME)) * 10 : 0;
+  C.jumpHeight = j => {
+    const T = C.JUMP_TIME * C.clima.jump;
+    return j > 0 && j < T ? Math.sin(Math.PI * (1 - j / T)) * 10 * C.clima.jump : 0;
+  };
 
   return C;
 }

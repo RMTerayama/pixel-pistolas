@@ -154,6 +154,34 @@
     actionSound(ac, cue, me && x !== undefined ? (x - me.x) / 120 : 0, volume);
   }
 
+  // ---------- eventos do caos ----------
+  // latest.cx = [evento, 0 aviso / 1 valendo, segundos]; G.CAOS tem nome, cor e clima
+  let caosNow = null, beatAt = 0, beatN = 0, blackout = 0;
+  function caosOf(latest) {
+    const cx = latest && latest.cx, def = cx && window.GAME.CAOS[cx[0]];
+    return def ? { def, id: def.id, on: cx[1] === 1, left: cx[2] } : null;
+  }
+  const caosOn = id => !!(caosNow && caosNow.on && caosNow.id === id);
+  const CAOS_SOM = {
+    apagao: () => { tone(420, 50, 0.7, 0.1, 'sawtooth'); tone(120, 40, 0.5, 0.08, 'square', 0.15); },
+    rave: () => [0, 0.12, 0.24].forEach(d => tone(660, 640, 0.1, 0.07, 'sawtooth', d)),
+    granadas: () => tone(2200, 500, 1.1, 0.05, 'sine'),
+    gelo: () => [0, 0.06, 0.12, 0.18].forEach((d, i) => tone(1800 + i * 400, 2400 + i * 400, 0.08, 0.03, 'triangle', d)),
+    mola: () => tone(160, 900, 0.3, 0.07, 'sine'),
+    cafe: () => { tone(300, 900, 0.25, 0.04, 'triangle'); tone(900, 300, 0.2, 0.03, 'triangle', 0.25); },
+  };
+  function onCaos(e) {
+    const def = window.GAME.CAOS[e.i];
+    if (!def) return;
+    if (e.act === 'warn') {
+      banner(`CLIMA: ${def.name}`, def.color, true, 'caos');
+      tone(700, 950, 0.25, 0.05, 'square'); tone(700, 950, 0.25, 0.05, 'square', 0.35);
+    } else if (e.act === 'go') {
+      banner(`${def.name}! ${def.desc}`, def.color, true, 'caos');
+      (CAOS_SOM[def.id] || (() => {}))();
+    } else if (e.act === 'end') banner(`fim: ${def.name.toLowerCase()}`, '#c9c2db', false, 'caos');
+  }
+
   function onEvent(e, myId, latest) {
     if (!G) G = window.GAME;
     const myName = (findP(latest, myId) || {}).n;
@@ -258,6 +286,8 @@
         banners.length = 0;
         [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.16, 0.07, 'square', i * 0.11));
         break;
+      case 'caos': onCaos(e); break;
+      case 'jump': if (caosOn('mola')) tone(140, 760, 0.28, 0.06, 'sine'); break;
       case 'round': {
         const T = window.GAME.TEAMS;
         if (e.act === 'prep') { banners.length = 0; banner(`RODADA ${e.n} • PREPARAR`, '#ffe18b'); }
@@ -297,6 +327,17 @@
       dg.globalCompositeOperation = 'source-over';
     }
     ctx.drawImage(decal, 0, 0);
+    caosNow = caosOf(info.latest);
+    if (caosOn('gelo')) {                   // piso escorregadio: brilho de gelo no chão
+      ctx.fillStyle = 'rgba(150,215,255,0.32)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';            // reflexos diagonais
+      for (let i = 0; i < 9; i++) { const x = Math.floor(rnd(i, 1) * W); for (let k = 0; k < 60; k++) ctx.fillRect(x + k, Math.floor(rnd(i, 2) * H) + k, 3, 1); }
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      for (let i = 0; i < 70; i++) {
+        const x = Math.floor(rnd(i, 3) * W), y = Math.floor(rnd(i, 7) * H);
+        if ((t * 2 + rnd(i, 9)) % 1 < 0.25) { ctx.fillRect(x, y, 1, 1); ctx.fillRect(x - 1, y + 1, 3, 1); ctx.fillRect(x, y + 2, 1, 1); }
+      }
+    }
 
     // poeira dos passos e pouso de pulo
     for (const p of info.view.players) {
@@ -441,16 +482,19 @@
     lg.clearRect(0, 0, light.width, light.height);
     const look = (window.Temas && G && Temas.look(G.MAPS[G.mapIndex].theme)) || { dark: 'rgba(10,8,28,0.30)', light: '255,190,90', mote: '200,255,170' };
     lg.fillStyle = look.dark; lg.fillRect(0, 0, light.width, light.height);
+    // queda de energia: escurece quase tudo; só sobra a luz em volta de cada um e dos tiros
+    blackout += ((caosOn('apagao') ? 1 : 0) - blackout) * Math.min(1, dt * 3);
+    if (blackout > 0.01) { lg.fillStyle = `rgba(2,2,12,${0.92 * blackout})`; lg.fillRect(0, 0, light.width, light.height); }
     lg.globalCompositeOperation = 'destination-out';
     const hole = (x, y, r, a) => {
       const gr = lg.createRadialGradient(x / LS, y / LS, 0, x / LS, y / LS, r / LS);
       gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
       lg.fillStyle = gr; lg.fillRect((x - r) / LS, (y - r) / LS, 2 * r / LS, 2 * r / LS);
     };
-    for (const l of lamps) hole(l.x, l.y + 6, (l.r || 62) + Math.sin(t * 7 + l.ph) * 3 + (rnd(Math.floor(t * 12), l.ph) > 0.95 ? -10 : 0), 0.95);
+    if (blackout < 0.9) for (const l of lamps) hole(l.x, l.y + 6, (l.r || 62) + Math.sin(t * 7 + l.ph) * 3 + (rnd(Math.floor(t * 12), l.ph) > 0.95 ? -10 : 0), 0.95 * (1 - blackout));
     for (const p of info.view.players) if (p.al) {
       const me = p.id === info.myId;
-      hole(me ? info.me.x : p.x, me ? info.me.y : p.y, me ? 70 : 48, me ? 0.9 : 0.75);
+      hole(me ? info.me.x : p.x, me ? info.me.y : p.y, (me ? 70 : 48) - blackout * (me ? 22 : 20), me ? 0.9 : 0.75);
     }
     for (const it of info.latest.items || []) if (!it[3]) hole(it[0], it[1], 28, 0.6);
     for (const z of info.latest.horde?.list || []) hole(z[1], z[2] - 4, z[3] === 2 ? 26 : 18, 0.35);   // vulto dos zumbis no escuro
@@ -473,6 +517,21 @@
     for (const [x, y, gun] of info.latest.drops || []) aura(x, y, G.itemOf(gun).color, glow);
     const zone = info.latest.zone;
     if (zone && !zone[2]) aura(zone[0], zone[1], '#1aafff', glow + 18);
+    if (caosOn('rave')) {                   // festa rave: canhões de luz coloridos no ritmo da batida
+      const BEAT = 0.43, cores = ['#ff3df2', '#3df2ff', '#fff23d', '#7dff3d', '#ff7a3d'];
+      if (t - beatAt >= BEAT) {
+        beatAt = t; beatN++;
+        tone(150, 40, 0.18, 0.12, 'sine');
+        if (beatN % 2) tone(7000, 6000, 0.03, 0.015, 'square', BEAT / 2);
+      }
+      const pulse = 1 - Math.min(1, (t - beatAt) / 0.43);
+      for (let k = 0; k < 4; k++) {
+        const x = W / 2 + Math.cos(t * 0.9 + k * 1.57) * W * 0.36, y = H / 2 + Math.sin(t * 1.3 + k * 1.57) * H * 0.36;
+        const c = cores[(beatN + k) % cores.length], r = 80 + pulse * 30;
+        aura(x, y, c, r); aura(x, y, c, r * 0.6);
+      }
+      if (pulse > 0.85 && !Painel.prefs.lightFx) { ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(0, 0, W, H); }
+    }
     for (let i = flashes.length - 1; i >= 0; i--) {
       const f = flashes[i]; f.life -= dt;
       if (f.life <= 0) { flashes.splice(i, 1); continue; }
@@ -494,6 +553,14 @@
       ctx.fillStyle = `rgba(${look.mote},${a})`; ctx.fillRect(Math.round(m.x), Math.round(m.y), 1, 1);
     }
     ctx.restore();
+    if (caosOn('cafe')) for (const p of info.view.players) if (p.al) {   // hora do café: fumacinha na cabeça
+      const me = p.id === info.myId, x = me ? info.me.x : p.x, y = (me ? info.me.y - info.myJz : p.y - p.jz) - 20;
+      for (let i = 0; i < 3; i++) {
+        const k = (t * 1.4 + i / 3 + p.id * 0.37) % 1;
+        ctx.fillStyle = `rgba(245,236,220,${0.9 * (1 - k)})`;
+        ctx.fillRect(Math.round(x + Math.sin(k * 6 + i * 2) * 3), Math.round(y - k * 14), 2, 2);
+      }
+    }
 
     // vinheta + dano + vida baixa + abate
     ctx.drawImage(vignette, 0, 0);
@@ -647,7 +714,8 @@
   }
   function bobOf(id, t) {
     const b = balloons.get(id);
-    return b && b.i === 3 ? Math.abs(Math.sin(t * 11)) * 3 : 0;
+    if (b && b.i === 3) return Math.abs(Math.sin(t * 11)) * 3;
+    return caosOn('rave') ? Math.abs(Math.sin((t - beatAt) * Math.PI / 0.43)) * 2 : 0;
   }
 
   // miniatura de cada mapa (1 pixel por tile)
@@ -704,6 +772,17 @@
         ctx.fillStyle = T[team].color + '55'; ctx.fillRect(x, y + 12, Math.round(bw * Math.min(1, md.ts[team] / limit)), 2);
         text(ctx, `${team ? '' : T[0].name + ' '}${md.ts[team]}${team ? ' ' + T[1].name : ''}`, x + bw / 2, y + 10, T[team].color, 8, 1);
       }
+    }
+    // evento do caos: aviso piscando e contagem
+    const cz = caosOf(info.latest);
+    if (cz && phase !== 2) {
+      const y = phase === 0 && md.ts ? 50 : 35;
+      const label = cz.on ? `${cz.def.name}  ${cz.left}s` : `CLIMA EM ${cz.left}: ${cz.def.name}`;
+      ctx.font = 'bold 8px "Courier New", monospace';
+      const cw = Math.ceil(ctx.measureText(label).width) + 12;
+      ctx.fillStyle = 'rgba(13,11,20,.8)'; ctx.fillRect(W / 2 - cw / 2, y, cw, 12);
+      ctx.fillStyle = cz.def.color; ctx.fillRect(W / 2 - cw / 2, y + 11, Math.round(cw * (cz.on ? cz.left / G2.CAOS_TIME : 1)), 1);
+      if (cz.on || Math.floor(t * 4) % 2) text(ctx, label, W / 2, y + 9, cz.def.color, 8, 1);
     }
     // contagem final
     if (phase === 0 && !round && def.time && time <= 10 && time > 0) {

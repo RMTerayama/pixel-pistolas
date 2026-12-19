@@ -139,8 +139,22 @@ O modo e os modificadores ficam fixos na sala. Se você estiver sozinho, treina 
 | Sem caixas | Não caem caixas de suprimento. |
 | Um tiro mata | Qualquer acerto de bala ou faca mata. A granada continua normal. |
 | Vida baixa | Todos começam com 50 de vida; as curas vão até 50. |
+| Eventos do caos | A cada ~45 s, um evento de 12 s para todo mundo, avisado 3 s antes no topo da tela (veja abaixo). Vem desligado. |
 
 Na Corrida armamentista só valem **Um tiro mata** e **Vida baixa**, porque o modo já define as armas e não tem caixas.
+
+### Eventos do caos
+
+Os eventos saem em ordem embaralhada, sem repetir até todos terem saído.
+
+| Evento | O que acontece |
+|---|---|
+| Queda de energia | O mapa escurece; só sobra a luz em volta de cada jogador e dos tiros. |
+| Festa rave | Canhões de luz, batida e todo mundo dançando, um pouco mais rápido. |
+| Chuva de granadas | Granadas caem do céu perto dos jogadores; o círculo no chão avisa onde vão cair. O abate fica na conta do CÉU. |
+| Piso escorregadio | Chão de gelo: o boneco demora para acelerar e continua deslizando ao soltar a tecla. |
+| Pulo de mola | Pulos mais altos e mais longos (e mais tempo desviando de bala). |
+| Hora do café | Todo mundo bem mais rápido. |
 
 ## Mapas
 

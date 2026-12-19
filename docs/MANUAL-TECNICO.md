@@ -32,12 +32,13 @@ Não há dependências externas: o servidor HTTP e o WebSocket (RFC 6455) são i
 | `arsenal.js` | `Supplies` (sorteio e entrega das caixas, coleta, descarte ao morrer), `fire` (disparo, dispersão, chumbos) e `advance` (bala com ricochete). |
 | `paredes.js` | Paredes abertas pela granada e reconstrução gradual (15 s mais um intervalo por tile). |
 | `treino.js` | Bot Faísca: busca em largura até o jogador, mira, tiro e faca. |
+| `caos.js` | Eventos do caos (modificador `caos`): ciclo espera → aviso → evento → fim, clima da física (`G.setClima`) e chuva de granadas. |
 
 **Cliente (`desenvolvimento/public/`)**
 
 | Arquivo | Responsabilidade |
 |---|---|
-| `shared.js` | Código comum a Node e navegador: constantes, bits de entrada, armas, faca, **mapas**, **modos**, **modificadores**, times, `step()` (física) e `loadMap()`. |
+| `shared.js` | Código comum a Node e navegador: constantes, bits de entrada, armas, faca, **mapas**, **modos**, **modificadores**, eventos do caos (`C.CAOS`), times, clima e `step()` (física) e `loadMap()`. |
 | `game.js` | Rede, predição, reconciliação, interpolação, entrada (teclado e mouse), desenho do mapa, jogadores, bandeiras, zona, HUD e placar (Tab), e sons básicos. |
 | `visuals.js` | Efeitos (partículas, marcas no chão, anúncios), painel da partida, tela de resultado, votação de mapa e emotes. Exposto em `window.FX`; um erro nele não derruba o jogo. |
 | `skins.js` | Personagens e zumbis: opções, normalização e migração do visual, desenho dos sprites com cache (mesma grade de meio pixel, contorno e animação para os dois) e editor da tela inicial. Exposto em `window.SKINS` (`draw`, `zombie`, `tone`). |
@@ -102,12 +103,14 @@ Todas as mensagens são JSON com o campo `t`.
 |---|---|
 | `q` | Último comando deste jogador aplicado pelo servidor |
 | `ts` | Relógio do servidor (ms) |
-| `p` | Jogadores: `id, n` (nome), `c` (cor), `sk` (visual), `x, y, a` (ângulo), `hp, al` (vivo), `k, d` (abates e mortes; no treino, os do treino), `dc` (recarga do dash), `shield, am` (munição da pistola), `rl` (recarregando), `reloadLeft, rs` (segundos para renascer), `m` (mirando), `j, jc` (pulo e recarga), `sp` (proteção de nascimento), `ip` (protegido por inatividade), `zz` (dorminhoco: `C.SLEEP` s sem tecla, botão nem giro da mira), `gc` (recarga da granada), `boost, kn` (recarga da faca ou lâmina), `gun, special, rounds`, `bl, bu` (lâmina da caixa e usos restantes; ausentes com a faca), `tm` (time 0/1), `sc` (pontuação do modo), `kf` (só faca na mão), `hv` (carregando bandeira) |
+| `p` | Jogadores: `id, n` (nome), `c` (cor), `sk` (visual), `x, y, a` (ângulo), `hp, al` (vivo), `k, d` (abates e mortes; no treino, os do treino), `dc` (recarga do dash), `shield, am` (munição da pistola), `rl` (recarregando), `reloadLeft, rs` (segundos para renascer), `m` (mirando), `j, jc` (pulo e recarga), `sp` (proteção de nascimento), `ip` (protegido por inatividade), `zz` (dorminhoco: `C.SLEEP` s sem tecla, botão nem giro da mira), `gc` (recarga da granada), `boost, kn` (recarga da faca ou lâmina), `gun, special, rounds`, `bl, bu` (lâmina da caixa e usos restantes; ausentes com a faca), `tm` (time 0/1), `sc` (pontuação do modo), `kf` (só faca na mão), `hv` (carregando bandeira), `vx, vy` (velocidade; só quando o clima escorrega) |
 | `b` | Balas: `[id, x, y, vx, vy, arma]` |
 | `drops` | Armas e caixas no chão: `[x, y, item, munição ou usos, queda, vida, usada]`. `item` ≥ 0 é arma (`C.GUNS`); negativo é lâmina (`C.BLADES[-item]`). Use `C.itemOf(item)` |
 | `nextDrop` | Segundos até a próxima caixa |
 | `walls` | Paredes abertas: `[id do tile, décimos de segundo até reconstruir]` |
-| `g` | Granadas: `[x, y, pavio]` |
+| `g` | Granadas: `[x, y, pavio]`; `[x, y, pavio, 1]` = granada caindo do céu (os primeiros `C.SKY` s são a queda) |
+| `cl` | Clima da física, quando não é o normal: `{slip, jump, speed}` (ver `C.CLIMA`). O cliente aplica com `G.setClima` antes de prever |
+| `cx` | Evento do caos: `[índice em C.CAOS, 0 aviso / 1 valendo, segundos]`. Ausente sem o modificador ou sem evento |
 | `practice` | Treino com o bot |
 | `zone` | `[x, y, espera, tempo, progresso do escudo, cor de quem domina, 1 se dá pontos]` |
 | `items` | Curas e raio: `[x, y, é raio, recarga]` |
@@ -137,6 +140,7 @@ Todas as mensagens são JSON com o campo `t`.
 | `chorus` | Coro: o mesmo emote `i` de duas pessoas ou mais (`ids`) em até `C.CHORUS` s; no máximo um por emote a cada 2,5 s. No treino a Faísca repete o emote do jogador (50%, entre 0,25 e 0,75 s depois) |
 | `say` | Fala livre num balão: `id, text` (a Faísca no treino; no máximo 1 a cada 2,5 s) |
 | `matchstart`, `matchend` | Nova partida (`map`, `mode`); fim (`winner`, `wc`, `reason`) |
+| `caos` | Evento do caos `i`: `act` = `warn` (3 s antes), `go` ou `end`. Abate por granada do céu tem `killer: 'O CÉU'` |
 
 ### HTTP
 
@@ -191,6 +195,13 @@ As definições estão em `C.MODES` e `C.MODS` (`shared.js`). Cada modo tem `id,
 | Propriedades | `hp, lethal, supplies, infinite, strictSides, zonePoints, zoneTime, zoneGap` |
 
 No **treino** (sozinho com o bot), `practice = true`: vale sempre "todos contra todos", mas com os modificadores da sala. Quando entra o segundo humano, o bot sai e começa uma partida nova com o modo da sala.
+
+### Eventos do caos e clima
+
+- `C.CAOS` (`shared.js`) lista os eventos: `id, name, desc, color` e, se mudam a física, `clima`. **Eventos novos entram no fim** (o estado manda o índice).
+- `C.clima` vale para a partida inteira (cada sala tem a sua instância de `createGame`). `C.step` usa `slip` (aceleração por segundo; 0 = velocidade imediata, como antes), `jump` (multiplica a duração e a altura do pulo) e `speed`. Com o clima normal, `step` dá exatamente o mesmo resultado de antes.
+- `caos.js` chama `G.setClima` só durante o evento e no fim da partida (`reset`) devolve o normal. `partida.js` expõe `_caos` (com `start(i)`) para os testes forçarem um evento.
+- No cliente, `visuals.js` desenha o aviso e a contagem no topo, o apagão (pela camada de luz), os canhões da rave, o gelo e a fumaça do café; `game.js` desenha a granada caindo.
 
 ### Armas e lâminas
 
@@ -254,6 +265,7 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `temas.test.js` | Todo mapa tem tema, nomes únicos, cada objeto tem desenho e a pintura cobre o mapa, também com parede quebrada |
 | `skins.test.js` | Eixos e limites; migração do visual antigo; normalização e sorteio |
 | `cliente.test.js` | O cliente inteiro (`public/*.js`, na ordem do `index.html`) num navegador falso (`navegador-falso.js`: DOM, canvas, áudio e WebSocket de mentira) ligado a partidas reais de cada modo, com teclas e mouse; fim de partida e voto; todos os eventos do protocolo; tecla N. Falha se o cliente mandar qualquer `err` |
+| `caos.test.js` | Caos desligado por padrão; ciclo aviso/evento/fim com clima só durante o evento; saco com todos os eventos; fim de partida limpa o clima; chuva de granadas em lugar aberto e abate do CÉU; gelo, mola e café no `step`; predição no gelo igual ao servidor |
 | `balanco.test.js` | Tempo para abater de cada arma e lâmina, medido no servidor (faixas largas); alcance do lança-chamas; pente e usos suficientes |
 | `zoeira.test.js` | Vingança e vingança dupla; derrubar o rei; sequência perdida; escudo no `hit`; prêmios do vexame; falas da Faísca; dorminhoco; horda sem vingança nem rei para monstros |
 

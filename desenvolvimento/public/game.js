@@ -201,6 +201,7 @@ function syncWalls(rows) {
 
 function onState(m) {
   applyMap(m.map);
+  G.setClima(m.cl);                 // física do clima (caos) igual à do servidor antes de prever
   syncWalls(m.walls || []);
   const now = performance.now();
   // estimativa do relógio do servidor (o pacote mais rápido é o mais confiável)
@@ -218,7 +219,7 @@ function onState(m) {
   // reconciliação: parte da posição oficial e reaplica os comandos ainda não confirmados
   const sp = pm.get(myId);
   if (sp && sp.al) {
-    const base = { x: sp.x, y: sp.y, jump: sp.j, jcd: sp.jc, dc: sp.dc, hv: sp.hv || 0 };
+    const base = { x: sp.x, y: sp.y, jump: sp.j, jcd: sp.jc, dc: sp.dc, hv: sp.hv || 0, vx: sp.vx || 0, vy: sp.vy || 0 };
     pending = pending.filter(c => c[0] > m.q);
     for (const c of pending) G.step(base, c[1], STEP);
     if (pred) {
@@ -1024,9 +1025,22 @@ function drawItems(t) {
       ctx.fillRect(x - 1, h - 3, 2, 7); ctx.fillRect(x - 4, h - 1, 8, 3);
     }
   }
-  for (const [x, y, fuse] of latest.g || []) {
+  for (const [x, y, total, sky] of latest.g || []) {
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y));
+    // chuva de granadas (caos): primeiro ela cai do céu (G.SKY s) sobre o aviso no chão
+    const fall = sky ? Math.max(0, total - G.FUSE) : 0, fuse = total - fall;
+    if (fall > 0) {
+      const h = Math.round(fall / G.SKY * 150), k = 1 - fall / G.SKY;
+      ctx.beginPath(); ctx.arc(0, 0, G.BLAST, 0, Math.PI * 2);
+      ctx.strokeStyle = Math.floor(total * 8) % 2 ? '#ff7a3d' : '#ff493d'; ctx.setLineDash([2, 5]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = `rgba(0,0,0,${0.15 + 0.3 * k})`; ctx.fillRect(-2 - Math.round(k * 3), -1, 4 + Math.round(k * 6), 3);
+      ctx.fillStyle = '#121222'; ctx.fillRect(-3, -h - 3, 6, 6);
+      ctx.fillStyle = '#ed5231'; ctx.fillRect(-2, -h - 2, 4, 4);
+      ctx.fillStyle = '#fff'; ctx.fillRect(-1, -h - 6, 2, 2);
+      ctx.restore();
+      continue;
+    }
     const flash = Math.floor(fuse * 12) % 2;
     ctx.beginPath(); ctx.arc(0, 0, G.BLAST, 0, Math.PI * 2);
     ctx.fillStyle = fuse < 0.4 ? '#ff451d35' : '#ff451d12'; ctx.fill();

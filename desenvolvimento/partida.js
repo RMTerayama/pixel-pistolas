@@ -90,6 +90,12 @@ module.exports = function createMatch(wsSend, game) {
   }
   const horde = game.mode === 'zombie' ? require('./horda')(G, players, spawn, damage, e => events.push(e)) : null;
   function targets() { return horde ? [...players.values(), ...horde.mobs.values()] : players.values(); }
+  // eventos do caos (modificador da sala)
+  const caos = require('./caos').forGame(G)({
+    emit: e => events.push(e), addGrenade: g => grenades.push(g),
+    alive: () => [...players.values()].filter(p => p.alive && !p.idle),
+  });
+  const caosOn = () => rules.mods.includes('caos');
   function endMatch(reason) {
     const ranked = realPlayers().sort(rules.rank);
     const win = !horde ? rules.winner(ranked) : reason === 'victory'
@@ -101,7 +107,7 @@ module.exports = function createMatch(wsSend, game) {
       unit: rules.def.unit, rows: ranked.map(p => ({
         id: p.id, n: p.name, c: p.color, sk: p.skin || undefined, k: p.kills, d: p.deaths, tm: p.team, sc: rules.score(p),
         acc: accuracy(p), best: p.best || 0, gk: p.gkills || 0 })), awards: awardsOf(ranked) };
-    bullets = []; grenades = [];
+    bullets = []; grenades = []; caos.reset();
     events.push({ t: 'matchend', winner: win?.n || '?', wc: win?.c || '#fff', reason });
     console.log(`# fim de partida (${reason}) - vencedor: ${win?.n}`);
   }
@@ -117,7 +123,7 @@ module.exports = function createMatch(wsSend, game) {
     G.loadMap(mapIndex);
     zoneIndex = 0; buildPickups();
     supplies = new Supplies(); bullets = []; grenades = [];
-    ghosts.clear(); horde?.reset();
+    ghosts.clear(); horde?.reset(); caos.reset();
     rules = makeRules();
     rules.start();
     zone = newZone(0);
@@ -155,7 +161,7 @@ module.exports = function createMatch(wsSend, game) {
     p.gun = p.special = p.rounds = 0;
     p.blade = p.bladeUses = 0;
     p.dest = null;
-    p.ammo = G.MAG_SIZE; p.reload = 0; p.cool = 0; p.knife = 0; p.spawnProt = G.PROTECTION; p.jump = 0; p.jcd = 0;
+    p.ammo = G.MAG_SIZE; p.reload = 0; p.cool = 0; p.knife = 0; p.spawnProt = G.PROTECTION; p.jump = 0; p.jcd = 0; p.vx = p.vy = 0;
     // Só quem acaba de entrar pode ficar esperando sem participar da partida.
     p.idle = !horde && !!p.sock && !players.has(p.id);
     p.sleepT = 0;
@@ -298,7 +304,7 @@ module.exports = function createMatch(wsSend, game) {
       if (k === bot && p.sock) say(bot, ['KKKKK', 'FÁCIL!', 'SENTIU?', 'VOLTA PRO TREINO', 'GG EZ'], true);
     }
     if (p === bot) say(bot, ['VOLTO JÁ', 'FOI SORTE!', 'LAG!', 'AI AI AI', 'ME ESPERA...'], true);
-    events.push({ t: 'kill', killer: k?.name || '?', kc: k ? rules.colorOf(k) : '#fff',
+    events.push({ t: 'kill', killer: k?.name || projectile.from || '?', kc: k ? rules.colorOf(k) : '#fff',
       victim: p.name, vc: rules.colorOf(p), x: p.x, y: p.y, blast, knife, w, bl,
       revenge, king: king && k && k !== p ? true : undefined, lost: lost >= 3 ? lost : undefined, slept: slept || undefined });
     rules.onKill(k, p, { blast, knife: !!knife });
@@ -391,10 +397,12 @@ module.exports = function createMatch(wsSend, game) {
     if (!horde) updatePractice(dt);
     if (!players.size) {                 // sala vazia: a próxima turma começa uma partida do zero
       if (match.phase !== 'play' || match.time !== rules.def.time) { match.phase = 'play'; match.time = rules.def.time; match.results = null; }
+      if (caos.current) caos.reset();
       return;
     }
     updateMatch(dt);
     if (match.phase === 'results') return;
+    if (caosOn()) caos.tick(dt);
     walls.update(dt, horde ? [...targets()] : players, grenades, supplies.items);
     updateZone(dt);
     rules.update(dt);
@@ -493,18 +501,21 @@ module.exports = function createMatch(wsSend, game) {
         gc: Math.ceil(p.grenade * 10) / 10, boost: Math.ceil(p.boost), kn: r2(p.knife),
         gun: p.gun, special: p.special, rounds: p.rounds, bl: p.blade || undefined, bu: p.blade ? p.bladeUses : undefined,
         tm: p.team, sc: rules.score(p), kf: rules.knifeHand(p) ? 1 : undefined, hv: p.hv || undefined,
+        vx: G.clima.slip ? r2(p.vx || 0) : undefined, vy: G.clima.slip ? r2(p.vy || 0) : undefined,
       })),
       // balas: id, posição e velocidade -> o cliente as move suavemente entre pacotes
       b: bullets.map(b => [b.id, Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy), b.gun]),
       drops: supplies.items.map(i => [Math.round(i.x), Math.round(i.y), i.gun, i.ammo, Math.ceil(i.fall * 100) / 100, Math.ceil(i.life), !!i.used]),
       nextDrop: Math.ceil(supplies.timer),
       walls: walls.snapshot(),
-      g: grenades.map(g => [r2(g.x), r2(g.y), r2(g.fuse)]),
+      g: grenades.map(g => g.sky ? [r2(g.x), r2(g.y), r2(g.fuse), 1] : [r2(g.x), r2(g.y), r2(g.fuse)]),   // 4º = caindo do céu
+      cx: caosOn() ? caos.state() : undefined,
       practice: !!bot, zone: [zone.x, zone.y, Math.ceil(zone.delay), Math.ceil(zone.time), r2(zone.progress / G.CAPTURE),
         zone.holder || 0, rules.zonePoints ? 1 : 0],
       md: rules.state(), horde: horde?.state(),
       items: pickups.map(i => [i.x, i.y, i.boost, Math.ceil(i.cd)]),
       map: G.mapIndex,
+      cl: G.climaNormal() ? undefined : G.clima,
       match: [match.phase === 'results' ? 2 : bot ? 1 : 0, Math.ceil(match.time), rules.def.limit, Math.ceil(match.next)],
       res: match.phase === 'results' ? { ...match.results, choices: match.choices,
         votes: match.choices.map(i => [...match.votes.values()].filter(v => v === i).length),
@@ -596,6 +607,7 @@ module.exports = function createMatch(wsSend, game) {
   return {
     join, leave, receive, realPlayers,
     game,
+    _caos: caos,                         // para os testes forçarem um evento
     info: () => ({ count: realPlayers().length, map: G.mapName, mapIndex: G.mapIndex, results: match.phase === 'results',
       mode: G.modeOf(game.mode).name, mods: game.mods }),
     tick(dt, now, send = true) { update(dt); if (send) broadcast(now); }
