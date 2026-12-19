@@ -34,34 +34,39 @@ const Painel = (() => {
       dot(p===me?'#fff':'#54f4bd',p.x,p.y,4);
     g.restore();
   }
+  // Zumbis da horda. Devolve uma lista {y, draw} para o game.js ordenar junto com os jogadores
+  // (quem está mais embaixo na tela fica na frente).
   const positions=new Map();
-  function enemies(g,list,t,dt) {
-    const visible=new Set();
+  function enemies(list,t,dt) {
+    const visible=new Set(), out=[];
     for(const [id,x,y,kind,hp,a,bite] of list||[]) {
       visible.add(id);
-      const p=positions.get(id)||{x,y};
-      p.x+=(x-p.x)*(1-Math.exp(-40*dt));p.y+=(y-p.y)*(1-Math.exp(-40*dt));
+      const p=positions.get(id)||{x,y,hp,flash:0,moving:0};
+      const nx=p.x+(x-p.x)*(1-Math.exp(-40*dt)), ny=p.y+(y-p.y)*(1-Math.exp(-40*dt));
+      p.moving=Math.max(0,p.moving-dt); if(Math.hypot(nx-p.x,ny-p.y)>0.02) p.moving=.15;
+      p.x=nx;p.y=ny;
+      if(hp<p.hp) p.flash=.14;                  // levou dano: pisca branco
+      p.hp=hp; p.flash=Math.max(0,p.flash-dt);
       positions.set(id,p);
-      const scale=[1,.88,1.45][kind], skin=['#98ca67','#e3a74f','#b7a4de'][kind];
-      const r=(c,u,v,w,h)=>{g.fillStyle=c;g.fillRect(u,v,w,h);};
-      const step=Math.sin(t*(kind===1?19:11)+id)>0?1:-1;
-      g.save();g.translate(Math.round(p.x),Math.round(p.y));g.scale(scale,scale);
-      r('#11132979',-7,-2,14,4);
-      r('#252339',-4,-3,3,4+step);r('#252339',1,-3,3,4-step);
-      g.save();g.rotate(a/100);
-      for(const side of [-1,1]) {
-        r('#232435',0,side*4-2,8,4);
-        r(skin,3,side*4-1,5+(bite?4:step*side),2);
-      }
-      g.restore();
-      g.scale(Math.cos(a/100)<0?-1:1,1);g.translate(0,bite?2:step*.5);
-      r('#181a2b',-5,-13,10,11);r(kind===2?'#8c3c60':'#3d6156',-4,-7,8,4);
-      r(skin,-4,-12,9,6);r('#4b5949',-4,-13,6,2);r('#20232e',-2,-10,7,2);
-      r('#ff644b',-1,-10,2,2);r('#ffdc71',3,-10,1,2);r('#f9e8b6',1,-7,3,1);
-      if(hp<100||kind===2) {r('#191b2d',-5,-16,10,2);r('#f06961',-5,-16,hp/10,1);}
-      g.restore();
+      const v=Math.abs(id)%4, rate=kind===1?10:kind===2?4.5:6;
+      const frame=bite?3:p.moving?1+(Math.floor(t*rate+v*.37)%2):0;
+      const flip=Math.cos(a/100)<0, big=kind===2;
+      out.push({y:p.y,draw:g=>{
+        const px=Math.round(p.x), py=Math.round(p.y);
+        // sombra em elipse, igual à dos jogadores (maior no brutamontes)
+        g.fillStyle='rgba(0,0,0,.35)';
+        g.fillRect(px-(big?6:4),py+(big?5:4),big?12:8,1); g.fillRect(px-(big?7:5),py+(big?6:5),big?14:10,2);
+        const lurch=frame===3?0:Math.round(Math.sin(t*rate*Math.PI+v)*.6);   // cambaleio
+        const h=window.SKINS?.zombie?SKINS.zombie(g,{kind,v},px,py+lurch,{frame,flip,flash:p.flash}):16;
+        if(hp<100||big) {
+          const top=py+7-h-4;
+          g.fillStyle='#000';g.fillRect(px-8,top,16,3);
+          g.fillStyle=hp>50?'#9be05a':hp>25?'#f1c40f':'#e74c3c';g.fillRect(px-7,top+1,Math.ceil(14*hp/100),1);
+        }
+      }});
     }
     for(const id of positions.keys()) if(!visible.has(id)) positions.delete(id);
+    return out;
   }
   return {prefs,output,radar,enemies};
 })();

@@ -5,7 +5,7 @@ function forGame(G) {
   const FINAL = G.LADDER.length;                     // corrida: nível da faca
 
   // Valida o que veio do navegador: modo conhecido, só modificadores permitidos nele
-  // e mapa inicial existente (salas antigas ou retomadas sem mapa começam na Arena).
+  // e mapa inicial existente (salas antigas ou retomadas sem mapa começam no primeiro mapa).
   function normalize(game) {
     const mode = G.modeOf(game && game.mode).id;
     const allowed = G.modsFor(mode);

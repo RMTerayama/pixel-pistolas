@@ -17,7 +17,7 @@ function room(mode, n = 2, mods = []) {
   const ready = () => ps.forEach(p => { p.spawnProt = 0; p.idle = false; });
   ready();
   const tick = (dt = 1 / 60) => match.tick(dt, Date.now());
-  // a esfaqueia b numa faixa livre do mapa Arena
+  // a esfaqueia b numa faixa livre do mapa inicial (Velho Oeste)
   function stab(a, b, x = 100) {
     Object.assign(b, { x, y: 40, jump: 0 });
     Object.assign(a, { x: x - 12, y: 40, knife: 0, budget: 1 });

@@ -55,7 +55,6 @@
   const lastDust = new Map(), lastJz = new Map();
   const streak = new Map(), multi = new Map(), lastKillAt = new Map();
   const banners = [];
-  const chalks = [];         // contorno de giz de quem caiu
   const dizzy = new Map();   // id -> estrelinhas depois de dar de cara na parede
   const zs = [];             // "z" subindo de quem dorme no ponto
   let lastLeader = null;     // para as palmas quando o líder muda
@@ -125,6 +124,9 @@
         g.fillRect(x + 2, y + TILE - 3, 2, 1); g.fillRect(x + TILE - 4, y + TILE - 3, 2, 1);
       }
     }
+    // mapas temáticos: as luzes vêm dos objetos do lugar (velas, janelas, carrossel...)
+    const def = G.MAPS[G.mapIndex];
+    if (window.Temas && Temas.kinds(def.theme)) { lamps.length = 0; lamps.push(...Temas.lights(def)); }
   }
 
   // ---------- eventos do servidor ----------
@@ -175,9 +177,7 @@
         if (e.owner === myId && e.id !== myId) { hitmarker = 0.18; hitmarkerKill = false; tone(1500, 1100, 0.04, 0.05, 'square'); }
         break;
       case 'kill': {
-        splat(e.x, e.y, 26, 9);
-        chalks.push({ x: Math.round(e.x), y: Math.round(e.y), flip: Math.random() < 0.5, life: 7, max: 7 });
-        if (chalks.length > 12) chalks.shift();
+        splat(e.x, e.y, 80, 14);
         // zoeira: o anúncio mais forte leva o som
         if (e.king) { banner(`${e.killer} DERRUBOU O REI!`, '#f1c40f', true, 'king'); jeer('king', e.x, latest, myId); }
         if (e.revenge) {
@@ -244,7 +244,7 @@
         emoteSound(e.i, e.id === myId);
         break;
       case 'matchstart':
-        streak.clear(); multi.clear(); lastKillAt.clear(); banners.length = 0; lastLeader = null; chalks.length = 0;
+        streak.clear(); multi.clear(); lastKillAt.clear(); banners.length = 0; lastLeader = null;
         banner(e.mode ? `${e.mode.toUpperCase()} • ${e.map}` : `NOVA PARTIDA • ${e.map}`, '#9fe8ff');
         fanfare(3);
         break;
@@ -291,23 +291,6 @@
       dg.globalCompositeOperation = 'source-over';
     }
     ctx.drawImage(decal, 0, 0);
-
-    // contorno de giz de desenho animado onde alguém caiu
-    for (let i = chalks.length - 1; i >= 0; i--) {
-      const c = chalks[i]; c.life -= dt;
-      if (c.life <= 0) { chalks.splice(i, 1); continue; }
-      const s = c.flip ? -1 : 1, x = c.x, y = c.y;
-      ctx.save(); ctx.globalAlpha = Math.min(0.75, c.life / 1.5);
-      ctx.strokeStyle = '#f2efe6'; ctx.lineWidth = 1; ctx.setLineDash([2, 1]);
-      ctx.beginPath(); ctx.arc(x - 10 * s, y, 3.5, 0, Math.PI * 2); ctx.stroke();          // cabeça
-      ctx.strokeRect(Math.min(x - 6 * s, x + 3 * s), y - 3.5, 9, 7);                    // tronco
-      ctx.beginPath();
-      ctx.moveTo(x - 5 * s, y - 3.5); ctx.lineTo(x - 2 * s, y - 9);                     // braços
-      ctx.moveTo(x - 4 * s, y + 3.5); ctx.lineTo(x - 7 * s, y + 8);
-      ctx.moveTo(x + 3 * s, y - 2); ctx.lineTo(x + 11 * s, y - 5);                      // pernas
-      ctx.moveTo(x + 3 * s, y + 2); ctx.lineTo(x + 10 * s, y + 6);
-      ctx.stroke(); ctx.restore();
-    }
 
     // poeira dos passos e pouso de pulo
     for (const p of info.view.players) {
@@ -450,19 +433,21 @@
     // ---------- iluminação ----------
     lg.globalCompositeOperation = 'source-over';
     lg.clearRect(0, 0, light.width, light.height);
-    lg.fillStyle = 'rgba(10,8,28,0.30)'; lg.fillRect(0, 0, light.width, light.height);
+    const look = (window.Temas && G && Temas.look(G.MAPS[G.mapIndex].theme)) || { dark: 'rgba(10,8,28,0.30)', light: '255,190,90', mote: '200,255,170' };
+    lg.fillStyle = look.dark; lg.fillRect(0, 0, light.width, light.height);
     lg.globalCompositeOperation = 'destination-out';
     const hole = (x, y, r, a) => {
       const gr = lg.createRadialGradient(x / LS, y / LS, 0, x / LS, y / LS, r / LS);
       gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
       lg.fillStyle = gr; lg.fillRect((x - r) / LS, (y - r) / LS, 2 * r / LS, 2 * r / LS);
     };
-    for (const l of lamps) hole(l.x, l.y + 6, 62 + Math.sin(t * 7 + l.ph) * 3 + (rnd(Math.floor(t * 12), l.ph) > 0.95 ? -10 : 0), 0.95);
+    for (const l of lamps) hole(l.x, l.y + 6, (l.r || 62) + Math.sin(t * 7 + l.ph) * 3 + (rnd(Math.floor(t * 12), l.ph) > 0.95 ? -10 : 0), 0.95);
     for (const p of info.view.players) if (p.al) {
       const me = p.id === info.myId;
       hole(me ? info.me.x : p.x, me ? info.me.y : p.y, me ? 70 : 48, me ? 0.9 : 0.75);
     }
     for (const it of info.latest.items || []) if (!it[3]) hole(it[0], it[1], 28, 0.6);
+    for (const z of info.latest.horde?.list || []) hole(z[1], z[2] - 4, z[3] === 2 ? 26 : 18, 0.35);   // vulto dos zumbis no escuro
     for (const g of info.latest.g || []) hole(g[0], g[1], 26, 0.7);
     for (const [bx, by] of cur) hole(bx, by, 14, 0.6);
     for (const f of flashes) hole(f.x, f.y, f.r, Math.min(1, f.life / f.max + 0.2));
@@ -490,16 +475,17 @@
       ctx.fillStyle = gr; ctx.fillRect(f.x - f.r, f.y - f.r, 2 * f.r, 2 * f.r);
     }
     for (const l of lamps) {
-      const gr = ctx.createRadialGradient(l.x, l.y + 4, 0, l.x, l.y + 4, 40);
-      gr.addColorStop(0, 'rgba(255,190,90,.10)'); gr.addColorStop(1, 'rgba(255,190,90,0)');
-      ctx.fillStyle = gr; ctx.fillRect(l.x - 40, l.y - 36, 80, 80);
+      const r = Math.round((l.r || 62) * 0.65);
+      const gr = ctx.createRadialGradient(l.x, l.y + 4, 0, l.x, l.y + 4, r);
+      gr.addColorStop(0, `rgba(${look.light},.13)`); gr.addColorStop(1, `rgba(${look.light},0)`);
+      ctx.fillStyle = gr; ctx.fillRect(l.x - r, l.y + 4 - r, 2 * r, 2 * r);
     }
     // vaga-lumes / poeira no ar
     for (const m of motes) {
       m.y -= m.sp * dt; m.x += Math.sin(t * 0.7 + m.ph) * dt * 4;
       if (m.y < -2) { m.y = H + 2; m.x = Math.random() * W; }
       const a = 0.25 + 0.25 * Math.sin(t * 2 + m.ph);
-      ctx.fillStyle = `rgba(200,255,170,${a})`; ctx.fillRect(Math.round(m.x), Math.round(m.y), 1, 1);
+      ctx.fillStyle = `rgba(${look.mote},${a})`; ctx.fillRect(Math.round(m.x), Math.round(m.y), 1, 1);
     }
     ctx.restore();
 
@@ -687,7 +673,7 @@
     const round = md.rd;                 // eliminação: [rodada, fase 0/1/2, segundos, último vencedor]
     let label;
     const h=info.latest.horde;
-    if(h) label='HORDA  •  '+(h.rest?'ONDA '+(h.wave+1)+' EM '+h.rest+'s':'ONDA '+h.wave+'/10   •   '+h.left+' RESTANTES')+'  •  '+G2.mapName;
+    if(h) label='HORDA  •  '+(h.rest?'ONDA '+(h.wave+1)+' EM '+h.rest+'s':'ONDA '+h.wave+'/10   •   '+h.left+' RESTANTES')+(h.boost?'  •  DIFICULDADE +'+h.boost+'%':'')+'  •  '+G2.mapName;
     else if (phase === 1) label = `TREINO • ${G2.mapName} • chame os amigos!`;
     else if (round) label = `RODADA ${round[0]}  •  ${round[1] === 0 ? 'PREPARAR ' + round[2] + 's' : round[1] === 1 ? fmt(round[2]) : 'FIM DA RODADA'}  •  VENCE QUEM FIZER ${limit}  •  ${G2.mapName}`;
     else {
