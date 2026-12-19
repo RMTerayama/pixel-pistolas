@@ -51,7 +51,7 @@
     if (nome && lista.length) {
       const tem = eu?.conquistas || {};
       const n = lista.filter(c => tem[c.id]).length;
-      html += `<p><i>CONQUISTAS</i> <b>${n}/${lista.length}</b></p><div class="conqs">` + lista.map(c => {
+      html += `<p><i>CONQUISTAS</i> <b>${num(n)}/${lista.length}</b></p><div class="conqs">` + lista.map(c => {
         const quando = tem[c.id] ? new Date(tem[c.id]).toLocaleDateString('pt-BR') : '';
         return `<span class="${quando ? 'ok' : ''}" title="${esc(c.d)}${quando ? ' • ' + quando : ''}">${esc(c.n)}</span>`;
       }).join('') + '</div>';

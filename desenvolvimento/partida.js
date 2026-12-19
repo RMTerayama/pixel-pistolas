@@ -141,8 +141,10 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
         acc: accuracy(p), best: p.best || 0, gk: p.gkills || 0 })) };
     const awards = awardsOf(ranked);
     match.results.awards = awards.map(({ who, ...a }) => a);
-    if (stats) record(ranked, win, awards, reason);
-    else endAchievements(ranked, reason);
+    // quem entrou e não fez nada até o fim não "jogou" a partida (nem fica de lanterna)
+    const played = ranked.filter(p => !p.idle);
+    if (stats) record(played, win, awards, reason);
+    else endAchievements(played, reason);
     bullets = []; grenades = []; caos.reset(); chapeu.reset();
     events.push({ t: 'matchend', winner: win?.n || '?', wc: win?.c || '#fff', reason });
     console.log(`# fim de partida (${reason}) - vencedor: ${win?.n}`);
@@ -183,7 +185,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
   function endAchievements(ranked, reason) {
     ranked.forEach((p, i) => {
       if ((p.deaths || 0) >= 10) unlock(p, 'queijo');
-      if (!p.idle && !p.shots && !p.stabs && !p.throws) unlock(p, 'pacifista');
+      if (!p.shots && !p.stabs && !p.throws) unlock(p, 'pacifista');
       if (!horde && !rules.teams && ranked.length >= 3 && i === ranked.length - 1) unlock(p, 'lanterna');
       if (horde && reason === 'victory') unlock(p, 'sobrevivente');
       let total = 0;
@@ -224,7 +226,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
   }
   function chooseMap() {
     const tally = new Map(match.choices.map(i => [i, 0]));
-    for (const v of match.votes.values()) if (tally.has(v)) tally.set(v, tally.get(v) + 1);
+    for (const [id, v] of match.votes) if (players.has(id) && tally.has(v)) tally.set(v, tally.get(v) + 1);
     const max = Math.max(0, ...tally.values());
     const top = [...tally].filter(([, n]) => n === max).map(([i]) => i);
     return top.length ? top[Math.floor(Math.random() * top.length)] : G.mapIndex;
@@ -317,6 +319,11 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
       match.votes.set(p.id, match.votes.get(ghost.id));
       match.votes.delete(ghost.id);
     }
+    if (!horde && ghost && ghost.survivor.alive && match.phase === 'play' && Date.now() - ghost.at < 60000) {
+      const { hp, x, y, shield, gun, special, rounds, spawnProt } = ghost.survivor;
+      Object.assign(p, { hp, x, y, shield, gun, special, rounds, spawnProt: Math.min(p.spawnProt, spawnProt || 0), idle: false });
+      if (G.boxHitsWall(p.x, p.y, G.RADIUS)) { const safe = pickSpawn(p, players, grenades); p.x = safe.x; p.y = safe.y; }
+    }
     if (horde && ghost) {
       Object.assign(p,ghost.survivor);
       if (G.boxHitsWall(p.x,p.y,G.RADIUS)) {
@@ -334,10 +341,11 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     for (const c of cmds) {
       if (!Array.isArray(c)) continue;
       const [seq, bits, a] = c;
-      if (!(seq > p.ack)) continue;
+      if (!Number.isSafeInteger(seq) || !(seq > p.ack)) continue;   // número de verdade (o "q" do estado é escrito cru)
       p.ack = seq;
-      p.bits = bits | 0;
-      if (Number.isFinite(a)) p.a = a;
+      p.bits = typeof bits === 'number' ? bits | 0 : 0;
+      if (typeof a === 'number' && Number.isFinite(a)) p.a = Math.atan2(Math.sin(a), Math.cos(a));
+      p.cmdAge = 0;
       if (!p.alive) continue;
       if (p.budget < G.STEP * 0.5) continue;     // excesso de comandos: descarta (cliente corrige)
       p.budget -= G.STEP;
@@ -419,7 +427,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
       if (bot) k.practiceKills++;
       else k.kills++;
       k.streak = (k.streak || 0) + 1; k.best = Math.max(k.best || 0, k.streak);
-      if (blast) k.gkills = (k.gkills || 0) + 1;
+      if (blast && !projectile.gun) k.gkills = (k.gkills || 0) + 1;   // COVEIRO: só granada de mão
       if (knife) k.kkills = (k.kkills || 0) + 1;
       if (!bot) { const w = weaponName(projectile, blast); k.armas ||= {}; k.armas[w] = (k.armas[w] || 0) + 1; }
       // vingança: abateu alguém que te abateu e ainda não levou o troco (dupla = segunda na mesma vida)
@@ -562,7 +570,8 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     }
     G.setPuddles(puddles.map(d => [d.x, d.y, d.r]));
     if (chapeuOn()) chapeu.tick(dt);
-    walls.update(dt, horde ? [...targets()] : players, grenades, supplies.items);
+    // o chapéu no chão também segura a parede aberta (senão fica preso dentro dela para sempre)
+    walls.update(dt, horde ? [...targets()] : players, grenades, chapeu.hat && !chapeu.hat.holder ? [...supplies.items, chapeu.hat] : supplies.items);
     updateZone(dt);
     rules.update(dt);
     if (rules.supplies) supplies.update(dt, players.size, zone, events);
@@ -576,6 +585,13 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
         continue;
       }
       if (p.spawnProt > 0) p.spawnProt -= dt;
+      // cliente que parou de mandar comandos (aba escondida, travou ou trapaça): o pulo não congela no ar
+      // (invulnerável) e o último gatilho não fica apertado para sempre
+      if (p.sock && (p.cmdAge = (p.cmdAge || 0) + dt) > 0.25) {
+        p.bits = 0;
+        if (p.jump > 0) p.jump = Math.max(0, p.jump - dt);
+        if (p.jcd > 0) p.jcd = Math.max(0, p.jcd - dt);
+      }
       if (p.idle && p.bits) p.idle = false;          // qualquer ação (andar, atirar, mirar, pular...) encerra a proteção
       // dorminhoco: nenhuma tecla, nenhum botão e a mira parada (a proteção de quem acabou de entrar não conta)
       const awake = p.bits || p.idle || p.sleepA === undefined || Math.abs(p.a - p.sleepA) > 0.01;
@@ -624,7 +640,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
       const steps = Math.ceil(gun.speed * travel / 3);
       const shooter = players.get(b.owner);
       // lança-granadas: explode na parede, em quem tocar ou no fim do alcance
-      const boom = () => { explode({ owner: b.owner, x: b.x, y: b.y, power: gun.power }); return false; };
+      const boom = () => { explode({ owner: b.owner, x: b.x, y: b.y, power: gun.power, gun: b.gun }); return false; };
       const end = () => (gun.explode ? boom() : gun.splash ? splash(b) : false);
       for (let i = 0; i < steps; i++) {
         if (!advance(b, travel / steps, events)) return end();
@@ -695,8 +711,9 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
 
   // placar guardado de quem saiu, para reconectar sem perder pontos nem o time
   const ghostOf = p => ({
-    id:p.id, color:p.color, team:p.team, score:p.score, level:p.level,
-    stats:Object.fromEntries(['kills','deaths','shots','hits','best','streak','gkills','practiceKills','practiceDeaths','bonus','hatTime'].map(key=>[key,p[key]])),
+    id:p.id, color:p.color, team:p.team, score:p.score, level:p.level, at: Date.now(),
+    stats:{ ...Object.fromEntries(['kills','deaths','shots','hits','best','streak','gkills','kkills','shieldsGot','practiceKills','practiceDeaths',
+      'bonus','hatTime','stabs','throws','revenges'].map(key=>[key,p[key]])), armas: { ...(p.armas || {}) }, nemeses: new Set(p.nemeses || []) },
     survivor:{alive:p.alive,hp:p.hp,x:p.x,y:p.y,spawnProt:p.spawnProt,gun:p.gun,special:p.special,rounds:p.rounds,shield:p.shield}
   });
 
@@ -705,19 +722,24 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
       const token = typeof msg.token === 'string' ? msg.token.slice(0, 40) : '';
       if (token) for (const o of [...players.values()]) {
         if (o.token !== token) continue;
-        rules.leave(o);
-        players.delete(o.id);
-        ghosts.set(token, ghostOf(o));
-        o.sock.destroy();
+        leave(o, true);
+        // avisa a conexão antiga: se for outra aba (aba duplicada copia o token), ela troca de token
+        // em vez de entrar de volta e derrubar esta, num vaivém sem fim
+        wsSend(o.sock, JSON.stringify({ t: 'replaced' }));
+        if (o.sock.end) { o.sock.end(); setTimeout(() => o.sock.destroy?.(), 1000); }
+        else o.sock.destroy?.();
       }
-      const base = String(msg.name || '').replace(/[^\p{L}\p{N} _\-.]/gu, '').trim().slice(0, 12) || 'Jogador';
+      const raw = typeof msg.name === 'string' ? msg.name.normalize('NFC') : '';
+      const base = raw.replace(/[^\p{L}\p{N} _\-.]/gu, '').trim().slice(0, 12) || 'Jogador';
+      // visual escolhido na tela de entrada (só números pequenos; o cliente interpreta). Validado antes de
+      // criar o jogador: um valor estranho não pode deixar um jogador "fantasma" na partida
+      const skin = Array.isArray(msg.skin) ? msg.skin.slice(0, 10).map(v => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(31, v | 0)) : 0)) : null;
       let name = base, n = 2;
       const taken = nm => [...players.values()].some(p => p.name.toLowerCase() === nm.toLowerCase());
       while (taken(name)) name = `${base}${n++}`;
       const player = addPlayer(name, sock, token);
       player.token = token;
-      // visual escolhido na tela de entrada (só números pequenos; o cliente interpreta)
-      player.skin = Array.isArray(msg.skin) ? msg.skin.slice(0, 10).map(v => Math.max(0, Math.min(31, v | 0))) : null;
+      player.skin = skin;
       // cor preferida da roupa, se ninguém estiver usando
       if (typeof msg.color === 'string' && COLORS.includes(msg.color) &&
           ![...players.values()].some(o => o !== player && o.color === msg.color)) player.color = msg.color;
@@ -727,14 +749,17 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
   function receive(player, msg) {
     if (msg.t === 'in' && player && match.phase === 'play') {
       if (Array.isArray(msg.c)) applyCommands(player, msg.c.slice(0, 30));
-    } else if (msg.t === 'err') {
-      console.log(`[erro no navegador de ${player ? player.name : player.sock.remoteAddress}] ${String(msg.msg).slice(0, 300)}`);
+    } else if (msg.t === 'err' && player) {
+      const now = Date.now();
+      if (now - (player.lastErr || 0) < 1000 || typeof msg.msg !== 'string') return;
+      player.lastErr = now;
+      console.log(`[erro no navegador de ${player.name}] ${msg.msg.slice(0, 300).replace(/[\x00-\x1f\x7f]/g, ' ')}`);
     } else if (msg.t === 'vote' && player) {
-      if (match.phase === 'results' && match.choices.includes(msg.map | 0)) match.votes.set(player.id, msg.map | 0);
+      if (match.phase === 'results' && Number.isInteger(msg.map) && match.choices.includes(msg.map)) match.votes.set(player.id, msg.map);
     } else if (msg.t === 'tutorial' && player && bot && player !== bot) {
       bot.calm = !!msg.on;               // tutorial do treino aberto: a Faísca não ataca
     } else if (msg.t === 'emote' && player) {
-      const now = Date.now(), i = msg.i | 0;
+      const now = Date.now(), i = Number.isInteger(msg.i) ? msg.i : -1;
       if (i >= 0 && i < G.EMOTES.length && now - (player.lastEmote || 0) > G.EMOTE_CD * 1000) {
         sendEmote(player, i, now);
         // no treino, a Faísca às vezes faz coro com você
@@ -760,16 +785,20 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     for (const id of ids) unlock(players.get(id), 'coral');
   }
 
-  function leave(player) {
+  // swap: a mesma aba reconectou (o jogador volta já já; sem aviso de saída)
+  function leave(player, swap = false) {
     if (player && players.has(player.id)) {
       rules.leave(player);
       players.delete(player.id);
       bullets = bullets.filter(b => b.owner !== player.id);
       grenades = grenades.filter(g => g.owner !== player.id);
       if (!players.size) for (const item of pickups) item.cd = 0;
-      if (player.token) ghosts.set(player.token, ghostOf(player));
-      events.push({ t: 'msg', text: `${player.name} saiu da sala` });
-      console.log(`- ${player.name} desconectou`);
+      if (player.token) ghosts.set(player.token, ghostOf(player));   // guarda também o voto (match.votes por id)
+      else match.votes.delete(player.id);                            // sem token não volta: o voto sai
+      if (!swap) {
+        events.push({ t: 'msg', text: `${player.name} saiu da sala` });
+        console.log(`- ${player.name} desconectou`);
+      }
     }
 
   }

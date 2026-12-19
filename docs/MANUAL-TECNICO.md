@@ -66,6 +66,8 @@ Não há dependências externas: o servidor HTTP e o WebSocket (RFC 6455) são i
 - **Passo fixo:** cada comando de entrada vale `C.STEP = 1/60` s de movimento. O cliente agrupa os passos acumulados e envia em lotes (`{t:'in', c:[...]}`).
 - **Orçamento:** o servidor dá a cada jogador um "orçamento" de tempo que cresce com o relógio real (máximo 0,25 s). Comandos além disso são descartados, o que impede andar mais rápido mandando comandos demais.
 - **Física compartilhada:** `G.step(estado, bits, dt)` move `{x, y, jump, jcd, dc, hv}` com colisão por caixa (`boxHitsWall`). O dash e o pulo também estão nela. `hv` (carregando bandeira) reduz a velocidade e bloqueia o dash.
+- **Sem comandos:** se um jogador não manda comando há mais de 0,25 s (aba escondida, travou ou trapaça), o servidor solta o gatilho (`bits = 0`) e deixa o pulo terminar pelo relógio, senão ele ficaria invulnerável no ar.
+- **Reconexão:** quem volta com o mesmo `token` recupera placar, estatísticas da partida (`ghostOf`) e, se estava vivo há menos de 60 s, a vida, o lugar e a arma (sem cura nem proteção de graça).
 - **Servidor:** um `setInterval` de 1000/60 ms chama `tick(dt, agora)` em cada sala. `update()` simula e `broadcast()` envia o estado a todos os jogadores.
 - **Predição e reconciliação:** o cliente aplica os próprios comandos na hora. A cada estado, parte da posição oficial e reaplica os comandos ainda não confirmados (`q` = último comando confirmado). Diferenças pequenas são suavizadas.
 - **Interpolação:** os outros jogadores e as balas são desenhados com 50 ms de atraso (`INTERP_MS`), entre dois estados recebidos.
@@ -103,6 +105,7 @@ Todas as mensagens são JSON com o campo `t`.
 | `state` | Estado completo, 60 vezes por segundo (abaixo) |
 | `pong` | `ts` |
 | `roomError` | `text`: sala fechou, nome inválido ou em uso |
+| `replaced` | Outra conexão com o mesmo `token` entrou no lugar desta (aba duplicada copia o `sessionStorage`). O cliente gera um token novo e, ao reconectar, vira outro jogador |
 
 ### Campos do `state`
 
@@ -318,6 +321,7 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `conquistas.test.js` | Lista sem ids repetidos; primeiro sangue, troco e regicida, soneca, imparável, chinelada, tiro no pé, coral, chapeleiro; fim de partida (queijo suíço, pacifista, lanterninha); treino não dá conquista; uma vez por nome com as estatísticas (gravada na hora, lembrada em outra sala) e veterano |
 | `treino.test.js` | Faísca: vai à caixa e prefere lâmina; ignora caixa caindo, bexiga e caixa quando já está armada; recua de lança-chamas e motosserra (e não da pistola); lança-granadas de meia distância e pistola de perto; encosta com lâmina; busca o chapéu; calma não ataca |
 | `horda.test.js` | Quantidade por jogador e vida +45%; mordida igual com 1 ou 4; `onWave` nas 10 ondas; caixa garantida que machuca no começo da onda (e nada com `semcaixas`); simulação de 1 a 4 jogadores parados atirando chega à mesma onda (dano por segundo fraco, médio e forte) |
+| `revisao.test.js` | Regressões da revisão: nomes `__proto__`/`constructor` não poluem as estatísticas; `join` com visual e nome malformados; mensagens malformadas não lançam; pulo e gatilho soltam sem comandos; reconexão volta com vida, lugar e estatísticas da partida; `replaced` na conexão antiga; voto de quem saiu não conta; abate do lança-granadas; `configure` em rajada |
 | `zoeira.test.js` | Vingança e vingança dupla; derrubar o rei; sequência perdida; escudo no `hit`; prêmios do vexame; falas da Faísca; dorminhoco; horda sem vingança nem rei para monstros |
 
 ### Globais do cliente
@@ -343,7 +347,8 @@ Os testes não veem a tela. Depois de `node salas.js testar`, abra http://127.0.
 
 - No máximo **10 eixos** de visual, com **32 opções** cada, sem mudar o protocolo (`join` e a validação em `partida.js`).
 - **Votação de mapa:** limitada a 6 mapas sorteados mais o SURPRESA, cabe nas teclas 1–9 mesmo com mais mapas.
-- **Emotes:** só 4 (o servidor aceita `i < 4`), e as teclas 1–4 também votam na tela de resultado.
+- **Emotes:** 12 (`C.EMOTES`); as teclas 1–9 só alcançam os 9 primeiros (os ícones só pela roda, tecla T) e votam na tela de resultado.
+- **Abates identificados por nome:** o evento `kill` traz `killer`/`victim` como nome. Sequência, abate múltiplo e câmera de abate usam o nome; um jogador chamado "Zumbi" se confunde com os monstros da horda.
 - A lista `COLORS` é duplicada em `skins.js` e `partida.js`.
 - A partida da sala principal recomeça a cada publicação, porque o servidor reinicia.
 - O bot só existe no treino e não conhece bandeiras nem zonas de domínio.

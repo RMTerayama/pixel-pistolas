@@ -78,7 +78,7 @@ module.exports = function horde(G, players, spawn, damage, emit, hooks = {}) {
     if((refresh-=dt)<=0) { route(live); refresh=.12; }
     for(const z of mobs.values()) {
       const i=cell(z), j=next[i], p=targets[i];
-      if(j<0 || !p?.alive) continue;
+      if(j<0 || !p?.alive || players.get(p.id)!==p) continue;   // quem saiu da sala não é mais alvo
       const dx=p.x-z.x, dy=p.y-z.y, distance=Math.hypot(dx,dy);
       z.cd-=dt;
       if(distance<13 && !G.isWall(z.x+dx/2,z.y+dy/2)) {

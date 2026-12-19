@@ -9,17 +9,21 @@ const VERSAO = 1;
 const MAX = new Set(['melhorSequencia', 'melhorOnda', 'ultima']);   // guarda o maior, não soma
 const MIN = new Set(['desde']);                                      // guarda o menor
 const chave = nome => String(nome || '').normalize('NFC').trim().toLocaleLowerCase('pt-BR');
+// nomes que colidem com propriedades de todo objeto JS: nunca viram chave (poluiriam Object.prototype)
+const RESERVADO = new Set(['__proto__', 'constructor', 'prototype', 'hasownproperty', 'tostring', 'valueof']);
+const proprio = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 // "Jogador" é o nome de quem não digitou nada: não é uma pessoa
-const anonimo = nome => !chave(nome) || /^jogador\d*$/.test(chave(nome)) || /^\[bot\]/.test(chave(nome));
+const anonimo = nome => !chave(nome) || RESERVADO.has(chave(nome)) || /^jogador\d*$/.test(chave(nome)) || /^\[bot\]/.test(chave(nome));
 
 // soma "b" em "a" (números somam, MAX/MIN comparam, texto troca, objetos descem; conquistas guardam a primeira data)
 function juntar(a, b, pai = '') {
   for (const [k, v] of Object.entries(b || {})) {
-    if (v === undefined || v === null) continue;
+    if (v === undefined || v === null || k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    const atual = proprio(a, k) ? a[k] : undefined;
     if (typeof v === 'object' && !Array.isArray(v)) {
-      a[k] = juntar(a[k] && typeof a[k] === 'object' ? a[k] : {}, v, k);
+      a[k] = juntar(atual && typeof atual === 'object' ? atual : {}, v, k);
     } else if (typeof v === 'number' && Number.isFinite(v)) {
-      const old = typeof a[k] === 'number' && Number.isFinite(a[k]) ? a[k] : undefined;
+      const old = typeof atual === 'number' && Number.isFinite(atual) ? atual : undefined;
       if (old === undefined) a[k] = v;
       else if (MAX.has(k)) a[k] = Math.max(old, v);
       else if (MIN.has(k) || pai === 'conquistas') a[k] = Math.min(old, v);
@@ -71,7 +75,7 @@ function createStats(file, log = console) {
       try {
         fs.mkdirSync(path.dirname(file), { recursive: true });
         const data = ler();
-        for (const [k, d] of pendente) data.jogadores[k] = juntar(data.jogadores[k] || {}, d);
+        for (const [k, d] of pendente) data.jogadores[k] = juntar(proprio(data.jogadores, k) ? data.jogadores[k] : {}, d);
         data.versao = VERSAO;
         const tmp = `${file}.${process.pid}.tmp`;
         fs.writeFileSync(tmp, JSON.stringify(data));
@@ -85,7 +89,8 @@ function createStats(file, log = console) {
       }
     },
     get(nome) {
-      const r = dados().jogadores[chave(nome)];
+      const k = chave(nome), j = dados().jogadores;
+      const r = !RESERVADO.has(k) && proprio(j, k) ? j[k] : null;
       return r ? JSON.parse(JSON.stringify(r)) : null;
     },
     all: () => Object.values(dados().jogadores),

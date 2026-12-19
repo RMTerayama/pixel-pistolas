@@ -320,3 +320,32 @@ test('tela inicial de acordo com o jogo: contagem, armas e lâminas da caixa, te
   for (const k of ['W A S D', 'ESPAÇO', 'SHIFT', 'G', 'F', 'R', 'TAB', 'ESC', 'M', 'N', 'T', 'E', 'Q'])
     assert.ok(login.includes(`<b>${k}</b>`), `tecla ${k} fora dos controles`);
 });
+
+test('revisão: tutorial avisa a Faísca de novo depois de voltar ao lobby; aba substituída troca de token', () => {
+  const { b, me, match, step } = ligar({ mode: 'ffa' }, 0);
+  step(5, false);
+  const avisos = () => b.socket.sent.filter(s => s.includes('"tutorial"')).length;
+  const antes = avisos();
+  assert.ok(antes >= 1 && b.eval('Tutorial.active'));
+  // volta ao lobby e a partida recomeça (partida nova = Faísca nova)
+  b.receive({ t: 'lobby', waiting: true, members: [{ id: me.id, name: me.name, color: me.color }], admin: me.id, me: me.id, game: match.game, name: 'Sala' });
+  b.receive({ t: 'lobby', waiting: false, members: [{ id: me.id, name: me.name, color: me.color }], admin: me.id, me: me.id, game: match.game, name: 'Sala' });
+  step(3, false);
+  assert.equal(avisos(), antes + 1, 'mandou "tutorial on" de novo');
+  const token = b.window.sessionStorage.getItem('pp_token');
+  b.receive({ t: 'replaced' });
+  assert.notEqual(b.window.sessionStorage.getItem('pp_token'), token);
+  semErros(b);
+});
+
+test('revisão: na tela de resultado o cliente não manda comandos nem anima faca', () => {
+  const { b, match, step } = ligar({ mode: 'ffa' }, 1);
+  step(10);
+  match.tick(G.MODES[0].time + 1, Date.now());
+  step(3, false);
+  const n = b.socket.sent.filter(s => s.startsWith('{"t":"in"')).length;
+  b.key('KeyF'); b.key('Space');
+  step(30, false);
+  assert.equal(b.socket.sent.filter(s => s.startsWith('{"t":"in"')).length, n);
+  semErros(b);
+});

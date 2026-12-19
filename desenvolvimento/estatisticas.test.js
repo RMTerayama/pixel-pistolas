@@ -123,7 +123,8 @@ test('fim de partida grava partida, vitória, abates por arma, prêmio e lantern
   assert.equal(b.alive, false, 'a facada abateu');
   assert.deepEqual(a.armas, { FACA: 1 });
   Object.assign(a, { kills: 5, shots: 40, hits: 20, best: 4 });
-  Object.assign(c, { deaths: 2 });
+  Object.assign(c, { deaths: 2, idle: false });
+  b.idle = false;
   match.tick(G.MODES[0].time + 1, Date.now());            // acaba pelo tempo
   assert.ok(stats.flushes >= 1);
   const by = Object.fromEntries(stats.adds.filter(([, d]) => 'partidas' in d).map(([n, d]) => [n, d]));
@@ -144,7 +145,7 @@ test('fim de partida grava partida, vitória, abates por arma, prêmio e lantern
 test('times: empate não dá vitória a ninguém; treino com a Faísca não grava nada', () => {
   const stats = espiao();
   const times = createMatch(() => {}, { map: 0, mode: 'times' }, { stats });
-  times.join({ name: 'Ana' }, { id: 0 }); times.join({ name: 'Bia' }, { id: 1 });
+  for (const [i, n] of ['Ana', 'Bia'].entries()) times.join({ name: n }, { id: i }).idle = false;
   times.tick(1 / 60, Date.now());
   times.tick(G.modeOf('times').time + 1, Date.now());
   const fim = stats.adds.filter(([, d]) => 'partidas' in d);
@@ -167,4 +168,15 @@ test('sem estatísticas (testes, padrão) a partida termina normalmente', () => 
   match.tick(G.MODES[0].time + 1, Date.now());
   assert.ok(state.res);
   assert.ok(state.res.awards.every(a => !('who' in a)), 'a lista de premiados não vai para o cliente');
+});
+
+test('quem entrou e ficou parado até o fim não leva a partida nem a lanterna', () => {
+  const stats = espiao();
+  const match = createMatch(() => {}, { map: 0, mode: 'ffa' }, { stats });
+  const [a, b, c] = ['Ana', 'Bia', 'Caio'].map((n, id) => match.join({ name: n }, { id }));
+  match.tick(1 / 60, Date.now());
+  Object.assign(a, { idle: false, kills: 2 }); Object.assign(b, { idle: false, kills: 1 });   // Caio nunca apertou nada
+  match.tick(G.MODES[0].time + 1, Date.now());
+  const fim = stats.adds.filter(([, d]) => 'partidas' in d).map(([n]) => n).sort();
+  assert.deepEqual(fim, ['Ana', 'Bia']);
 });

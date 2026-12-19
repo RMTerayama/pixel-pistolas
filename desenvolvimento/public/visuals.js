@@ -1006,8 +1006,10 @@
 
     // prêmios do vexame embaixo da tabela; se não couberem, alternam a cada 3 s
     const awards = res.awards || [];
-    if (awards.length) {
-      const top = 62 + 22 + Math.min(8, rows.length) * 14 + 6, fit = Math.max(1, Math.floor((240 - top - 14) / 12));
+    // começa logo abaixo da última linha da tabela (antes, com 8+ jogadores, cobria as últimas linhas)
+    const top = 62 + 25 + rows.length * spacing + 6;
+    if (awards.length && 240 - top - 14 >= 12) {
+      const fit = Math.floor((240 - top - 14) / 12);
       const pages = Math.ceil(awards.length / fit), page = Math.floor(t / 3) % pages;
       const shown = awards.slice(page * fit, page * fit + fit);
       ctx.fillStyle = 'rgba(31,26,46,.9)'; ctx.fillRect(tx - 6, top, 336, 16 + shown.length * 12);
@@ -1068,7 +1070,10 @@
     else if (n <= emoteList().length) NET.send({ t: 'emote', i: n - 1 });
   });
   addEventListener('mousedown', e => {
-    if (!lastInfo || !cards.length || !window.NET) return;
+    if (!lastInfo || !cards.length || !window.NET || (e.button !== undefined && e.button !== 0)) return;
+    // só com o jogo na tela e sem menu aberto (clicar num botão do Esc por cima do cartão não vota)
+    const game = document.getElementById('game');
+    if (!game || game.style.display !== 'block' || document.querySelector('dialog[open]') || !lastInfo.latest.res) return;
     const { x, y } = lastInfo.mouseHud || lastInfo.mouse;
     const c = cards.find(c => x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h);
     if (c) NET.send({ t: 'vote', map: c.map });
@@ -1179,5 +1184,10 @@
     banners.length=0; streak.clear();multi.clear();lastKillAt.clear(); killedBy=null;
   }
 
-  window.FX = { decorateMap, onEvent, under, over, screen, mapChanged, bobOf, drawBucket, zoeiraOn, flashOf: id => hitFlash.get(id) || 0 };
+  // teto dos efeitos (o game.js chama a cada estado; com a aba escondida nada é desenhado nem gasto)
+  function trim() {
+    for (const [arr, max] of [[flashes, 120], [casings, 80], [debris, 120], [souls, 40], [dust, 200], [ghosts, 120], [rings, 60], [trails, 300], [zs, 60], [notes, 80], [rain, 150]])
+      if (arr.length > max) arr.splice(0, arr.length - max);
+  }
+  window.FX = { decorateMap, onEvent, under, over, screen, mapChanged, trim, bobOf, drawBucket, zoeiraOn, flashOf: id => hitFlash.get(id) || 0 };
 })();

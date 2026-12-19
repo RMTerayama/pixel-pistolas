@@ -22,7 +22,7 @@ class Lobby {
     if (request.mode === 'join') {
       if (!room) return { error: 'Essa sala fechou. Escolha outra sala.' };
     } else if (request.mode === 'create' || request.mode === 'resume') {
-      const name = String(request.name || '').normalize('NFC').trim().replace(/\s+/g, ' ');
+      const name = (typeof request.name === 'string' ? request.name : '').normalize('NFC').trim().replace(/\s+/g, ' ');
       if (!/^[\p{L}\p{N} _.-]{1,24}$/u.test(name))
         return { error: 'Use de 1 a 24 letras, números, espaços, pontos, traços ou _.' };
       const key = name.toLocaleLowerCase('pt-BR');
@@ -60,7 +60,13 @@ class Lobby {
     const {room,player} = session;
     if (!room.members.has(session)) return;
     if (msg.t === 'quit') { this.leave(session); player.sock.end(); return; }
-    if (session === room.admin) {
+    if (session === room.admin && ['returnLobby', 'configure', 'start'].includes(msg.t)) {
+      // cada "configure" recria a partida inteira: no máximo um a cada 150 ms; o que chega antes espera
+      // e só o último vale (quem clica rápido em duas opções não perde a segunda)
+      const now = Date.now(), wait = 150 - (now - (session.lastCmd || 0));
+      clearTimeout(session.cmdTimer);
+      if (wait > 0 && msg.t === 'configure') { session.cmdTimer = setTimeout(() => this.receive(session, msg), wait); return; }
+      session.lastCmd = now;
       if (msg.t === 'returnLobby' && !room.waiting) {
         room.waiting = true;
         room.until = 0;

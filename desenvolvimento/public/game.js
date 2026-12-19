@@ -59,7 +59,7 @@ addEventListener('resize', resize); resize();
 // ---------- login ----------
 const loginEl = document.getElementById('login'), errEl = document.getElementById('err');
 const nameEl = document.getElementById('name');
-nameEl.value = localStorage.getItem('pp_name') || '';
+try { nameEl.value = localStorage.getItem('pp_name') || ''; } catch {}
 // ---------- salas (menu em rooms.js) ----------
 let roomChoice = null, leaving = false;
 function goFullscreen() {
@@ -103,15 +103,18 @@ addEventListener('error', e => reportError(`${e.message} @${(e.filename || '').s
 addEventListener('unhandledrejection', e => reportError(e.reason && e.reason.stack || e.reason));
 
 // identifica esta aba: ao reconectar, o servidor troca a conexão velha pela nova (sem boneco duplicado)
-const TOKEN = sessionStorage.getItem('pp_token') || Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+let TOKEN = sessionStorage.getItem('pp_token') || newToken();
 sessionStorage.setItem('pp_token', TOKEN);
 
 function connect(name) {
   if (ws) { ws.onclose = null; try { ws.close(); } catch {} }
-  try { ws = new WebSocket(`ws://${location.host}`); }
+  let sock;
+  try { sock = ws = new WebSocket(`ws://${location.host}`); }
   catch { setTimeout(() => connect(name), 1000); return; }
   ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name, token: TOKEN, room: roomChoice || undefined, ...(window.SKINS ? SKINS.current() : {}) }));
   ws.onmessage = ev => {
+    if (sock !== ws) return;           // mensagem atrasada de uma conexão antiga desta aba
     let m;
     try { m = JSON.parse(ev.data); } catch { return; }
     try { handleMsg(m, name); } catch (err) { reportError(err && err.stack || err); }
@@ -123,7 +126,7 @@ function connect(name) {
   };
 }
 // canal para a camada visual enviar votos/emotes
-window.NET = { send: o => { if (ws && ws.readyState === 1 && connected) ws.send(JSON.stringify(o)); } };
+window.NET = { send: o => { if (!(ws && ws.readyState === 1 && connected)) return false; ws.send(JSON.stringify(o)); return true; } };
 // troca de mapa ao vivo (nova partida): mesmo mapa em cliente e servidor, para a predição bater
 function applyMap(i) {
   if (i === undefined || i === G.mapIndex) return;
@@ -133,6 +136,9 @@ function applyMap(i) {
   fx('mapChanged');
 }
 function handleMsg(m, name) {
+  // outra aba com o mesmo token (aba duplicada copia o sessionStorage) entrou no nosso lugar:
+  // esta aba vira outro jogador em vez de as duas se derrubarem para sempre
+  if (m.t === 'replaced') { TOKEN = newToken(); try { sessionStorage.setItem('pp_token', TOKEN); } catch {} return; }
   if (m.t === 'lobby') {
     myId=m.me;
     roomChoice={mode:'resume', name:m.name, game:m.game};
@@ -143,6 +149,7 @@ function handleMsg(m, name) {
       particles.length=feed.length=effects.length=flashes.length=0;
       slashes.clear(); threats.clear(); knifeReadyAt=0;
       fx('mapChanged');
+      tut('reset');                    // partida nova = Faísca nova: o tutorial avisa de novo
     } else cv.style.display='block';
     rooms.lobby(m);
   }
@@ -234,6 +241,8 @@ function onState(m) {
 
   tut('onState', m, myId);
   for (const e of m.e) {
+    // partida nova no mesmo mapa (fim do treino): limpa sangue, marcas e partículas antes do anúncio
+    if (e.t === 'matchstart') { particles.length = effects.length = flashes.length = 0; fx('mapChanged'); }
     fx('onEvent', e, myId, latest);
     tut('onEvent', e, myId);
     if (e.t === 'shot') {
@@ -299,7 +308,7 @@ function onState(m) {
     } else if (e.t === 'hit') {
       if (e.id === myId && Number.isFinite(e.angle))
         threats.set(e.owner, { angle: e.angle, blast: e.blast, life: 1.05 });
-      if (Painel.prefs.numbers && e.owner === myId) effects.push({ ...e, label: '-' + e.amount, color: '#ffb48c', life: 0.6 });
+      if (Painel.prefs.numbers && e.owner === myId && e.id !== myId) effects.push({ ...e, label: '-' + e.amount, color: '#ffb48c', life: 0.6 });
       for (let i = 0; i < 8; i++) particles.push(part(e.x, e.y, e.w === 11 ? (i % 2 ? '#ff7a1a' : '#ffd84a') : '#c0392b', 60));
       if (e.w === 10) {                     // chinelada
         const self = meLatest();
@@ -352,6 +361,11 @@ function onState(m) {
     }
   }
   while (feed.length > 5) feed.shift();
+  // com a aba em segundo plano não há quadros para gastar os efeitos: teto para não crescer sem fim
+  if (particles.length > 800) particles.splice(0, particles.length - 800);
+  if (effects.length > 200) effects.splice(0, effects.length - 200);
+  if (flashes.length > 100) flashes.splice(0, flashes.length - 100);
+  fx('trim');
 }
 // ---------- modo de jogo (dados extras do servidor em latest.md) ----------
 const mode = () => latest.md || {};
@@ -410,7 +424,11 @@ addEventListener('keyup', e => {
 function releaseAll() {
   releaseKeysLocal();
   // avisa o servidor na hora (com a aba em segundo plano não há quadros para enviar)
-  if (connected && ws.readyState === 1) ws.send(JSON.stringify({ t: 'in', c: [[++seq, 0, 0]] }));
+  // com a mira atual (ângulo 0 virava a arma para a direita nos outros) e entrando na predição
+  if (!connected || !ws || ws.readyState !== 1) return;
+  const me = myRenderPos(), cmd = [++seq, 0, Math.round(Math.atan2(mouse.y - me.y, mouse.x - me.x) * 1000) / 1000];
+  if (pred) { G.step(pred, 0, STEP); pending.push(cmd); }
+  ws.send(JSON.stringify({ t: 'in', c: [cmd] }));
 }
 addEventListener('blur', releaseAll);
 document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
@@ -457,6 +475,8 @@ function currentBits() {
 // gera comandos em passos fixos de 1/60 s, aplica localmente (predição) e envia em lote
 function processInput(dt) {
   if (!connected || ws.readyState !== 1 || rooms.waiting.open || latest.paused) return;
+  // tela de resultado: o servidor ignora comandos (não acumula predição nem anima faca/pulo à toa)
+  if (latest.res) { acc = 0; pending.length = 0; knifeQueued = throwQueued = false; return; }
   acc = Math.min(acc + dt, 0.25);
   const out = [];
   while (acc >= STEP) {
@@ -703,8 +723,9 @@ function drawTag(p, px, py, isMe) {
   ctx.fillStyle = '#000'; ctx.fillText(p.n, px + 1, py - 15);
   ctx.fillStyle = isMe ? '#f1c40f' : teamColor(p) || '#fff'; ctx.fillText(p.n, px, py - 16);
   ctx.fillStyle = '#000'; ctx.fillRect(px - 8, py - 13, 16, 3);
-  ctx.fillStyle = p.hp > 50 ? '#2ecc71' : p.hp > 25 ? '#f1c40f' : '#e74c3c';
-  ctx.fillRect(px - 7, py - 12, Math.ceil(14 * p.hp / (mode().hp || G.MAX_HP)), 1);
+  const hpf = p.hp / (mode().hp || G.MAX_HP);       // fração: com "vida baixa" (50) cheio continua verde
+  ctx.fillStyle = hpf > 0.5 ? '#2ecc71' : hpf > 0.25 ? '#f1c40f' : '#e74c3c';
+  ctx.fillRect(px - 7, py - 12, Math.ceil(14 * hpf), 1);
 }
 // Bandeira com tecido ondulando; (x, y) é o pé do mastro.
 function drawFlag(x, y, color, t) {
@@ -846,6 +867,7 @@ function frame(now) {
   // fundo (aparece só em telas muito fora do formato, como 4:3)
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#1b1726'; ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(VIEW.k, 0, 0, VIEW.k, VIEW.ox, VIEW.oy); ctx.imageSmoothingEnabled = false;
+  ctx.lineWidth = 1; ctx.globalAlpha = 1; ctx.setLineDash([]);   // placar/votação não vazam traço grosso para o mundo
   const t = now / 1000;
   const view = interpView(G,snaps,clockOffset,INTERP_MS);
   const info = fxInfo(view);
@@ -1130,7 +1152,8 @@ function drawHUD(dt) {
   pingShown += (ping - pingShown) * 0.1;
   if (m) {
     const gun = G.GUNS[m.gun || 0], rounds = m.gun ? m.rounds : m.am;
-    const hpColor = m.hp > 50 ? '#58e9ab' : m.hp > 25 ? '#ffce62' : '#ff6175';
+    const hpf = m.hp / (mode().hp || G.MAX_HP);
+    const hpColor = hpf > 0.5 ? '#58e9ab' : hpf > 0.25 ? '#ffce62' : '#ff6175';
     const clock = n => (Math.ceil(n * 10) / 10).toFixed(1) + 's';
     function slot(x, width, label, value, color, progress) {
       ctx.fillStyle = '#0a1020f5'; ctx.fillRect(x, H - 16, width, 16);

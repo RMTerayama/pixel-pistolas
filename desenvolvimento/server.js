@@ -43,6 +43,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const server = http.createServer((req, res) => {
   let url;
   try { url = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400); return res.end(); }
+  if (url.includes('\0')) { res.writeHead(400); return res.end(); }   // fs.readFile lançaria e a requisição ficaria pendurada
   if (url === '/salas') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify(lobby.list()));
@@ -57,7 +58,7 @@ const server = http.createServer((req, res) => {
   }
   if (url === '/') url = '/index.html';
   const file = path.join(PUBLIC, path.normalize(url));
-  if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
+  if (!file.startsWith(PUBLIC + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); return res.end('404'); }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
@@ -69,6 +70,9 @@ const server = http.createServer((req, res) => {
 server.on('upgrade', (req, sock) => {
   const key = req.headers['sec-websocket-key'];
   if (!key) return sock.destroy();
+  // só páginas do próprio jogo: um site qualquer aberto no navegador não conecta no servidor da LAN
+  const origin = req.headers.origin;
+  if (origin) { let host = ''; try { host = new URL(origin).host; } catch {} if (host !== req.headers.host) return sock.destroy(); }
   const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
     `Sec-WebSocket-Accept: ${accept}\r\n\r\n`);
@@ -77,6 +81,8 @@ server.on('upgrade', (req, sock) => {
 
   let buf = Buffer.alloc(0);
   let session = null;
+  // conexão que não entra numa sala em 10 s cai (as que entraram têm o IDLE_TIMEOUT)
+  const joinTimer = setTimeout(() => { if (!session) sock.destroy(); }, 10000);
 
   sock.on('data', chunk => {
     buf = Buffer.concat([buf, chunk]);
@@ -94,12 +100,14 @@ server.on('upgrade', (req, sock) => {
       if (mask) for (let i = 0; i < data.length; i++) data[i] ^= mask[i & 3];
       buf = buf.subarray(off + maskLen + len);
 
-      if (op === 0x8) { sock.end(); return; }
-      if (op === 0x9) { sock.write(frame(data, 0xA)); continue; }
+      if (op & 0x8 && len > 125) return sock.destroy();             // controle grande: fora do padrão
+      if (op === 0x8) { if (sock.writable) sock.end(frame(Buffer.alloc(0), 0x8)); return; }   // devolve o close
+      if (op === 0x9) { if (sock.writable && sock.writableLength < 64 * 1024) sock.write(frame(data, 0xA)); continue; }
       if (op !== 0x1) continue;
       let msg;
       try { msg = JSON.parse(data.toString('utf8')); } catch { continue; }
-      handle(msg);
+      // uma mensagem estranha não pode impedir as seguintes nem derrubar a sala
+      try { handle(msg); } catch (err) { console.error('[mensagem ignorada]', msg && msg.t, err && err.message); }
     }
   });
 
@@ -115,6 +123,7 @@ server.on('upgrade', (req, sock) => {
         return sock.end();
       }
       session = result;
+      clearTimeout(joinTimer);
       const { player, room } = session;
       wsSend(sock, JSON.stringify({ t: 'welcome', id: player.id, name: player.name, build: BUILD,
         map: room.match.info().mapIndex, room: { id: room.id, name: room.name, game: room.match.game } }));
@@ -124,6 +133,7 @@ server.on('upgrade', (req, sock) => {
   }
 
   function cleanup() {
+    clearTimeout(joinTimer);
     if (session) lobby.leave(session,true);
     session = null;
   }

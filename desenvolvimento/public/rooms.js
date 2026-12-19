@@ -43,6 +43,13 @@ function roomMenu(enter, exit) {
   const modsText = ids => (ids || []).map(id => (G.MODS.find(m => m.id === id) || {}).name).filter(Boolean).join(', ');
   function open(create) {
     clearInterval(timer); request?.abort();
+    // o painel de regras foi para o lobby: volta para o "Criar sala", destravado (quem não era admin o via bloqueado)
+    if (create && rulesHome && el('rulesPanel').parentElement !== rulesHome) {
+      rulesHome.insertBefore(el('rulesPanel'), rulesNext);
+      modeEl.disabled = mapEl.disabled = modsEl.disabled = capacity.disabled = false;
+      for (const opt of capacity.options) opt.disabled = false;
+      syncMode();
+    }
     el('roomError').textContent = el('err').textContent = '';
     el('roomTitle').textContent = create ? 'Criar sala' : 'Entrar em sala existente';
     el('createRoom').hidden = !create;
@@ -123,6 +130,7 @@ function roomMenu(enter, exit) {
     sessionStorage.removeItem('pp_browse');
     open(false);
   }
+  const rulesHome = el('rulesPanel').parentElement, rulesNext = el('rulesPanel').nextSibling;
   const waiting = el('waiting');
   waiting.oncancel = e => e.preventDefault();
   el('exitLobby').onclick = exit;

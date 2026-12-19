@@ -3,13 +3,14 @@ const Painel = (() => {
   // mute: silencia tudo (tecla N); zoeira: sons de deboche, coro e falas (os de combate continuam)
   const gain=()=>prefs.mute?0:prefs.volume/100;
   for (const [id,initial] of Object.entries({volume:75,mute:false,zoeira:true,killcam:true,radar:false,reverse:false,lightFx:false,numbers:true})) {
-    const el=document.getElementById(id), saved=localStorage.getItem('pp_'+id);
-    prefs[id]=saved===null?initial:id==='volume'?Number(saved):saved==='true';
+    let saved=null; try { saved=localStorage.getItem('pp_'+id); } catch {}   // armazenamento bloqueado: usa o padrão
+    const el=document.getElementById(id), vol=Number(saved);
+    prefs[id]=saved===null?initial:id==='volume'?(Number.isFinite(vol)?Math.max(0,Math.min(100,vol)):initial):saved==='true';
     const field=id==='volume'?'value':'checked';
     el[field]=prefs[id];
     el.oninput=()=>{
       prefs[id]=id==='volume'?Number(el.value):el.checked;
-      localStorage.setItem('pp_'+id,prefs[id]);
+      try { localStorage.setItem('pp_'+id,prefs[id]); } catch {}
       for(const out of outputs.values()) out.gain.value=gain();
     };
   }

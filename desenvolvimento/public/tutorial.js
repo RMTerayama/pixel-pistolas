@@ -22,10 +22,13 @@
 
   const store = () => { try { return localStorage; } catch { return null; } };
   const seen = () => !!(store() && store().getItem(KEY));
+  // só lembra o que foi avisado se a mensagem saiu de fato (desconectado, tenta de novo no próximo estado)
   function send(on) {
     if (told === on || !window.NET) return;
-    told = on; NET.send({ t: 'tutorial', on });
+    if (NET.send({ t: 'tutorial', on }) !== false) told = on;
   }
+  // partida nova (volta ao lobby, sala recriada) = Faísca nova, que nasce brava: avisar de novo
+  function reset() { told = null; }
   function ding(f = 880) {
     try {
       const ac = AudioJogo.context; if (!ac) return;
@@ -133,5 +136,5 @@
   const again = document.getElementById('tutorialAgain');
   if (again) again.addEventListener('click', restart);
 
-  window.Tutorial = { onState, onEvent, hud, restart, get active() { return active; }, get step() { return step; } };
+  window.Tutorial = { onState, onEvent, hud, restart, reset, get active() { return active; }, get step() { return step; } };
 })();

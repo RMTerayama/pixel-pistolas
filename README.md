@@ -116,7 +116,7 @@ O modo e os modificadores ficam fixos na sala. Se você estiver sozinho, treina 
 
 A Faísca sabe se virar: sem arma especial, vai buscar a caixa boa mais perto (prefere lâminas e ignora a bexiga); recua de quem está com lança-chamas ou motosserra; com o lança-granadas, só atira de meia distância e troca para a pistola quando você chega perto; com lâmina, encosta para golpear; e, com o chapéu roubável ligado, corre atrás dele e caça quem está de chapéu.
 
-Na primeira vez no treino, a Faísca dá um **tutorial** em 8 passos num painel no canto: andar, atirar, faca, arremessar a faca, pular, dash, pegar uma arma de caixa e mandar um emote. Cada passo avança sozinho quando você faz a ação. Enquanto o tutorial está aberto, a Faísca anda mas não ataca. **Enter** pula o tutorial; para ver de novo, use "Rever o tutorial do treino" no menu (Esc).
+Na primeira vez no treino, a Faísca dá um **tutorial** em 8 passos num painel no canto: andar, atirar, faca, jogar granada, pular, dash, pegar uma arma de caixa e mandar um emote. Cada passo avança sozinho quando você faz a ação. Enquanto o tutorial está aberto, a Faísca anda mas não ataca. **Enter** pula o tutorial; para ver de novo, use "Rever o tutorial do treino" no menu (Esc).
 
 ## Modos de jogo
 
@@ -230,7 +230,7 @@ No menu da partida (**Esc**) também dá para desligar os **sons de zoeira** (va
 
 Cada partida que termina fica guardada pelo **nome** do jogador (maiúsculas não importam). Na tela inicial, ao digitar o nome, aparece o **perfil**: partidas, vitórias, K/D, abates, mortes, melhor sequência, pontaria, vezes em último lugar ("lanterna"), as armas que mais abateram, os prêmios do vexame e a melhor onda da horda.
 
-- O treino com a Faísca não conta. Quem sai antes do fim da partida também não leva aquela partida.
+- O treino com a Faísca não conta. Quem sai antes do fim da partida também não leva aquela partida, nem quem entrou e não fez nada até o fim.
 - Horda tem números separados (partidas, vitórias, zumbis, melhor onda): os zumbis não entram no K/D.
 - "Jogador" (sem nome) e o bot não são guardados.
 - O botão **HALL DA VERGONHA** mostra as piores marcas do servidor: mais mortes, mais vezes em último, mais prêmios do vexame, pior K/D (mínimo de 3 partidas), pior pontaria (mínimo de 100 tiros) e mais mortes na horda.
