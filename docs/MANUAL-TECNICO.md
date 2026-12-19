@@ -110,6 +110,7 @@ Todas as mensagens são JSON com o campo `t`.
 | `nextDrop` | Segundos até a próxima caixa |
 | `walls` | Paredes abertas: `[id do tile, décimos de segundo até reconstruir]` |
 | `g` | Granadas: `[x, y, pavio]`; `[x, y, pavio, 1]` = granada caindo do céu (os primeiros `C.SKY` s são a queda) |
+| `su` | Surpresa da partida atual (índice em `C.SURPRESAS`), se houver |
 | `cl` | Clima da física, quando não é o normal: `{slip, jump, speed}` (ver `C.CLIMA`). O cliente aplica com `G.setClima` antes de prever |
 | `pd` | Poças da bexiga: `[x, y, raio, segundos]`. O cliente aplica com `G.setPuddles` antes de prever (dentro da poça o `step` escorrega) |
 | `hat` | Chapéu: `[x, y, id do dono (0 = no chão), segundos para o próximo ponto]`. Ausente sem o modificador ou antes de aparecer |
@@ -119,7 +120,7 @@ Todas as mensagens são JSON com o campo `t`.
 | `items` | Curas e raio: `[x, y, é raio, recarga]` |
 | `map` | Índice do mapa atual |
 | `match` | `[fase (0 jogo, 1 treino, 2 resultado), tempo, meta, segundos para a próxima partida]` |
-| `res` | Só na fase de resultado: `reason, why, mode, map, win {n, c, team?}, ts, unit, rows[], choices[], votes[], mine, awards[]` (prêmios do vexame: `{t, d, n, c}`, ver `awardsOf` em `partida.js`) |
+| `res` | Só na fase de resultado: `reason, why, mode, map, win {n, c, team?}, ts, unit, rows[], choices[]` (índices de mapa; `-1` = cartão SURPRESA), `votes[], mine, awards[]` (prêmios do vexame: `{t, d, n, c}`, ver `awardsOf` em `partida.js`) |
 | `md` | Dados do modo: `id, mods, hp` (vida máxima), `pr` (treino), `ts` (placar dos times), `fl` (bandeiras `[x, y, portador, em casa, segundos para voltar]`), `rd` (eliminação: `[rodada, fase 0/1/2, segundos, último vencedor]`) |
 | `e` | Eventos deste tick (abaixo) |
 
@@ -143,7 +144,7 @@ Todas as mensagens são JSON com o campo `t`.
 | `emote` | Emote de um jogador: `id, i` |
 | `chorus` | Coro: o mesmo emote `i` de duas pessoas ou mais (`ids`) em até `C.CHORUS` s; no máximo um por emote a cada 2,5 s. No treino a Faísca repete o emote do jogador (50%, entre 0,25 e 0,75 s depois) |
 | `say` | Fala livre num balão: `id, text` (a Faísca no treino; no máximo 1 a cada 2,5 s) |
-| `matchstart`, `matchend` | Nova partida (`map`, `mode`); fim (`winner`, `wc`, `reason`) |
+| `matchstart`, `matchend` | Nova partida (`map`, `mode`, `su` = surpresa); fim (`winner`, `wc`, `reason`) |
 | `hat` | Chapéu: `act` = `spawn` (`x, y`), `take` (`id`), `steal` (`id` roubou de `from`), `drop` (`id`, `x, y`) ou `point` (`id` ganhou +1) |
 | `caos` | Evento do caos `i`: `act` = `warn` (3 s antes), `go` ou `end`. Abate por granada do céu tem `killer: 'O CÉU'` |
 
@@ -201,6 +202,13 @@ As definições estão em `C.MODES` e `C.MODS` (`shared.js`). Cada modo tem `id,
 | Propriedades | `hp, lethal, supplies, infinite, strictSides, zonePoints, zoneTime, zoneGap` |
 
 No **treino** (sozinho com o bot), `practice = true`: vale sempre "todos contra todos", mas com os modificadores da sala. Quando entra o segundo humano, o bot sai e começa uma partida nova com o modo da sala.
+
+### Cartão SURPRESA
+
+- `C.SURPRESAS` (`shared.js`) descreve cada surpresa com `gun`, `infinite`, `blade`, `clima`, `mods`, `caos` e `not` (modos em que não sai). `C.surprisesFor(game)` filtra por modo e pelo "Só faca". **Novas sempre no fim.**
+- `endMatch` põe `-1` no fim de `match.choices` quando há surpresa possível. Se `-1` vencer, `startMatch(mapa sorteado, surpresa sorteada)`. A surpresa dura até a próxima `startMatch`.
+- Durante a surpresa, `partida.js` cria as regras com o jogo "efetivo" (`effective()`: modificadores da sala + os da surpresa), aplica `gun`/`blade` em `spawn`, recarrega a arma infinita e usa `G.climaBase` (clima que os eventos do caos não apagam). O caos recebe `rate` 2 no caos dobrado. `_startMatch(mapa, surpresa)` existe para os testes.
+- Cliente: cartão "?" na votação (`surpriseCard`), anúncio no `matchstart` e pílula no topo. As pílulas (surpresa, caos, chapéu) se empilham embaixo do painel.
 
 ### Chapéu roubável
 
@@ -275,10 +283,11 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `armas.test.js` | Chicote, espada longa e motosserra (alcance, arco, usos, quebra, segurar F); lâmina cai ao morrer e outro pega; lança-granadas (também encostado na parede), lança-chamas e chinelo; `itemOf` e `bl/bu` no estado |
 | `lobby.test.js` | Salas independentes, treino, fechamento, retomada |
 | `modos.test.js` | Validação de `game`; treino solo; times (divisão, fogo amigo, vitória, rebalanceamento); domínio; corrida; eliminação; bandeira; modificadores |
-| `partida.test.js` | Formato e conectividade de todos os mapas; bases, nascimentos por lado e itens; mapa inicial e retorno ao primeiro mapa; treino no mapa escolhido; votação com todos os outros mapas; bandeira e eliminação em cada mapa |
+| `partida.test.js` | Formato e conectividade de todos os mapas; bases, nascimentos por lado e itens; mapa inicial e retorno ao primeiro mapa; treino no mapa escolhido; votação com todos os outros mapas e o cartão SURPRESA; bandeira e eliminação em cada mapa |
 | `temas.test.js` | Todo mapa tem tema, nomes únicos, cada objeto tem desenho e a pintura cobre o mapa, também com parede quebrada |
 | `skins.test.js` | Eixos e limites; migração do visual antigo; normalização e sorteio |
 | `cliente.test.js` | O cliente inteiro (`public/*.js`, na ordem do `index.html`) num navegador falso (`navegador-falso.js`: DOM, canvas, áudio e WebSocket de mentira) ligado a partidas reais de cada modo, com teclas e mouse; fim de partida e voto; todos os eventos do protocolo; tecla N. Falha se o cliente mandar qualquer `err` |
+| `surpresa.test.js` | Cartão SURPRESA vence: outro mapa e surpresa só na próxima partida; filtros por modo; só chinelo (infinito, sem caixas); motosserra e lança-granadas para todos; gelo por cima do caos; caos dobrado |
 | `bexiga.test.js` | Bexiga sem dano empurra o alvo e deixa poça; poça escorrega e seca; quem joga encostado leva o banho; predição com `kx, ky` e poças igual ao servidor |
 | `chapeu.test.js` | Chapéu desligado por padrão e só nos modos certos; aparece em lugar aberto; pegar; +1 a cada 30 s; roubo no abate; queda ao morrer sozinho ou sair; ponto para o time; fim de partida pelos pontos e prêmio REI DO CHAPÉU |
 | `caos.test.js` | Caos desligado por padrão; ciclo aviso/evento/fim com clima só durante o evento; saco com todos os eventos; fim de partida limpa o clima; chuva de granadas em lugar aberto e abate do CÉU; gelo, mola e café no `step`; predição no gelo igual ao servidor |
