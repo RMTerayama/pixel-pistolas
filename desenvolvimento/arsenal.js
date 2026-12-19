@@ -27,17 +27,25 @@ function forGame(G) {
       const [tx, ty] = free[Math.floor(Math.random() * free.length)];
       const x = tx * G.TILE + 8, y = ty * G.TILE + 8;
       this.lastSite = { x, y };
-      if (!this.bag.length) this.bag = G.GUNS.map((_, i) => i).slice(1);
+      // saco: todas as armas especiais e as lâminas (índice negativo) antes de repetir alguma
+      if (!this.bag.length) this.bag = [...G.GUNS.map((_, i) => i).slice(1), ...G.BLADES.map((_, i) => -i).slice(1)];
       const [gun] = this.bag.splice(Math.floor(Math.random() * this.bag.length), 1);
-      this.items.push({ x, y, gun, ammo: G.GUNS[gun].ammo, fall: G.DROP_TIME, life: 25 + G.DROP_TIME });
+      this.items.push({ x, y, gun, ammo: gun < 0 ? G.BLADES[-gun].uses : G.GUNS[gun].ammo, fall: G.DROP_TIME, life: 25 + G.DROP_TIME });
       this.timer = Math.max(7, 16 - count);
       events.push({ t: 'incoming', gun });
     }
 
-    drop(p) {
+    // ao morrer cai tudo: a arma especial e a lâmina
+    drop(p) { this.dropGun(p); this.dropBlade(p); }
+    dropGun(p) {
       if (!p.special) return;
       this.items.push({ x: p.x, y: p.y, gun: p.special, ammo: p.rounds, fall: 0, life: 10, used: true });
       p.special = p.gun = p.rounds = 0;
+    }
+    dropBlade(p) {
+      if (!p.blade) return;
+      this.items.push({ x: p.x, y: p.y, gun: -p.blade, ammo: p.bladeUses, fall: 0, life: 10, used: true });
+      p.blade = p.bladeUses = 0;
     }
 
     take(p, events) {
@@ -50,9 +58,16 @@ function forGame(G) {
       }
       if (!chosen) return;
       this.items.splice(this.items.indexOf(chosen), 1);
+      if (chosen.gun < 0) {                       // lâmina: troca a faca, a arma de fogo fica como está
+        const blade = -chosen.gun;
+        if (p.blade === blade) p.bladeUses = Math.min(G.BLADES[blade].uses, p.bladeUses + chosen.ammo);
+        else { this.dropBlade(p); p.blade = blade; p.bladeUses = chosen.ammo; }
+        events.push({ t: 'equip', id: p.id, x: p.x, y: p.y, gun: chosen.gun });
+        return;
+      }
       if (p.special === chosen.gun) p.rounds = Math.min(G.GUNS[p.special].ammo, p.rounds + chosen.ammo);
       else {
-        this.drop(p);
+        this.dropGun(p);
         p.special = chosen.gun;
         p.rounds = chosen.ammo;
       }
@@ -73,7 +88,7 @@ function forGame(G) {
     if (G.isWall(x, y)) return;
     for (let i = 0; i < (gun.pellets || 1); i++) {
       const spread = gun.pellets ? (i / (gun.pellets - 1) - 0.5) * (aimed ? 0.72 : 1)
-        : (Math.random() - 0.5) * (aimed ? (id === 2 ? 0.3 : 0) : 1);
+        : (Math.random() - 0.5) * (aimed ? (gun.aimSpread ?? (id === 2 ? 0.3 : 0)) : 1);
       const angle = p.a + spread * gun.spread;
       emit({ owner: p.id, gun: id, x, y, vx: Math.cos(angle) * gun.speed, vy: Math.sin(angle) * gun.speed,
         life: gun.life, bounces: gun.bounces || 0 });
@@ -83,7 +98,8 @@ function forGame(G) {
   function advance(b, dt, events) {
     const x = b.x + b.vx * dt, y = b.y + b.vy * dt;
     if (!G.isWall(x, y)) { b.x = x; b.y = y; return true; }
-    events.push({ t: 'spark', x: Math.round(x), y: Math.round(y) });
+    const gun = G.GUNS[b.gun] || G.GUNS[0];
+    if (!gun.flame) events.push({ t: 'spark', x: Math.round(x), y: Math.round(y), slap: gun.slap ? 1 : undefined });
     if (!b.bounces) return false;
     b.bounces--;
     const wallX = G.isWall(x, b.y), wallY = G.isWall(b.x, y);

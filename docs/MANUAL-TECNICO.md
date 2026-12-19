@@ -102,9 +102,9 @@ Todas as mensagens são JSON com o campo `t`.
 |---|---|
 | `q` | Último comando deste jogador aplicado pelo servidor |
 | `ts` | Relógio do servidor (ms) |
-| `p` | Jogadores: `id, n` (nome), `c` (cor), `sk` (visual), `x, y, a` (ângulo), `hp, al` (vivo), `k, d` (abates e mortes; no treino, os do treino), `dc` (recarga do dash), `shield, am` (munição da pistola), `rl` (recarregando), `reloadLeft, rs` (segundos para renascer), `m` (mirando), `j, jc` (pulo e recarga), `sp` (proteção de nascimento), `ip` (protegido por inatividade), `zz` (dorminhoco: `C.SLEEP` s sem tecla, botão nem giro da mira), `gc` (recarga da granada), `boost, kn` (recarga da faca), `gun, special, rounds`, `tm` (time 0/1), `sc` (pontuação do modo), `kf` (só faca na mão), `hv` (carregando bandeira) |
+| `p` | Jogadores: `id, n` (nome), `c` (cor), `sk` (visual), `x, y, a` (ângulo), `hp, al` (vivo), `k, d` (abates e mortes; no treino, os do treino), `dc` (recarga do dash), `shield, am` (munição da pistola), `rl` (recarregando), `reloadLeft, rs` (segundos para renascer), `m` (mirando), `j, jc` (pulo e recarga), `sp` (proteção de nascimento), `ip` (protegido por inatividade), `zz` (dorminhoco: `C.SLEEP` s sem tecla, botão nem giro da mira), `gc` (recarga da granada), `boost, kn` (recarga da faca ou lâmina), `gun, special, rounds`, `bl, bu` (lâmina da caixa e usos restantes; ausentes com a faca), `tm` (time 0/1), `sc` (pontuação do modo), `kf` (só faca na mão), `hv` (carregando bandeira) |
 | `b` | Balas: `[id, x, y, vx, vy, arma]` |
-| `drops` | Armas e caixas no chão: `[x, y, arma, munição, queda, vida, usada]` |
+| `drops` | Armas e caixas no chão: `[x, y, item, munição ou usos, queda, vida, usada]`. `item` ≥ 0 é arma (`C.GUNS`); negativo é lâmina (`C.BLADES[-item]`). Use `C.itemOf(item)` |
 | `nextDrop` | Segundos até a próxima caixa |
 | `walls` | Paredes abertas: `[id do tile, décimos de segundo até reconstruir]` |
 | `g` | Granadas: `[x, y, pavio]` |
@@ -121,10 +121,11 @@ Todas as mensagens são JSON com o campo `t`.
 
 | `t` | Significado |
 |---|---|
-| `shot`, `spark` | Disparo; bala batendo na parede |
-| `hit` | Dano: `id` (vítima), `owner`, `amount`, `angle`, `blast`, `knife`, `sh` (dano que o escudo segurou; o cliente toca o "TONG!") |
-| `kill` | Abate: `killer, kc, victim, vc` (cores do time nos modos com times), `blast`, `knife`, `revenge` (1 vingança, 2+ vingança dupla; só entre jogadores, nunca com monstros da horda), `king` (a vítima era a única líder em abates), `lost` (sequência perdida, quando ≥ 3), `slept` (a vítima estava dormindo) |
-| `slash` | Golpe de faca (`hit` se acertou alguém) |
+| `shot`, `spark` | Disparo; bala batendo na parede (`slap` no chinelo; o lança-chamas não solta faísca) |
+| `hit` | Dano: `id` (vítima), `owner`, `amount`, `angle`, `blast`, `knife` (golpe de lâmina), `sh` (dano que o escudo segurou; o cliente toca o "TONG!"), `w` (arma de fogo que acertou), `bl` (lâmina da caixa) |
+| `kill` | Abate: `killer, kc, victim, vc` (cores do time nos modos com times), `blast`, `knife`, `revenge` (1 vingança, 2+ vingança dupla; só entre jogadores, nunca com monstros da horda), `king` (a vítima era a única líder em abates), `lost` (sequência perdida, quando ≥ 3), `slept` (a vítima estava dormindo), `w`, `bl` (arma ou lâmina do abate; o feed mostra a `tag`) |
+| `slash` | Golpe de faca ou lâmina (`hit` se acertou alguém; `w` = lâmina da caixa) |
+| `broke` | A lâmina `bl` do jogador `id` acabou e ele voltou para a faca |
 | `throw`, `blast` | Granada lançada; explosão |
 | `jump`, `dash` | Pulo; arrancada (com início e fim) |
 | `incoming`, `land`, `equip` | Caixa anunciada; caixa no chão; arma pega (também ao subir de arma na corrida) |
@@ -191,6 +192,13 @@ As definições estão em `C.MODES` e `C.MODS` (`shared.js`). Cada modo tem `id,
 
 No **treino** (sozinho com o bot), `practice = true`: vale sempre "todos contra todos", mas com os modificadores da sala. Quando entra o segundo humano, o bot sai e começa uma partida nova com o modo da sala.
 
+### Armas e lâminas
+
+- **Armas de fogo** ficam em `C.GUNS` (`shared.js`). **Armas novas entram no fim**, porque a arma inicial da sala, as caixas e o estado guardam o índice. Campos opcionais: `pellets`, `bounces`, `pierce`, `aimSpread` (espalha mesmo mirando), `slap` (faísca com "tlec"), `flame` (sem faísca na parede), `explode` + `power` (o projétil vira explosão em `partida.js`) e `tag` (rótulo no feed).
+- **Lâminas** ficam em `C.BLADES`, e a faca é o índice 0 (`C.KNIFE`). Cada uma tem `damage, reach, arc, cd, anim`; as da caixa têm também `uses`, e a motosserra tem `hold`, para o cliente mandar `KNIFE` enquanto F estiver apertado. O jogador guarda `blade`/`bladeUses`; `stab()` usa a lâmina atual e gasta 1 uso por golpe.
+- **Caixas** (`arsenal.js`): o saco sorteia todas as armas especiais e as lâminas antes de repetir. Lâmina usa índice negativo no item, e `C.itemOf` resolve os dois casos. Pegar lâmina troca só a faca; morrer derruba a arma especial e a lâmina.
+- **Cliente** (`game.js`): desenho na mão (`drawPlayer`), projétil (`drawBullet`), golpe (`drawSlash`), lâmina nas costas (`drawBackBlade`), som do tiro (`audio.js → sfxShot`) e sons de ação (`action.js`).
+
 ## 6. Personagens (skins)
 
 - O visual é uma lista de **10 inteiros**, na ordem dos eixos de `OPTIONS` em `skins.js`: pele, cabelo, cor do cabelo, barba, roupa, calça, acessório, chapéu, calçado, costas.
@@ -238,6 +246,7 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `combate.test.js` | Nascimento longe do agressor e de granadas; direção do dano |
 | `emotes.test.js` | Lista e limites dos emotes, intervalo por jogador, coro, coro da Faísca no treino |
 | `faca.test.js` | Alcance, arco, recarga, abate e esquiva da faca |
+| `armas.test.js` | Chicote, espada longa e motosserra (alcance, arco, usos, quebra, segurar F); lâmina cai ao morrer e outro pega; lança-granadas, lança-chamas e chinelo; `itemOf` e `bl/bu` no estado |
 | `lobby.test.js` | Salas independentes, treino, fechamento, retomada |
 | `modos.test.js` | Validação de `game`; treino solo; times (divisão, fogo amigo, vitória, rebalanceamento); domínio; corrida; eliminação; bandeira; modificadores |
 | `partida.test.js` | Formato e conectividade de todos os mapas; bases, nascimentos por lado e itens; mapa inicial e retorno ao primeiro mapa; treino no mapa escolhido; votação com todos os outros mapas; bandeira e eliminação em cada mapa |

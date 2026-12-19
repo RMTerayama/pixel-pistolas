@@ -17,8 +17,17 @@ function createGame() {
   };
   // bits do comando de entrada
   C.B = { U: 1, D: 2, L: 4, R: 8, FIRE: 16, AIM: 32, JUMP: 64, RELOAD: 128, THROW: 256, DASH: 512, TAKE: 1024, SWAP: 2048, KNIFE: 4096 };
-  // faca: golpe corpo a corpo num arco à frente da mira
-  C.KNIFE = { damage: 50, reach: 20, arc: 1.05, cd: 0.55, anim: 0.22 };
+  // Lâminas (tecla F). A faca (0) é a de sempre; as outras vêm nas caixas, substituem a faca
+  // até gastar os usos (cada golpe gasta 1) e caem no chão quando o dono morre.
+  //   reach/arc: alcance e meia-abertura do golpe; cd: recarga; anim: duração da animação;
+  //   hold: segurar F continua cortando (motosserra); tag: rótulo no feed de abates.
+  C.BLADES = [
+    { name: 'FACA', color: '#c9d3df', damage: 50, reach: 20, arc: 1.05, cd: 0.55, anim: 0.22, tag: 'F' },
+    { name: 'CHICOTE', color: '#c98a4b', damage: 34, reach: 46, arc: 0.32, cd: 0.7, anim: 0.26, uses: 18, tag: 'CHICOTE' },
+    { name: 'MOTOSSERRA', color: '#ff8a1e', damage: 8, reach: 21, arc: 0.75, cd: 0.1, anim: 0.12, uses: 90, hold: true, tag: 'SERRA' },
+    { name: 'ESPADA LONGA', color: '#b8d4ff', damage: 70, reach: 32, arc: 1.55, cd: 0.9, anim: 0.3, uses: 14, tag: 'ESPADA' },
+  ];
+  C.KNIFE = C.BLADES[0];
   // emotes (teclas 1–9 ou roda na tecla T). Novos emotes sempre entram no fim.
   // Os três últimos são ícones pixelados (o cliente desenha em vez do texto).
   C.EMOTES = ['GG!', 'KKKKK', 'VEM!', '♪ ♫', 'F', 'VACILOU', 'FOI MAL', 'BORA!', 'CALMA', 'CAVEIRA', 'FOGO', 'CORAÇÃO PARTIDO'];
@@ -37,8 +46,16 @@ function createGame() {
     { name: 'REVÓLVER', color: '#ffba6a', ammo: 6, damage: 58, delay: 0.49, speed: 630, life: 0.65, spread: 0.12 },
     { name: 'BESTA', color: '#bafa76', ammo: 7, damage: 74, delay: 0.78, speed: 315, life: 1.5, spread: 0.04, pierce: 2 },
     { name: 'GÊMEAS', color: '#ff7587', ammo: 16, damage: 22, delay: 0.24, speed: 425, life: 0.55, spread: 0.13, pellets: 2 },
-    { name: 'PLASMA', color: '#58f5ff', ammo: 10, damage: 34, delay: 0.4, speed: 285, life: 1.55, spread: 0.1, bounces: 3, pierce: 1 }
+    { name: 'PLASMA', color: '#58f5ff', ammo: 10, damage: 34, delay: 0.4, speed: 285, life: 1.55, spread: 0.1, bounces: 3, pierce: 1 },
+    // armas da zoeira (novas armas sempre no fim: salas, caixas e a arma inicial guardam o índice)
+    //   slap: faz "tlec" ao quicar; flame: chama curta que atravessa e não solta faísca; aimSpread: espalha mesmo mirando;
+    //   explode: explode ao bater (power = fração do dano da granada); tag: rótulo no feed de abates.
+    { name: 'CHINELO', color: '#ff5fa2', ammo: 5, damage: 40, delay: 0.55, speed: 300, life: 1.6, spread: 0.08, bounces: 3, slap: true, tag: 'CHINELO' },
+    { name: 'LANÇA-CHAMAS', color: '#ff7a1a', ammo: 60, damage: 6, delay: 0.06, speed: 190, life: 0.34, spread: 0.45, aimSpread: 0.6, pierce: 3, flame: true, tag: 'FOGO' },
+    { name: 'LANÇA-GRANADAS', color: '#9bd34a', ammo: 4, damage: 0, delay: 0.9, speed: 250, life: 0.85, spread: 0.06, explode: true, power: 0.75 },
   ];
+  // item de caixa: índice >= 0 é arma de fogo; negativo é lâmina (-1 chicote, -2 motosserra, -3 espada)
+  C.itemOf = id => (id < 0 ? C.BLADES[-id] : C.GUNS[id]) || C.GUNS[0];
 
   // ---------- modos de jogo ----------
   // limit: meta da partida na unidade do modo; time: duração em segundos (0 = sem relógio, por rodadas)

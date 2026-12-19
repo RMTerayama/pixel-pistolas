@@ -19,8 +19,8 @@ function interpView(G,snaps,clockOffset,delay) {
   const bullets = [];
   for (const b1 of s1.b.values()) {
     const b0 = s0.b.get(b1[0]);
-    if (b0) bullets.push([b0[1] + (b1[1] - b0[1]) * t, b0[2] + (b1[2] - b0[2]) * t, b1[5]]);
-    else if (t > 0.5) bullets.push([b1[1], b1[2], b1[5]]);
+    if (b0) bullets.push([b0[1] + (b1[1] - b0[1]) * t, b0[2] + (b1[2] - b0[2]) * t, b1[5], b1[0]]);
+    else if (t > 0.5) bullets.push([b1[1], b1[2], b1[5], b1[0]]);
   }
   return { players, bullets };
 }

@@ -86,6 +86,34 @@ function actionSound(ac, cue, pan = 0, volume = 1) {
     case 'boing':        // dash na cara da parede
       pulse(0, .06, 900, 0, .3, 'noise'); pulse(.02, .35, 520, 140, .12);
       break;
+    // ---------- armas da zoeira ----------
+    case 'whip':         // chicote: assobio subindo e o estalo seco na ponta
+      pulse(0, .16, 500, 2600, .05, 'triangle');
+      pulse(.03, .12, 900, 0, .14, 'noise');
+      pulse(.15, .035, 5200, 0, .75, 'noise'); pulse(.15, .05, 2400, 0, .4, 'noise');
+      break;
+    case 'saw':          // motosserra: motor roncando (cada golpe é um pedaço do ronco)
+      pulse(0, .13, 118, 104, .16, 'sawtooth'); pulse(0, .13, 236, 210, .07, 'square');
+      pulse(0, .12, 1700, 0, .18, 'noise');
+      break;
+    case 'sword':        // espada longa: chiado largo e o "shiiing" do metal
+      pulse(0, .14, 900, 0, .3, 'noise'); pulse(.05, .16, 2300, 0, .25, 'noise');
+      pulse(.02, .5, 2490, 2470, .05); pulse(.02, .4, 3730, 3700, .03);
+      pulse(0, .2, 330, 990, .03, 'triangle');
+      break;
+    case 'tlec':         // chinelo quicando na parede
+      pulse(0, .04, 2000, 0, .45, 'noise'); pulse(0, .06, 700, 300, .12, 'triangle');
+      break;
+    case 'plaft':        // chinelada na cara
+      pulse(0, .09, 1100, 0, .7, 'noise'); pulse(0, .1, 420, 140, .25, 'triangle');
+      pulse(.07, .05, 1600, 0, .3, 'noise');
+      break;
+    case 'bloop':        // lança-granadas disparando
+      pulse(0, .16, 340, 110, .3, 'sine'); pulse(0, .07, 900, 0, .3, 'noise');
+      break;
+    case 'broke':        // lâmina da caixa acabou
+      pulse(0, .07, 3000, 0, .4, 'noise'); pulse(.04, .3, 880, 220, .08, 'square');
+      break;
     case 'foot':
       pulse(0, .13, 176, 68, .32);
       pulse(.008, .11, 1150, 0, .38, 'noise');
