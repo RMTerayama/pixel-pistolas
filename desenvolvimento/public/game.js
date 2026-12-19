@@ -9,6 +9,7 @@ const ctx = cv.getContext('2d');
 // Resolução: o mundo continua 640x384, mas o canvas tem R vezes mais pixels
 // (2x ou 3x conforme a tela) -> texto, personagens e efeitos bem mais nítidos.
 let R = 2, mapDirty = true;
+const mapDirtyCells = new Set();    // ids de tiles de parede que mudaram (redesenho parcial; mapDirty = completo)
 cv.width = W * R; cv.height = H * R;
 ctx.imageSmoothingEnabled = false;
 
@@ -197,7 +198,7 @@ function syncWalls(rows) {
   const next = new Map(rows);
   function change(id, broken) {
     G.setBroken(id, broken);
-    mapDirty = true;
+    mapDirtyCells.add(id);
     const x = (id % G.MAP_W + 0.5) * TILE, y = (Math.floor(id / G.MAP_W) + 0.5) * TILE;
     for (let i = 0; i < 10; i++) particles.push(part(x, y, broken ? '#b39ac8' : '#ffe5aa', broken ? 130 : 45));
   }
@@ -543,11 +544,7 @@ function fxInfo(view) {
 // ---------- mapa pré-renderizado ----------
 function rnd(x, y) { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); }
 const mapLayer = document.createElement('canvas');
-function buildMap() {
-  mapDirty = false;
-  mapLayer.width = W * R; mapLayer.height = H * R;
-  const g = mapLayer.getContext('2d');
-  g.setTransform(R, 0, 0, R, 0, 0); g.imageSmoothingEnabled = false;
+function paintMap(g) {                 // camadas do mapa (tiles, decoração e tema); o clip de quem chama limita onde pinta
   for (let ty = 0; ty < MAP.length; ty++) for (let tx = 0; tx < MAP[0].length; tx++) {
     const x = tx * TILE, y = ty * TILE;
     if (MAP[ty][tx] === '#') {
@@ -575,6 +572,50 @@ function buildMap() {
   }
   fx('decorateMap', g);
   Ambiente.build(g,G);
+}
+function buildMap() {
+  mapDirty = false; mapDirtyCells.clear();
+  mapLayer.width = W * R; mapLayer.height = H * R;
+  const g = mapLayer.getContext('2d');
+  g.setTransform(R, 0, 0, R, 0, 0); g.imageSmoothingEnabled = false;
+  paintMap(g);
+}
+// Redesenha só a região suja (tiles alterados + vizinhos + objetos que os cobrem), recortando o
+// canvas. Fora da região o desenho antigo fica intacto; a chamada completa continua sendo o fallback.
+function buildMapCells() {
+  const mw = G.MAP_W, mh = G.MAP_H;
+  let x0 = mw, y0 = mh, x1 = 0, y1 = 0;
+  const include = (a, b, c, d) => {
+    if (a < x0) x0 = a; if (b < y0) y0 = b;
+    if (c > x1) x1 = c; if (d > y1) y1 = d;
+  };
+  const props = G.MAPS[G.mapIndex].props || [];
+  for (const id of mapDirtyCells) {
+    const tx = id % mw, ty = Math.floor(id / mw);
+    if (!(tx >= 0 && ty >= 0 && tx < mw && ty < mh)) { mapDirtyCells.clear(); mapDirty = true; return; }
+    // célula, vizinhas (sombra/oclusão e decoração olham os lados) e objetos do tema que a contêm
+    let ax = tx - 1, ay = ty - 1, bx = tx + 2, by = ty + 2;
+    for (const [i, j, w, h] of props)
+      if (tx >= i && tx < i + w && ty >= j && ty < j + h) {
+        // objetos do tema podem passar um pouco do canto (roda gigante, sombra): margem de 2 tiles
+        if (i - 2 < ax) ax = i - 2; if (j - 2 < ay) ay = j - 2;
+        if (i + w + 2 > bx) bx = i + w + 2; if (j + h + 2 > by) by = j + h + 2;
+      }
+    include(Math.max(0, ax), Math.max(0, ay), Math.min(mw, bx), Math.min(mh, by));
+  }
+  mapDirtyCells.clear();
+  const w = x1 - x0, h = y1 - y0;
+  if (w <= 0 || h <= 0) return;
+  // região grande demais (ou camada fora do tamanho esperado): redesenho completo
+  if (mapLayer.width !== W * R || mapLayer.height !== H * R || w * h > mw * mh * 0.45) { mapDirty = true; return; }
+  const g = mapLayer.getContext('2d');
+  g.save();
+  g.setTransform(R, 0, 0, R, 0, 0); g.imageSmoothingEnabled = false;
+  g.globalAlpha = 1; g.lineWidth = 1;
+  g.beginPath(); g.rect(x0 * TILE, y0 * TILE, w * TILE, h * TILE); g.clip();
+  g.clearRect(x0 * TILE, y0 * TILE, w * TILE, h * TILE);
+  paintMap(g);
+  g.restore();
 }
 
 // ---------- desenho ----------
@@ -866,6 +907,7 @@ function frame(now) {
   const k = Math.exp(-dt * 15); smooth.x *= k; smooth.y *= k;
   if (cv.style.display !== 'block') return;
   if (mapDirty) buildMap();
+  else if (mapDirtyCells.size) buildMapCells();
   // fundo (aparece só em telas muito fora do formato, como 4:3)
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#1b1726'; ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(VIEW.k, 0, 0, VIEW.k, VIEW.ox, VIEW.oy); ctx.imageSmoothingEnabled = false;
