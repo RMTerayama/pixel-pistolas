@@ -1,19 +1,23 @@
 // Campo de distâncias compartilhado. Cada célula aponta para o sobrevivente
 // mais próximo pelo chão, inclusive através das brechas abertas por granadas.
-module.exports = function horde(G, players, spawn, damage, emit) {
+// hooks.onWave(onda): chamado quando cada onda começa (a partida entrega uma caixa garantida)
+module.exports = function horde(G, players, spawn, damage, emit, hooks = {}) {
   const mobs = new Map(), W = G.MAP_W, size = W * G.MAP_H;
   const cell = p => Math.floor(p.y / 16) * W + Math.floor(p.x / 16);
   const center = i => ({x: i % W * 16 + 8, y: Math.floor(i/W)*16 + 8});
   const next = new Int16Array(size), targets = new Array(size);
-  let wave, rest, queued, serial, cooldown, refresh, boost;
-  // Cada jogador a mais na partida deixa a horda 45% mais difícil: mais zumbis, com mais vida
-  // e mordida mais forte. O fator é fixado no começo de cada onda.
-  const PER_PLAYER = 0.45;
-  const difficulty = n => 1 + PER_PLAYER * Math.max(0, n - 1);
+  let wave, rest, queued, serial, cooldown, refresh, boost, tough;
+  // Cada jogador a mais traz a sua parte de zumbis (mesma quantidade por jogador) e eles ficam 45% mais
+  // resistentes por jogador extra. A mordida não muda com a quantidade de gente: um brutamontes não mata
+  // ninguém de uma vez só porque a sala está cheia. Fatores fixos no começo de cada onda; calibrados com
+  // a simulação de horda.test.js (de 1 a 4 jogadores chegam, em média, à mesma onda).
+  const COUNT = 1, HP = 0.45;
+  const difficulty = n => 1 + COUNT * Math.max(0, n - 1);
+  const toughness = n => Math.round((1 + HP * Math.max(0, n - 1)) * 100) / 100;
   function reset() {
     mobs.clear();
     wave = queued = serial = cooldown = refresh = 0;
-    rest = 4; boost = 1;
+    rest = 4; boost = tough = 1;
   }
   reset();
   function route(live) {
@@ -40,7 +44,7 @@ module.exports = function horde(G, players, spawn, damage, emit) {
     const choices=open.length?open:pool;
     const pos=choices[Math.floor(Math.random()*choices.length)];
     const kind=wave%3===0 && !queued ? 2 : wave>=2 && -serial%4===1 ? 1 : 0;
-    const hp=Math.round(([48,32,180][kind]+wave*6)*boost);
+    const hp=Math.round(([48,32,180][kind]+wave*6)*tough);
     const id=--serial;
     mobs.set(id,{...pos,id,kind,hp,max:hp,alive:true,shield:0,cd:0,a:0,
       name:['Zumbi','Corredor','Brutamontes'][kind],color:'#aaca62'});
@@ -62,10 +66,11 @@ module.exports = function horde(G, players, spawn, damage, emit) {
       rest=Math.max(0,rest-dt);
       if(rest) return;
       wave++;
-      boost=difficulty(players.size);
+      boost=difficulty(players.size); tough=toughness(players.size);
       queued=Math.round((3+wave*2)*boost);
-      emit({t:'msg',text:'ONDA '+wave+' • '+queued+' infectados'+(boost>1?' • dificuldade +'+Math.round((boost-1)*100)+'%':'')});
+      emit({t:'msg',text:'ONDA '+wave+' • '+queued+' infectados'+(tough>1?' • +'+Math.round((tough-1)*100)+'% de vida':'')});
       cooldown=refresh=0;
+      hooks.onWave?.(wave);
     }
     if(queued && mobs.size<32 && (cooldown-=dt)<=0) {
       queued--; summon(live); cooldown=Math.max(.26,1-wave*.08);
@@ -80,7 +85,7 @@ module.exports = function horde(G, players, spawn, damage, emit) {
         z.a=Math.atan2(dy,dx);
         if(z.cd<=0 && !p.jump) {
           z.cd=.85;
-          damage(p,{owner:z.id,x:z.x,y:z.y,knife:true,vx:dx,vy:dy},Math.round((z.kind===2?32:12+wave)*boost));
+          damage(p,{owner:z.id,x:z.x,y:z.y,knife:true,vx:dx,vy:dy},z.kind===2?32:12+wave);
         }
         continue;
       }
@@ -95,6 +100,6 @@ module.exports = function horde(G, players, spawn, damage, emit) {
       if(!G.boxHitsWall(z.x,y,4)) z.y=y;
     }
   }
-  return {mobs,reset,tick,difficulty,state:()=>({wave,rest:Math.ceil(rest),left:queued+mobs.size,boost:Math.round((boost-1)*100),
+  return {mobs,reset,tick,difficulty,toughness,state:()=>({wave,rest:Math.ceil(rest),left:queued+mobs.size,boost:Math.round((tough-1)*100),
     list:Array.from(mobs.values(),z=>[z.id,Math.round(z.x),Math.round(z.y),z.kind,Math.ceil(100*z.hp/z.max),Math.round(z.a*100),z.cd>.63])})};
 };

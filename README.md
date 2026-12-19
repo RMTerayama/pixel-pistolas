@@ -108,11 +108,13 @@ As caixas também trazem **lâminas**, que **substituem a faca** (tecla **F**) s
 No diálogo **Criar sala**, escolha:
 
 - **Nome da sala**, que aparece na lista para os amigos;
-- **Mapa inicial** (os próximos são votados no fim de cada partida);
+- **Mapa inicial** (os próximos são votados no fim de cada partida: a votação mostra até 6 mapas sorteados, nunca o atual, deixando por último os que saíram há pouco, e o cartão SURPRESA);
 - **Modo de jogo**;
 - **Modificadores**, que podem ser combinados.
 
 O modo e os modificadores ficam fixos na sala. Se você estiver sozinho, treina contra o bot Faísca em "Todos contra todos", com placar separado. A partida do modo escolhido começa quando entra o segundo jogador.
+
+A Faísca sabe se virar: sem arma especial, vai buscar a caixa boa mais perto (prefere lâminas e ignora a bexiga); recua de quem está com lança-chamas ou motosserra; com o lança-granadas, só atira de meia distância e troca para a pistola quando você chega perto; com lâmina, encosta para golpear; e, com o chapéu roubável ligado, corre atrás dele e caça quem está de chapéu.
 
 Na primeira vez no treino, a Faísca dá um **tutorial** em 8 passos num painel no canto: andar, atirar, faca, arremessar a faca, pular, dash, pegar uma arma de caixa e mandar um emote. Cada passo avança sozinho quando você faz a ação. Enquanto o tutorial está aberto, a Faísca anda mas não ataca. **Enter** pula o tutorial; para ver de novo, use "Rever o tutorial do treino" no menu (Esc).
 
@@ -127,7 +129,7 @@ Na primeira vez no treino, a Faísca dá um **tutorial** em 8 passos num painel 
 | Corrida armamentista | Cada abate troca sua arma: pistola, escopeta, SMG, ricochete, precisão e por fim a faca. Munição infinita e sem caixas. Morrer por faca faz voltar uma arma; abate de granada não conta | Abate com a faca |
 | Eliminação | Ninguém renasce na rodada (3 s de preparação, até 90 s de rodada). Se o tempo acabar, vence o time com mais vida somada. Quem entra no meio espera a próxima rodada | 4 rodadas |
 | Captura de bandeira | Leve a bandeira inimiga até a sua base com a sua em casa. Quem carrega fica 20% mais lento e sem arrancada. A bandeira cai quando o portador morre; um aliado a devolve encostando nela, ou ela volta sozinha em 10 s | 3 capturas ou 8 min |
-| Horda zumbi | Todos juntos contra ondas de zumbis (Zumbi, Corredor e Brutamontes). Quem cai volta na onda seguinte. **Cada jogador a mais deixa a horda 45% mais difícil**: mais zumbis, com mais vida e mordida mais forte | Sobreviver a 10 ondas |
+| Horda zumbi | Todos juntos contra ondas de zumbis (Zumbi, Corredor e Brutamontes). Quem cai volta na onda seguinte. **Cada jogador traz a sua parte de zumbis** (5 por pessoa na onda 1), e eles ficam 45% mais resistentes por jogador extra; a mordida é a mesma com 1 ou 8 pessoas. Cada onda começa com uma **caixa garantida** perto da equipe (nunca a bexiga) | Sobreviver a 10 ondas |
 
 **Nos modos com times:**
 - A divisão é automática. Quem entra vai para o time menor, e quem reconecta volta para o mesmo time.

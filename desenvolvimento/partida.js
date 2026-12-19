@@ -98,7 +98,13 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
       return { t: a.t, d: a.d(best), n: won.slice(0, 3).map(p => p.name).join(', ') + (won.length > 3 ? ` +${won.length - 3}` : ''), c: won[0].color, who: won };
     }).filter(Boolean);
   }
-  const horde = game.mode === 'zombie' ? require('./horda')(G, players, spawn, damage, e => events.push(e)) : null;
+  // horda: cada onda começa com uma caixa garantida perto da equipe
+  const horde = game.mode === 'zombie' ? require('./horda')(G, players, spawn, damage, e => events.push(e), { onWave: () => {
+    if (!rules.supplies) return;
+    const live = [...players.values()].filter(p => p.alive);
+    const near = live.length ? { x: live.reduce((s, p) => s + p.x, 0) / live.length, y: live.reduce((s, p) => s + p.y, 0) / live.length } : null;
+    supplies.deliver(events, zone, near, true);
+  } }) : null;
   function targets() { return horde ? [...players.values(), ...horde.mobs.values()] : players.values(); }
   // eventos do caos (modificador da sala)
   const caos = require('./caos').forGame(G)({
@@ -126,7 +132,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     const win = !horde ? rules.winner(ranked) : reason === 'victory'
       ? {n:'A EQUIPE',c:'#67f1c7'} : {n:'A HORDA',c:'#ff7587'};
     match.phase = 'results'; match.next = RESULTS_TIME;
-    match.choices = G.MAPS.map((_, i) => i).filter(i => i !== G.mapIndex);
+    match.choices = voteChoices();
     if (G.surprisesFor(game).length) match.choices.push(-1);    // cartão SURPRESA
     match.votes.clear();
     match.results = { reason, map: G.mapName, mode: rules.def.name, why: horde ? 'Onda ' + horde.state().wave + ' de 10' : rules.why(reason), win, ts: rules.teamScores(),
@@ -207,6 +213,15 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     if (projectile.gun) return G.GUNS[projectile.gun].name;
     return blast ? 'GRANADA' : 'PISTOLA';
   }
+  // votação: até VOTE_MAPS mapas (nunca o atual), sorteados com preferência pelos que não saíram há pouco
+  const VOTE_MAPS = 6, recent = [];
+  function voteChoices() {
+    const others = G.MAPS.map((_, i) => i).filter(i => i !== G.mapIndex);
+    for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
+    const age = i => { const k = recent.lastIndexOf(i); return k < 0 ? -1 : k; };   // -1 = não jogado há pouco
+    others.sort((a, b) => age(a) - age(b));
+    return others.slice(0, VOTE_MAPS).sort((a, b) => a - b);
+  }
   function chooseMap() {
     const tally = new Map(match.choices.map(i => [i, 0]));
     for (const v of match.votes.values()) if (tally.has(v)) tally.set(v, tally.get(v) + 1);
@@ -216,6 +231,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
   }
   function startMatch(mapIndex, surpriseIndex = null) {
     walls.reset();                       // devolve as paredes quebradas ANTES de trocar o mapa
+    recent.push(G.mapIndex); if (recent.length > 3) recent.shift();   // os últimos mapas jogados
     G.loadMap(mapIndex);
     surprise = surpriseIndex;
     G.climaBase = sur()?.clima || {};
@@ -509,7 +525,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     }
     if (bot) {
       const human = [...players.values()].find(p => p !== bot);
-      train(bot, human, dt);
+      train(bot, human, dt, { items: rules.supplies ? supplies.items : null, hat: chapeuOn() ? chapeu.hat : null });
       bot.sayCd = Math.max(0, (bot.sayCd || 0) - dt);
       // provoca quem fica parado
       const still = human.alive && human.lastX !== undefined && Math.hypot(human.x - human.lastX, human.y - human.lastY) < 0.01;

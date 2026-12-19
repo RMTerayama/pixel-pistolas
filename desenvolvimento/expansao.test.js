@@ -58,10 +58,11 @@ test('voto acompanha a sessão após reconectar',()=>{
   const b=join('B');join('C');
   lobby.receive(admin,{t:'start'});
   admin.player.kills=15;tick();
-  lobby.receive(b,{t:'vote',map:1});
+  const ch=admin.player.sock.state.res.choices;    // os mapas sorteados para esta votação
+  lobby.receive(b,{t:'vote',map:ch[0]});
   lobby.leave(b,true);
   const c=join('B');
-  lobby.receive(c,{t:'vote',map:2});tick();
+  lobby.receive(c,{t:'vote',map:ch[1]});tick();
   assert.deepEqual(c.player.sock.state.res.votes.slice(0,2),[0,1]);
 });
 
@@ -91,7 +92,7 @@ test('horda cooperativa sem treino nem fogo amigo, derrota e votação',()=>{
   for(let i=0;i<3000 && !state.res;i++) m.tick(1/60,i,i%10===0);
   assert.equal(state.practice,false);
   assert.equal(state.res.reason,'defeat');
-  assert.equal(state.res.choices.filter(i=>i>=0).length,7);   // mais o cartão SURPRESA (-1)
+  assert.equal(state.res.choices.filter(i=>i>=0).length,Math.min(6,G.MAPS.length-1));   // até 6 mapas, mais o cartão SURPRESA (-1)
 });
 
 test('dez ondas, retorno de aliado, corredores, chefes e vitória',()=>{
@@ -129,29 +130,3 @@ test('carga local com 16 jogadores, 600 passos e 300 envios por cliente',t=>{
   t.diagnostic(Math.round(performance.now()-start)+' ms para 10 s simulados, '+Math.round(bytes/160/1024)+' KiB/s por jogador');
 });
 
-test('horda: cada jogador a mais deixa a onda 45% mais difícil (quantidade, vida e mordida)',()=>{
-  const g=G.createGame();
-  g.loadMap(6);
-  const make=n=>{
-    const players=new Map(), events=[];
-    for(let i=1;i<=n;i++) players.set(i,{id:i,x:40+i*16,y:40,alive:true,hp:100,maxHp:100});
-    const h=createHorde(g,players,p=>p.alive=true,()=>{},e=>events.push(e));
-    for(let i=0;i<300 && !h.state().wave;i++) h.tick(1/60);
-    return {h,events};
-  };
-  const solo=make(1), duo=make(2), quad=make(4);
-  assert.equal(solo.h.difficulty(1),1);
-  assert.equal(duo.h.difficulty(2),1.45);
-  assert.equal(quad.h.difficulty(4),2.35);
-  // onda 1: 5 infectados sozinho, 45% a mais por jogador extra
-  assert.equal(solo.h.state().left,5);
-  assert.equal(duo.h.state().left,Math.round(5*1.45));
-  assert.equal(quad.h.state().left,Math.round(5*2.35));
-  assert.equal(solo.h.state().boost,0);
-  assert.equal(duo.h.state().boost,45);
-  assert.match(duo.events.at(-1).text,/dificuldade \+45%/);
-  // vida do primeiro zumbi escala junto
-  const first=h=>{ for(let i=0;i<120 && !h.mobs.size;i++) h.tick(1/60); return [...h.mobs.values()][0]; };
-  const a=first(solo.h), b=first(duo.h);
-  assert.equal(b.max,Math.round(a.max*1.45));
-});

@@ -19,20 +19,32 @@ function forGame(G) {
       this.items = this.items.filter(i => i.life > 0);
       this.timer -= dt;
       if (this.timer > 0) return;
-      const free = G.SITES.filter(([tx, ty]) => {   // pontos de entrega do mapa atual
+      if (!this.deliver(events, zone)) { this.timer = 1; return; }
+      this.timer = Math.max(7, 16 - count);
+    }
+
+    // entrega uma caixa num ponto livre do mapa. near (opcional): escolhe entre os 3 pontos mais perto dele.
+    // useful: só arma que machuca (a caixa garantida da horda nunca é bexiga)
+    deliver(events, zone, near, useful = false) {
+      let free = G.SITES.filter(([tx, ty]) => {   // pontos de entrega do mapa atual
         const x = tx * G.TILE + 8, y = ty * G.TILE + 8;
         return !G.boxHitsWall(x, y, 7) && [zone, this.lastSite, ...this.items].every(i => !i || Math.hypot(x - i.x, y - i.y) > 52);
       });
-      if (!free.length) { this.timer = 1; return; }
+      if (!free.length) return false;
+      if (near) free = free.map(s => [s, Math.hypot(s[0] * G.TILE + 8 - near.x, s[1] * G.TILE + 8 - near.y)])
+        .sort((a, b) => a[1] - b[1]).slice(0, 3).map(([s]) => s);
       const [tx, ty] = free[Math.floor(Math.random() * free.length)];
       const x = tx * G.TILE + 8, y = ty * G.TILE + 8;
       this.lastSite = { x, y };
       // saco: todas as armas especiais e as lâminas (índice negativo) antes de repetir alguma
       if (!this.bag.length) this.bag = [...G.GUNS.map((_, i) => i).slice(1), ...G.BLADES.map((_, i) => -i).slice(1)];
-      const [gun] = this.bag.splice(Math.floor(Math.random() * this.bag.length), 1);
+      const hurts = g => g < 0 || G.GUNS[g].damage > 0 || G.GUNS[g].explode;
+      const pool = this.bag.map((g, i) => i).filter(i => !useful || hurts(this.bag[i]));
+      const gun = pool.length ? this.bag.splice(pool[Math.floor(Math.random() * pool.length)], 1)[0]
+        : G.GUNS.map((_, i) => i).slice(1).filter(hurts)[0];
       this.items.push({ x, y, gun, ammo: gun < 0 ? G.BLADES[-gun].uses : G.GUNS[gun].ammo, fall: G.DROP_TIME, life: 25 + G.DROP_TIME });
-      this.timer = Math.max(7, 16 - count);
       events.push({ t: 'incoming', gun });
+      return true;
     }
 
     // ao morrer cai tudo: a arma especial e a lâmina

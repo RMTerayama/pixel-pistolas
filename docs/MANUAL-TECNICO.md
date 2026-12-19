@@ -29,10 +29,11 @@ Não há dependências externas: o servidor HTTP e o WebSocket (RFC 6455) são i
 | `partida.js` | Uma partida por sala: jogadores, comandos de entrada, dano, faca, granadas, balas, zona, curas, relógio, fim de partida, votação de mapa, treino com bot e montagem do estado enviado aos clientes. |
 | `modos.js` | Regras de cada modo de jogo e dos modificadores, como ganchos chamados pela partida (ver seção 5). Também valida `game` (`normalize`). |
 | `combate.js` | `pickSpawn` (nascimento longe de rivais, granadas e de quem te matou; lado do time) e `bearing` (direção do dano para o indicador). |
-| `arsenal.js` | `Supplies` (sorteio e entrega das caixas, coleta, descarte ao morrer), `fire` (disparo, dispersão, chumbos) e `advance` (bala com ricochete). |
+| `arsenal.js` | `Supplies` (sorteio e entrega das caixas; `deliver(events, zone, near, useful)` entrega uma perto de um ponto, só arma que machuca se `useful`; coleta, descarte ao morrer), `fire` (disparo, dispersão, chumbos) e `advance` (bala com ricochete). |
 | `paredes.js` | Paredes abertas pela granada e reconstrução gradual (15 s mais um intervalo por tile). |
 | `estatisticas.js` | Estatísticas por nome num JSON em `.dados/` (ver seção 7.1). `createStats(arquivo)` → `add(nome, delta)`, `flush()`, `get(nome)`, `hall()`; `pastaDados()` acha a raiz do repositório. |
-| `treino.js` | Bot Faísca: busca em largura até o jogador, mira, tiro e faca. Com `bot.calm` (tutorial aberto) ela anda mas não atira nem esfaqueia. |
+| `treino.js` | Bot Faísca: `train(bot, alvo, dt, world)` com `world = {items, hat}`. Busca em largura até o objetivo (alvo, caixa boa mais perto, chapéu no chão), mira, tiro e lâmina. Recua de lança-chamas e motosserra (testa o passo numa cópia para não travar na parede); lança-granadas só de meia distância (troca para a pistola de perto); com lâmina, encosta. Com `bot.calm` (tutorial aberto) ela anda mas não atira nem esfaqueia. |
+| `horda.js` | Ondas de zumbis: campo de distâncias até o sobrevivente mais perto, tipos (Zumbi, Corredor, Brutamontes), mordida. `difficulty(n)` = quantidade (n vezes a de 1 jogador), `toughness(n)` = vida (+45% por jogador extra); a mordida não escala. `hooks.onWave` avisa a partida a cada onda (caixa garantida). |
 | `chapeu.js` | Chapéu roubável (modificador `chapeu`): aparece, é pego, roubado no abate, cai no chão; dá `rules.bonus` a cada `C.HAT.every` s e soma `hatTime`. |
 | `caos.js` | Eventos do caos (modificador `caos`): ciclo espera → aviso → evento → fim, clima da física (`G.setClima`) e chuva de granadas. |
 
@@ -186,7 +187,7 @@ As coordenadas estão em tiles. `loadMap()` passa zones, pickups, sites e bases 
 
 **Mapa inicial:** `game.map` escolhido ao criar a sala. `partida.js` chama `G.loadMap(game.map)` antes de criar zona, curas e bases. O treino com o bot usa o mesmo mapa.
 
-**Votação:** no fim da partida, `choices` traz todos os mapas exceto o atual. A tela mostra até 3 opções em cartões grandes; acima disso, uma grade de 3 colunas. As teclas 1–9 votam (com até 9 opções). Com mais de 9 mapas seria preciso paginar ou limitar as opções.
+**Votação:** no fim da partida, `choices` traz até 6 mapas (`voteChoices`: nunca o atual; sorteio com os 3 últimos jogados por último; em ordem crescente) e o `-1` do cartão SURPRESA. A tela mostra até 3 opções em cartões grandes; acima disso, uma grade (4 por linha com mais de 6 cartões). As teclas 1–9 votam.
 
 ## 5. Modos e modificadores
 
@@ -304,7 +305,7 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `armas.test.js` | Chicote, espada longa e motosserra (alcance, arco, usos, quebra, segurar F); lâmina cai ao morrer e outro pega; lança-granadas (também encostado na parede), lança-chamas e chinelo; `itemOf` e `bl/bu` no estado |
 | `lobby.test.js` | Salas independentes, treino, fechamento, retomada |
 | `modos.test.js` | Validação de `game`; treino solo; times (divisão, fogo amigo, vitória, rebalanceamento); domínio; corrida; eliminação; bandeira; modificadores |
-| `partida.test.js` | Formato e conectividade de todos os mapas; bases, nascimentos por lado e itens; mapa inicial e retorno ao primeiro mapa; treino no mapa escolhido; votação com todos os outros mapas e o cartão SURPRESA; bandeira e eliminação em cada mapa |
+| `partida.test.js` | Formato e conectividade de todos os mapas; bases, nascimentos por lado e itens; mapa inicial e retorno ao primeiro mapa; treino no mapa escolhido; votação com até 6 outros mapas (nunca o atual, os recentes por último) e o cartão SURPRESA; bandeira e eliminação em cada mapa |
 | `temas.test.js` | Todo mapa tem tema, nomes únicos, cada objeto tem desenho e a pintura cobre o mapa, também com parede quebrada |
 | `skins.test.js` | Eixos e limites; migração do visual antigo; normalização e sorteio |
 | `cliente.test.js` | O cliente inteiro (`public/*.js`, na ordem do `index.html`) num navegador falso (`navegador-falso.js`: DOM, canvas, áudio e WebSocket de mentira) ligado a partidas reais de cada modo, com teclas e mouse; fim de partida e voto; todos os eventos do protocolo; tecla N e "Sons de zoeira"; câmera de abate (abre ao morrer, fecha ao renascer, respeita a preferência); tutorial da Faísca (cada passo pelas teclas, Faísca calma com ele aberto, Enter pula); aviso de conquista (também por cima do resultado); perfil, conquistas e Hall da Vergonha na tela inicial (`abrir({ fetch })` troca a resposta do servidor). Falha se o cliente mandar qualquer `err` |
@@ -315,6 +316,8 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `balanco.test.js` | Tempo para abater de cada arma que machuca e de cada lâmina, medido no servidor (faixas largas); alcance do lança-chamas; pente e usos suficientes |
 | `estatisticas.test.js` | Soma, gravação e leitura, duas instâncias no mesmo arquivo, arquivo quebrado, nomes anônimos, falha de disco, pasta `.dados`, Hall da Vergonha; partida de verdade grava vitória, abates por arma (facada), prêmio e lanterna; empate nos times; treino não grava |
 | `conquistas.test.js` | Lista sem ids repetidos; primeiro sangue, troco e regicida, soneca, imparável, chinelada, tiro no pé, coral, chapeleiro; fim de partida (queijo suíço, pacifista, lanterninha); treino não dá conquista; uma vez por nome com as estatísticas (gravada na hora, lembrada em outra sala) e veterano |
+| `treino.test.js` | Faísca: vai à caixa e prefere lâmina; ignora caixa caindo, bexiga e caixa quando já está armada; recua de lança-chamas e motosserra (e não da pistola); lança-granadas de meia distância e pistola de perto; encosta com lâmina; busca o chapéu; calma não ataca |
+| `horda.test.js` | Quantidade por jogador e vida +45%; mordida igual com 1 ou 4; `onWave` nas 10 ondas; caixa garantida que machuca no começo da onda (e nada com `semcaixas`); simulação de 1 a 4 jogadores parados atirando chega à mesma onda (dano por segundo fraco, médio e forte) |
 | `zoeira.test.js` | Vingança e vingança dupla; derrubar o rei; sequência perdida; escudo no `hit`; prêmios do vexame; falas da Faísca; dorminhoco; horda sem vingança nem rei para monstros |
 
 ### Globais do cliente
@@ -339,7 +342,7 @@ Os testes não veem a tela. Depois de `node salas.js testar`, abra http://127.0.
 ## 10. Limitações conhecidas
 
 - No máximo **10 eixos** de visual, com **32 opções** cada, sem mudar o protocolo (`join` e a validação em `partida.js`).
-- **Votação de mapa:** as teclas 1–9 alcançam até 9 opções. Com mais mapas, é preciso paginar ou sortear um subconjunto.
+- **Votação de mapa:** limitada a 6 mapas sorteados mais o SURPRESA, cabe nas teclas 1–9 mesmo com mais mapas.
 - **Emotes:** só 4 (o servidor aceita `i < 4`), e as teclas 1–4 também votam na tela de resultado.
 - A lista `COLORS` é duplicada em `skins.js` e `partida.js`.
 - A partida da sala principal recomeça a cada publicação, porque o servidor reinicia.

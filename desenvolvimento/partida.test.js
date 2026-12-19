@@ -111,14 +111,37 @@ test('treino solo respeita o mapa escolhido', () => {
   assert.equal(state.md.hp, 50);
 });
 
-test('fim de partida oferece todos os outros mapas e o cartão SURPRESA na votação', () => {
+test('fim de partida oferece até 6 outros mapas (nunca o atual) e o cartão SURPRESA na votação', () => {
+  const vistos = new Set();
+  for (let k = 0; k < 30; k++) {
+    let state;
+    const match = createMatch((sock, s) => { if (sock.id === 0) state = JSON.parse(s); }, { map: 2 });
+    match.join({ name: 'A' }, { id: 0 }); match.join({ name: 'B' }, { id: 1 });
+    match.tick(1 / 60, Date.now());
+    match.tick(G.MODES[0].time + 1, Date.now());
+    assert.equal(state.match[0], 2);
+    const maps = state.res.choices.filter(i => i >= 0);
+    assert.equal(maps.length, Math.min(6, G.MAPS.length - 1));
+    assert.ok(!maps.includes(2), 'o mapa atual não entra');
+    assert.equal(new Set(maps).size, maps.length);
+    assert.deepEqual(maps, [...maps].sort((a, b) => a - b), 'em ordem, para os cartões não pularem de lugar');
+    assert.equal(state.res.choices.at(-1), -1);
+    maps.forEach(i => vistos.add(i));
+  }
+  assert.equal(vistos.size, G.MAPS.length - 1, 'o sorteio passa por todos os outros mapas');
+});
+
+test('votação: os mapas jogados há pouco ficam de fora quando há outros', () => {
   let state;
-  const match = createMatch((sock, s) => { if (sock.id === 0) state = JSON.parse(s); }, { map: 2 });
+  const match = createMatch((sock, s) => { if (sock.id === 0) state = JSON.parse(s); }, { map: 0 });
   match.join({ name: 'A' }, { id: 0 }); match.join({ name: 'B' }, { id: 1 });
   match.tick(1 / 60, Date.now());
+  match._startMatch(1); match._startMatch(2); match._startMatch(3);     // jogou 0, 1 e 2; agora está no 3
   match.tick(G.MODES[0].time + 1, Date.now());
-  assert.equal(state.match[0], 2);
-  assert.deepEqual(state.res.choices, [...G.MAPS.map((_, i) => i).filter(i => i !== 2), -1]);
+  const maps = state.res.choices.filter(i => i >= 0);
+  assert.ok(!maps.includes(3));
+  if (G.MAPS.length - 1 - 3 >= 6) for (const i of [0, 1, 2]) assert.ok(!maps.includes(i), `mapa ${i} saiu há pouco`);
+  else assert.ok(G.MAPS.map((_, i) => i).filter(i => i > 3).every(i => maps.includes(i)), 'os não jogados entram primeiro');
 });
 
 test('bandeira e eliminação em cada mapa: bandeiras nas bases e cada time do seu lado', () => {
