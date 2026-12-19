@@ -153,7 +153,7 @@ Nos modos com times, o personagem ganha uma faixa na cor do time no ombro, sem p
 - **DERRUBOU O REI!**: quando você abate quem lidera sozinho em abates. Quando muda o líder, a torcida aplaude.
 - **Sequência perdida**: morrer depois de 3 ou mais abates seguidos toca um trombone triste. Se explodir com a própria granada, leva vaia.
 - **Escudo**: o tiro que bate no escudo faz "TONG!" e solta faíscas azuis.
-- **Giz e tontura**: cada morte deixa um contorno de giz no chão por alguns segundos. Quem dá dash direto na parede fica com estrelinhas na cabeça.
+- **Tontura**: quem dá dash direto na parede fica com estrelinhas na cabeça.
 - **Coro**: se duas pessoas mandam o mesmo emote em até 1 segundo, a sala canta junto e chovem balões. No treino, a Faísca às vezes repete o seu emote e faz coro com você.
 - **Dorminhoco**: quem passa 3 segundos sem fazer nada (nem mexer a mira) solta "zzz". Se morrer assim, o feed avisa que dormiu no ponto.
 - **Faísca falante**: no treino, o bot provoca quando abate, reclama quando morre e chama quem fica parado.
