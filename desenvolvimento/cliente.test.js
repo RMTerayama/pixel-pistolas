@@ -1,0 +1,133 @@
+// Cliente (public/*.js) rodando num navegador falso, ligado a partidas reais do servidor.
+// Pega erros de JavaScript do lado do navegador: campo novo no estado, evento novo, tecla nova...
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { abrir } = require('./navegador-falso');
+const createMatch = require('./partida');
+const G = require('./public/shared');
+
+// Liga um navegador a uma partida: o que o cliente envia vai para o servidor e vice-versa.
+function ligar(game, extras = 0) {
+  const b = abrir();
+  const sock = { id: 0 };
+  let last = null;
+  const match = createMatch((s, str) => { if (s === sock) { last = str; b.receive(str); } }, game);
+  b.frame();                                   // dispara o setTimeout do auto-join
+  b.open();
+  const join = JSON.parse(b.socket.sent[0]);
+  const me = match.join(join, sock);
+  b.receive({ t: 'welcome', id: me.id, name: me.name, build: 'teste', map: match.info().mapIndex, room: { id: 1, name: 'Sala', game } });
+  const others = [];
+  for (let i = 0; i < extras; i++) others.push(match.join({ name: 'Outro' + i }, { id: 100 + i }));
+  let read = 1;
+  function relay() {
+    for (; read < b.socket.sent.length; read++) match.receive(me, JSON.parse(b.socket.sent[read]));
+  }
+  // passo: servidor a 60 Hz, um quadro de desenho, comandos do cliente de volta ao servidor
+  function step(n = 1, mexer = true) {
+    for (let i = 0; i < n; i++) {
+      if (mexer) for (const o of others) {
+        const bits = Math.floor(Math.random() * 8192) & ~G.B.SWAP;
+        match.receive(o, { t: 'in', c: [[o.ack + 1, bits, Math.random() * 6.28]] });
+      }
+      match.tick(1 / 60, Date.now());
+      b.frame(16);
+      relay();
+    }
+  }
+  return { b, match, me, others, step, last: () => JSON.parse(last) };
+}
+
+const semErros = b => assert.deepEqual(b.errors, [], 'erros do navegador:\n' + b.errors.join('\n'));
+
+// teclas e mouse que um jogador usa: anda, mira, atira, faca, granada, pulo, dash, pega, troca, emote, mudo
+function apertar(b, i) {
+  const seq = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyR', 'KeyG', 'KeyF', 'ShiftLeft', 'KeyE', 'KeyQ', 'Tab', 'KeyN'];
+  const k = seq[i % seq.length];
+  b.key(k, 'keydown');
+  if (i % 3 === 0) b.key(k, 'keyup');
+  if (i % 5 === 0) { b.mouse('mousemove', { clientX: 300 + i % 600, clientY: 200 + i % 300 }); b.mouse('mousedown'); }
+  if (i % 7 === 0) b.mouse('mouseup');
+  if (i % 11 === 0) { b.key('KeyT', 'keydown'); b.mouse('mousemove', { clientX: 700, clientY: 300 }); b.key('KeyT', 'keyup'); }
+}
+
+for (const [nome, game, extras] of [
+  ['treino com a Faísca', { mode: 'ffa' }, 0],
+  ['todos contra todos', { mode: 'ffa', mods: ['umtiro'] }, 3],
+  ['times', { mode: 'times', map: 3 }, 3],
+  ['domínio', { mode: 'dominio', map: 5 }, 2],
+  ['corrida', { mode: 'corrida' }, 2],
+  ['eliminação', { mode: 'eliminacao', map: 2 }, 3],
+  ['bandeira', { mode: 'bandeira', map: 4 }, 3],
+  ['horda zumbi', { mode: 'zombie', map: 1 }, 1],
+  ['arma inicial: lança-chamas', { mode: 'ffa', gun: 11 }, 2],
+]) {
+  test(`cliente sem erros: ${nome}`, () => {
+    const { b, step } = ligar(game, extras);
+    for (let i = 0; i < 40; i++) { apertar(b, i); step(15); }
+    semErros(b);
+  });
+}
+
+test('cliente sem erros: fim de partida, resultados e voto de mapa', () => {
+  const { b, match, step } = ligar({ mode: 'ffa', mods: ['umtiro'] }, 2);
+  step(30);
+  match.tick(G.MODES[0].time + 1, Date.now());   // acaba o relógio
+  step(60, false);
+  b.mouse('mousedown', { clientX: 640, clientY: 500 });
+  b.mouse('mouseup', { clientX: 640, clientY: 500 });
+  for (let k = 1; k <= 3; k++) b.key('Digit' + k);
+  step(60, false);
+  semErros(b);
+});
+
+// Todos os tipos de evento (inclusive combinações raras) num estado real.
+test('cliente sem erros: todos os eventos do protocolo', () => {
+  const { b, me, others, step, last } = ligar({ mode: 'ffa' }, 1);
+  step(5);
+  const base = last();
+  const id = me.id, o = others[0].id, x = 200, y = 200;
+  const ev = [];
+  for (let gun = 0; gun < G.GUNS.length; gun++) ev.push({ t: 'shot', id, x, y, gun }, { t: 'shot', id: o, x, y, gun });
+  ev.push({ t: 'spark', x, y }, { t: 'spark', x, y, slap: 1 });
+  for (const w of [undefined, 0, 10, 11, 12]) for (const extra of [{}, { knife: 1 }, { blast: 1 }, { sh: 20 }, { bl: 1 }, { bl: 2 }, { bl: 3 }])
+    ev.push({ t: 'hit', id, owner: o, amount: 20, x, y, angle: 1, w, ...extra }, { t: 'hit', id: o, owner: id, amount: 20, x, y, angle: 1, w, ...extra });
+  const nomes = [me.name, others[0].name, '?'];
+  for (const k of nomes) for (const v of nomes) for (const extra of [{}, { knife: 1 }, { blast: 1 }, { w: 10 }, { w: 11 }, { w: 12 }, { bl: 1 }, { bl: 2 }, { bl: 3 },
+    { revenge: 1 }, { revenge: 2 }, { king: true }, { lost: 5 }, { slept: true }])
+    ev.push({ t: 'kill', killer: k, kc: '#f00', victim: v, vc: '#0f0', x, y, ...extra });
+  for (const w of [undefined, 1, 2, 3]) ev.push({ t: 'slash', id, x, y, a: 0.5, hit: 1, w }, { t: 'slash', id: o, x, y, a: 2, hit: 0, w });
+  for (const bl of [1, 2, 3]) ev.push({ t: 'broke', id, x, y, bl });
+  ev.push({ t: 'blast', x, y }, { t: 'throw', id, x, y }, { t: 'jump', id }, { t: 'dash', id, x, y, endX: x + 50, endY: y });
+  for (let gun = -3; gun < G.GUNS.length; gun++) ev.push({ t: 'incoming', gun }, { t: 'land', x, y, gun }, { t: 'equip', id, x, y, gun });
+  for (const boost of [0, 1, 2, 3]) ev.push({ t: 'pickup', id, x, y, boost, amount: 30 });
+  ev.push({ t: 'shield', id, x, y });
+  for (let i = 0; i < G.EMOTES.length; i++) ev.push({ t: 'emote', id, i }, { t: 'emote', id: o, i }, { t: 'chorus', i, ids: [id, o] });
+  ev.push({ t: 'say', id: o, text: 'OI!' }, { t: 'msg', text: 'mensagem' });
+  ev.push({ t: 'matchstart', map: 'Mapa', mode: 'Times' }, { t: 'matchstart', map: 'Mapa' });
+  for (const act of ['drop', 'capture', 'return', 'take']) ev.push({ t: 'flag', act, team: 1, by: 0, name: me.name, x, y });
+  for (const act of ['go', 'end', 'prep']) ev.push({ t: 'round', act, n: 2, team: 1, timeUp: act === 'end' });
+  ev.push({ t: 'matchend', winner: me.name, wc: '#fff', reason: 'limit' });
+  ev.push({ t: 'evento-que-ainda-nao-existe', id });
+  // em lotes, como chegariam de verdade
+  for (let i = 0; i < ev.length; i += 25) {
+    b.receive({ ...base, t: 'state', q: 0, ts: Date.now(), e: ev.slice(i, i + 25) });
+    b.frame(16);
+  }
+  for (let i = 0; i < 200; i++) b.frame(16);     // deixa as animações terminarem
+  semErros(b);
+});
+
+test('tecla N liga e desliga o som e grava a preferência', () => {
+  const { b, step } = ligar({ mode: 'ffa' }, 0);
+  step(2);
+  const P = b.eval('Painel');
+  assert.equal(P.prefs.mute, false);
+  b.key('KeyN'); b.key('KeyN', 'keyup');
+  assert.equal(P.prefs.mute, true);
+  assert.equal(b.window.localStorage.getItem('pp_mute'), 'true');
+  step(2);
+  b.key('KeyN');
+  assert.equal(P.prefs.mute, false);
+  semErros(b);
+});

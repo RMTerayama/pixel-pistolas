@@ -222,6 +222,7 @@ No **treino** (sozinho com o bot), `practice = true`: vale sempre "todos contra 
 | `pp_token` (sessão) | Identifica a aba, para trocar uma conexão velha pela nova |
 | `pp_build`, `pp_autojoin`, `pp_room` (sessão) | Recarga automática ao detectar versão nova; `pp_room` guarda `{name, game}` da sala |
 | `pp_browse` (sessão) | Abrir a lista de salas depois de sair de uma |
+| `pp_volume`, `pp_mute`, `pp_zoeira`, `pp_radar`, `pp_reverse`, `pp_lightFx`, `pp_numbers` | Preferências do painel (`painel.js`). `pp_mute` (tecla **N**) zera o volume; `pp_zoeira=false` cala vaia, trombone, coro e o bipe das falas da Faísca, mas mantém os sons do jogo |
 
 ## 8. Versões com `salas.js`
 
@@ -237,7 +238,7 @@ No **treino** (sozinho com o bot), `practice = true`: vale sempre "todos contra 
 
 ## 9. Testes
 
-Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem navegador.
+Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem navegador de verdade.
 
 | Arquivo | Cobre |
 |---|---|
@@ -252,7 +253,24 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `partida.test.js` | Formato e conectividade de todos os mapas; bases, nascimentos por lado e itens; mapa inicial e retorno ao primeiro mapa; treino no mapa escolhido; votação com todos os outros mapas; bandeira e eliminação em cada mapa |
 | `temas.test.js` | Todo mapa tem tema, nomes únicos, cada objeto tem desenho e a pintura cobre o mapa, também com parede quebrada |
 | `skins.test.js` | Eixos e limites; migração do visual antigo; normalização e sorteio |
+| `cliente.test.js` | O cliente inteiro (`public/*.js`, na ordem do `index.html`) num navegador falso (`navegador-falso.js`: DOM, canvas, áudio e WebSocket de mentira) ligado a partidas reais de cada modo, com teclas e mouse; fim de partida e voto; todos os eventos do protocolo; tecla N. Falha se o cliente mandar qualquer `err` |
+| `balanco.test.js` | Tempo para abater de cada arma e lâmina, medido no servidor (faixas largas); alcance do lança-chamas; pente e usos suficientes |
 | `zoeira.test.js` | Vingança e vingança dupla; derrubar o rei; sequência perdida; escudo no `hit`; prêmios do vexame; falas da Faísca; dorminhoco; horda sem vingança nem rei para monstros |
+
+### Navegador falso
+
+`navegador-falso.js` carrega os scripts num `vm` e devolve `abrir()` → `{ frame(ms), tick(ms), open(), receive(msg), key(code, tipo), mouse(tipo, ev), eval(código), socket, errors }`. Os desenhos não geram imagem: o objetivo é pegar erro de JavaScript (campo novo no estado, evento novo, tecla nova). Evento ou campo novo no protocolo? Acrescente um exemplo em `cliente.test.js`.
+
+### Checklist de playtest (antes de pedir a publicação)
+
+Os testes não veem a tela. Depois de `node salas.js testar`, abra http://127.0.0.1:37300 e confira:
+
+1. Treino com a Faísca: andar, mirar, atirar, F, G, pular, dash, pegar caixa (E), trocar (Q), emote (T), som liga/desliga (N).
+2. Uma sala de cada modo com duas abas: placar, anúncio de abate e de vingança, fim de partida, voto e troca de mapa.
+3. Armas novas na mão (pegar de caixa): som, desenho do tiro e do golpe, quebra da lâmina.
+4. Tela pequena (janela estreita) e tela cheia: HUD sem sobreposição.
+5. Recarregar a aba no meio da partida: volta para a mesma sala sem boneco duplicado.
+6. Console do navegador sem erros. No servidor, nenhuma linha `[erro no navegador ...]`.
 
 ## 10. Limitações conhecidas
 

@@ -146,8 +146,10 @@
   }
 
   // som de zoeira posicionado em relação a mim (action.js)
+  // sons de zoeira: desligáveis nas preferências (Painel.prefs.zoeira)
+  const zoeiraOn = () => !window.Painel || Painel.prefs.zoeira !== false;
   function jeer(cue, x, latest, myId, volume = 0.9) {
-    if (typeof actionSound !== 'function') return;
+    if (typeof actionSound !== 'function' || !zoeiraOn()) return;
     const me = findP(latest, myId);
     actionSound(ac, cue, me && x !== undefined ? (x - me.x) / 120 : 0, volume);
   }
@@ -238,7 +240,7 @@
       }
       case 'say':                      // fala livre (Faísca no treino)
         balloons.set(e.id, { i: -1, text: e.text, col: '#ff8a3d', life: 2.4, max: 2.4 });
-        tone(620, 880, 0.06, 0.04, 'square'); tone(880, 520, 0.08, 0.04, 'square', 0.07);
+        if (zoeiraOn()) { tone(620, 880, 0.06, 0.04, 'square'); tone(880, 520, 0.08, 0.04, 'square', 0.07); }
         break;
       case 'chorus':
         chorusFx(e, lastInfo);
@@ -916,8 +918,10 @@
     const em = emoteOf(e.i);
     for (let k = 0; k < 26; k++) rain.push({ x: 20 + Math.random() * (W - 40), y: -10 - Math.random() * 120, vy: 70 + Math.random() * 70,
       sway: Math.random() * 6, text: em.text, col: em.col, icon: em.icon, life: 4 });
-    for (let k = 0; k < Math.min(4, e.ids.length + 1); k++) emoteSound(e.i, false, k * 0.06, 1 + k * 0.12);
-    [1200, 1350, 1500].forEach((f, k) => tone(f, f * 1.6, 0.25, 0.03, 'square', 0.1 + k * 0.05));   // gritinho
+    if (zoeiraOn()) {
+      for (let k = 0; k < Math.min(4, e.ids.length + 1); k++) emoteSound(e.i, false, k * 0.06, 1 + k * 0.12);
+      [1200, 1350, 1500].forEach((f, k) => tone(f, f * 1.6, 0.25, 0.03, 'square', 0.1 + k * 0.05));   // gritinho
+    }
     const names = e.ids.map(id => ((info && info.latest.p) || []).find(p => p.id === id)).filter(Boolean).map(p => p.n);
     // o anúncio mais novo fica em cima: nomes primeiro, "CORO!" por último
     if (names.length) banner(names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : ''), '#e8e3d3', false, 'coron' + e.i);

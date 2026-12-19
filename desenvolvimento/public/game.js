@@ -362,6 +362,7 @@ const KEYMAP = { KeyW: 'w', ArrowUp: 'w', KeyS: 's', ArrowDown: 's', KeyA: 'a', 
 addEventListener('keydown', e => {
   if (!connected || document.querySelector('dialog[open]')) return;
   if(e.code==='KeyM' && !e.repeat) document.getElementById('radar').click();
+  if(e.code==='KeyN' && !e.repeat) Painel.toggleMute();
   if (e.code === 'KeyE' || e.code === 'KeyQ') {
     if (!e.repeat && meLatest()?.al) weaponAction = e.code === 'KeyE' ? B.TAKE : B.SWAP;
     return;
@@ -1105,6 +1106,7 @@ function drawHUD(dt) {
         m.kn > 0.15 ? '#7d8aa3' : m.bl ? blade.color : '#e6eefc', 'right');
     }
     if (m.al) txt('[T] EMOTES', W - 8, H - 32, '#9a93ad', 'right');
+    if (Painel.prefs.mute) txt('SEM SOM (N)', W - 8, H - 44, '#ff887a', 'right');
     if (m.special) txt('[Q] ' + G.GUNS[m.gun ? 0 : m.special].name, 8, H - 20, '#fff');
     ctx.fillStyle = '#0a1020ef'; ctx.fillRect(78, 0, 370, 15);
     txt('ABATES ' + m.k + '    MORTES ' + m.d, 86, 10, '#ffdf88');

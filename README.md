@@ -70,6 +70,7 @@ Visão geral (detalhes no `AGENTS.md`):
 | Placar | **Tab** (segurar) |
 | Emotes: GG, risada, provocar, dancinha, F, vacilou, foi mal, bora, calma e os ícones caveira, fogo e coração partido | **T** (segure, aponte com o mouse e solte; clique esquerdo também escolhe e o direito cancela) ou **1** a **9** (os ícones só pela roda) |
 | Votar no próximo mapa (tela de resultado) | **1 a 9** ou clique |
+| Ligar e desligar o som | **N** |
 | Sair da sala | **Esc** |
 
 ## Armas

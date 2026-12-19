@@ -1,6 +1,8 @@
 const Painel = (() => {
   const prefs={}, outputs=new Map();
-  for (const [id,initial] of Object.entries({volume:75,radar:false,reverse:false,lightFx:false,numbers:true})) {
+  // mute: silencia tudo (tecla N); zoeira: sons de deboche, coro e falas (os de combate continuam)
+  const gain=()=>prefs.mute?0:prefs.volume/100;
+  for (const [id,initial] of Object.entries({volume:75,mute:false,zoeira:true,radar:false,reverse:false,lightFx:false,numbers:true})) {
     const el=document.getElementById(id), saved=localStorage.getItem('pp_'+id);
     prefs[id]=saved===null?initial:id==='volume'?Number(saved):saved==='true';
     const field=id==='volume'?'value':'checked';
@@ -8,13 +10,16 @@ const Painel = (() => {
     el.oninput=()=>{
       prefs[id]=id==='volume'?Number(el.value):el.checked;
       localStorage.setItem('pp_'+id,prefs[id]);
-      for(const out of outputs.values()) out.gain.value=prefs.volume/100;
+      for(const out of outputs.values()) out.gain.value=gain();
     };
+  }
+  function toggleMute() {
+    const el=document.getElementById('mute'); el.checked=!el.checked; el.oninput();
   }
   function output(ac) {
     if(!outputs.has(ac)) {
       const out=ac.createGain();
-      out.gain.value=prefs.volume/100;
+      out.gain.value=gain();
       out.connect(ac.destination);
       outputs.set(ac,out);
     }
@@ -68,5 +73,5 @@ const Painel = (() => {
     for(const id of positions.keys()) if(!visible.has(id)) positions.delete(id);
     return out;
   }
-  return {prefs,output,radar,enemies};
+  return {prefs,output,radar,enemies,toggleMute};
 })();
