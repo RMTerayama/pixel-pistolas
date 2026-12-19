@@ -231,13 +231,13 @@ function forGame(G) {
       },
       finished() {
         if (done || champion) return 'limit';
-        if (id === 'ffa') return all().some(p => p.sock && p.kills >= def.limit) ? 'limit' : null;
+        if (id === 'ffa') return all().some(p => p.sock && p.kills + (p.bonus || 0) >= def.limit) ? 'limit' : null;
         if (id === 'dominio') return all().some(p => p.score >= def.limit) ? 'limit' : null;
         if (teams && !rounds) return score.some(s => s >= def.limit) ? 'limit' : null;
         return null;
       },
       rank(a, b) {
-        const kills = b.kills - a.kills || a.deaths - b.deaths ||
+        const kills = b.kills + (b.bonus || 0) - a.kills - (a.bonus || 0) || a.deaths - b.deaths ||
           (b.hits / Math.max(1, b.shots)) - (a.hits / Math.max(1, a.shots));
         if (corrida) return (b === champion) - (a === champion) || b.level - a.level || kills;
         if (def.zone || flagMode) return b.score - a.score || kills;
@@ -247,7 +247,14 @@ function forGame(G) {
       score(p) {
         if (corrida) return Math.min(p.level + 1, FINAL + 1);
         if (def.zone || flagMode) return Math.floor(p.score + 1e-6);
+        if (id === 'ffa' && mods.has('chapeu')) return p.kills + (p.bonus || 0);
         return undefined;
+      },
+      // pontos extras (chapéu): no "todos contra todos" somam aos abates; nos times, ao placar do time
+      bonus(p, n) {
+        p.bonus = (p.bonus || 0) + n;
+        if (teams && (p.team === 0 || p.team === 1)) score[p.team] += n;
+        if (def.zone) p.score += n;
       },
       winner(ranked) {
         if (teams) {

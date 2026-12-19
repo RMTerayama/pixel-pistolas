@@ -61,6 +61,8 @@ for (const [nome, game, extras] of [
   ['bandeira', { mode: 'bandeira', map: 4 }, 3],
   ['horda zumbi', { mode: 'zombie', map: 1 }, 1],
   ['arma inicial: lança-chamas', { mode: 'ffa', gun: 11 }, 2],
+  ['chapéu e caos juntos', { mode: 'ffa', mods: ['chapeu', 'caos'] }, 2],
+  ['chapéu nos times', { mode: 'times', mods: ['chapeu'] }, 3],
 ]) {
   test(`cliente sem erros: ${nome}`, () => {
     const { b, step } = ligar(game, extras);
@@ -110,6 +112,7 @@ test('cliente sem erros: todos os eventos do protocolo', () => {
   ev.push({ t: 'matchend', winner: me.name, wc: '#fff', reason: 'limit' });
   for (let i = 0; i < G.CAOS.length; i++) for (const act of ['warn', 'go', 'end']) ev.push({ t: 'caos', act, i });
   ev.push({ t: 'caos', act: 'go', i: 99 });
+  for (const act of ['spawn', 'take', 'steal', 'drop', 'point']) ev.push({ t: 'hat', act, id, from: o, x, y }, { t: 'hat', act, id: o, from: id, x, y }, { t: 'hat', act, id: 999 });
   ev.push({ t: 'evento-que-ainda-nao-existe', id });
   // em lotes, como chegariam de verdade
   for (let i = 0; i < ev.length; i += 25) {
@@ -132,6 +135,23 @@ test('cliente sem erros: cada evento do caos (aviso, valendo, fim) com o clima a
     step(Math.round(60 * G.CAOS_TIME));
   });
   assert.deepEqual({ ...b.eval('GAME.clima') }, G.CLIMA);
+  semErros(b);
+});
+
+test('cliente sem erros: chapéu no chão, na minha cabeça e na de outro', () => {
+  const { b, match, me, others, step } = ligar({ mode: 'ffa', mods: ['chapeu'] }, 1);
+  step(60 * (G.HAT.first + 1));
+  const h = match._chapeu.hat;
+  assert.ok(h, 'chapéu apareceu');
+  for (const p of [me, others[0]]) {
+    Object.assign(p, { x: h.x, y: h.y, idle: false, spawnProt: 0 });
+    step(1, false);
+    step(120);
+    match._chapeu.onKill(p, null);              // derruba para o próximo pegar
+    step(30, false);
+  }
+  b.eval('Painel.prefs.radar = true');
+  step(60);
   semErros(b);
 });
 

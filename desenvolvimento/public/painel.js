@@ -37,6 +37,7 @@ const Painel = (() => {
     for(const [x,y,,,fall] of state.drops||[]) if(!fall) dot('#e5ad5d',x,y,3);
     for(const p of state.p) if(p.al&&(p===me||state.horde||(p.tm!==undefined&&p.tm===me.tm)))
       dot(p===me?'#fff':'#54f4bd',p.x,p.y,4);
+    if(state.hat) dot('#f1c40f',state.hat[0],state.hat[1],5);   // chapéu (no chão ou na cabeça de alguém): todo mundo vê
     g.restore();
   }
   // Zumbis da horda. Devolve uma lista {y, draw} para o game.js ordenar junto com os jogadores

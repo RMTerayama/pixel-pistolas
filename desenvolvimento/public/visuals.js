@@ -182,6 +182,39 @@
     } else if (e.act === 'end') banner(`fim: ${def.name.toLowerCase()}`, '#c9c2db', false, 'caos');
   }
 
+  // ---------- chapéu roubável (latest.hat = [x, y, dono, segundos para o ponto]) ----------
+  let hatDrop = 0;                               // animação do chapéu caindo do céu ao aparecer
+  // balde de lata virado de cabeça para baixo, com faixa dourada; y = boca do balde
+  function drawBucket(ctx, x, y) {
+    x = Math.round(x); y = Math.round(y);
+    ctx.fillStyle = '#4a525c'; ctx.fillRect(x - 7, y, 1, 3); ctx.fillRect(x + 7, y, 1, 3);   // alça virou jugular
+    ctx.fillStyle = '#5d6873'; ctx.fillRect(x - 7, y - 1, 15, 2);
+    for (let i = 0; i < 7; i++) {
+      const w = 13 - Math.floor(i / 2) * 2, x0 = x - Math.floor(w / 2);
+      ctx.fillStyle = '#a9b5c1'; ctx.fillRect(x0, y - 2 - i, w, 1);
+      ctx.fillStyle = '#e4ebf2'; ctx.fillRect(x0 + 1, y - 2 - i, 1, 1);
+      ctx.fillStyle = '#6f7b87'; ctx.fillRect(x0 + w - 1, y - 2 - i, 1, 1);
+    }
+    ctx.fillStyle = '#f1c40f'; ctx.fillRect(x - 5, y - 5, 11, 1);
+    ctx.fillStyle = '#7d8995'; ctx.fillRect(x - 3, y - 9, 7, 1);
+  }
+  function onHat(e, myId, latest) {
+    const who = findP(latest, e.id), name = who ? who.n : '?';
+    if (e.act === 'spawn') { hatDrop = 0.6; banner('O CHAPÉU CAIU NO MAPA!', '#f1c40f', false, 'hat'); tone(1200, 300, 0.5, 0.05, 'sine'); }
+    else if (e.act === 'take') { banner(e.id === myId ? 'VOCÊ PEGOU O CHAPÉU!' : `${name} PEGOU O CHAPÉU`, '#f1c40f', false, 'hat'); fanfare(3); }
+    else if (e.act === 'steal') {
+      const from = findP(latest, e.from);
+      banner(e.id === myId ? 'VOCÊ ROUBOU O CHAPÉU!' : e.from === myId ? 'ROUBARAM SEU CHAPÉU!' : `${name} ROUBOU O CHAPÉU!`, '#f1c40f', true, 'hat');
+      if (zoeiraOn()) [0, 0.09, 0.18].forEach((d, i) => tone(500 + i * 250, 700 + i * 250, 0.09, 0.06, 'square', d));
+      if (from) flashes.push({ x: from.x, y: from.y, r: 70, life: 0.25, max: 0.25, col: '241,196,15' });
+    } else if (e.act === 'drop') banner('O CHAPÉU CAIU NO CHÃO', '#e6d28a', false, 'hat');
+    else if (e.act === 'point') {
+      hatPop.push({ id: e.id, life: 1.4 });
+      if (e.id === myId) tone(880, 1320, 0.15, 0.06, 'square');
+    }
+  }
+  const hatPop = [];                             // "+1" subindo da cabeça de quem pontuou
+
   function onEvent(e, myId, latest) {
     if (!G) G = window.GAME;
     const myName = (findP(latest, myId) || {}).n;
@@ -287,6 +320,7 @@
         [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.16, 0.07, 'square', i * 0.11));
         break;
       case 'caos': onCaos(e); break;
+      case 'hat': onHat(e, myId, latest); break;
       case 'jump': if (caosOn('mola')) tone(140, 760, 0.28, 0.06, 'sine'); break;
       case 'round': {
         const T = window.GAME.TEAMS;
@@ -466,7 +500,29 @@
       banner(`${top.n} ASSUMIU A LIDERANÇA`, '#ffe18b', false, 'leader');
     }
     if (leaderNow || (info.latest.match || [])[0] === 2) lastLeader = leaderNow;
-    if (leaderNow) {
+    const hat = info.latest.hat;
+    if (hat) {
+      if (!hat[2]) {                       // na cabeça, o game.js desenha (drawTag → FX.drawBucket)
+        hatDrop = Math.max(0, hatDrop - dt);
+        const fall = Math.round((hatDrop / 0.6) ** 2 * 120), bob = Math.round(Math.sin(t * 4) * 1.5);
+        ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(hat[0] - 6, hat[1] + 5, 13, 2);
+        drawBucket(ctx, hat[0], hat[1] + 3 - fall + bob);
+        if (!fall) {
+          const ay = hat[1] - 18 + Math.round(Math.abs(Math.sin(t * 5)) * -3);
+          ctx.fillStyle = '#f1c40f'; ctx.fillRect(hat[0] - 2, ay, 5, 1); ctx.fillRect(hat[0] - 1, ay + 1, 3, 1); ctx.fillRect(hat[0], ay + 2, 1, 1);
+          text(ctx, 'CHAPÉU', hat[0], ay - 3, '#f1c40f', 7, 1);
+        }
+      }
+      for (let k = hatPop.length - 1; k >= 0; k--) {
+        const h = hatPop[k], vp = info.view.players.find(p => p.id === h.id);
+        h.life -= dt;
+        if (h.life <= 0 || !vp) { hatPop.splice(k, 1); continue; }
+        ctx.globalAlpha = Math.min(1, h.life * 2);
+        text(ctx, '+1', Math.round(vp.x), Math.round(vp.y - vp.jz - 30 - (1.4 - h.life) * 14), '#f1c40f', 10, 2);
+        ctx.globalAlpha = 1;
+      }
+    }
+    if (leaderNow && !(hat && hat[2] === leaderNow)) {
       const vp = info.view.players.find(p => p.id === top.id);
       if (vp && vp.al) {
         const me = vp.id === info.myId;
@@ -517,6 +573,8 @@
     for (const [x, y, gun] of info.latest.drops || []) aura(x, y, G.itemOf(gun).color, glow);
     const zone = info.latest.zone;
     if (zone && !zone[2]) aura(zone[0], zone[1], '#1aafff', glow + 18);
+    const hatNow = info.latest.hat;
+    if (hatNow) aura(hatNow[0], hatNow[1] - (hatNow[2] ? 14 : 0), '#f1c40f', glow + (hatNow[2] ? 0 : 10));
     if (caosOn('rave')) {                   // festa rave: canhões de luz coloridos no ritmo da batida
       const BEAT = 0.43, cores = ['#ff3df2', '#3df2ff', '#fff23d', '#7dff3d', '#ff7a3d'];
       if (t - beatAt >= BEAT) {
@@ -784,6 +842,18 @@
       ctx.fillStyle = cz.def.color; ctx.fillRect(W / 2 - cw / 2, y + 11, Math.round(cw * (cz.on ? cz.left / G2.CAOS_TIME : 1)), 1);
       if (cz.on || Math.floor(t * 4) % 2) text(ctx, label, W / 2, y + 9, cz.def.color, 8, 1);
     }
+    // chapéu: quanto falta para o próximo ponto (e quem está com ele)
+    const hat = info.latest.hat;
+    if (hat && hat[2] && phase !== 2) {
+      const holder = ps.find(p => p.id === hat[2]);
+      const y = (phase === 0 && md.ts ? 50 : 35) + (cz ? 15 : 0);
+      const label = hat[2] === info.myId ? `SEU CHAPÉU: +1 PONTO EM ${hat[3]}s` : `CHAPÉU: ${holder ? holder.n : '?'} (+1 em ${hat[3]}s)`;
+      ctx.font = 'bold 8px "Courier New", monospace';
+      const cw = Math.ceil(ctx.measureText(label).width) + 12;
+      ctx.fillStyle = 'rgba(13,11,20,.8)'; ctx.fillRect(W / 2 - cw / 2, y, cw, 12);
+      ctx.fillStyle = '#f1c40f'; ctx.fillRect(W / 2 - cw / 2, y + 11, Math.round(cw * (1 - hat[3] / G2.HAT.every)), 1);
+      text(ctx, label, W / 2, y + 9, '#f1c40f', 8, 1);
+    }
     // contagem final
     if (phase === 0 && !round && def.time && time <= 10 && time > 0) {
       if (time !== lastTick) { lastTick = time; tone(900, 900, 0.06, 0.05, 'square'); }
@@ -1029,5 +1099,5 @@
     banners.length=0; streak.clear();multi.clear();lastKillAt.clear(); killedBy=null;
   }
 
-  window.FX = { decorateMap, onEvent, under, over, screen, mapChanged, bobOf, flashOf: id => hitFlash.get(id) || 0 };
+  window.FX = { decorateMap, onEvent, under, over, screen, mapChanged, bobOf, drawBucket, flashOf: id => hitFlash.get(id) || 0 };
 })();

@@ -32,6 +32,7 @@ Não há dependências externas: o servidor HTTP e o WebSocket (RFC 6455) são i
 | `arsenal.js` | `Supplies` (sorteio e entrega das caixas, coleta, descarte ao morrer), `fire` (disparo, dispersão, chumbos) e `advance` (bala com ricochete). |
 | `paredes.js` | Paredes abertas pela granada e reconstrução gradual (15 s mais um intervalo por tile). |
 | `treino.js` | Bot Faísca: busca em largura até o jogador, mira, tiro e faca. |
+| `chapeu.js` | Chapéu roubável (modificador `chapeu`): aparece, é pego, roubado no abate, cai no chão; dá `rules.bonus` a cada `C.HAT.every` s e soma `hatTime`. |
 | `caos.js` | Eventos do caos (modificador `caos`): ciclo espera → aviso → evento → fim, clima da física (`G.setClima`) e chuva de granadas. |
 
 **Cliente (`desenvolvimento/public/`)**
@@ -110,6 +111,7 @@ Todas as mensagens são JSON com o campo `t`.
 | `walls` | Paredes abertas: `[id do tile, décimos de segundo até reconstruir]` |
 | `g` | Granadas: `[x, y, pavio]`; `[x, y, pavio, 1]` = granada caindo do céu (os primeiros `C.SKY` s são a queda) |
 | `cl` | Clima da física, quando não é o normal: `{slip, jump, speed}` (ver `C.CLIMA`). O cliente aplica com `G.setClima` antes de prever |
+| `hat` | Chapéu: `[x, y, id do dono (0 = no chão), segundos para o próximo ponto]`. Ausente sem o modificador ou antes de aparecer |
 | `cx` | Evento do caos: `[índice em C.CAOS, 0 aviso / 1 valendo, segundos]`. Ausente sem o modificador ou sem evento |
 | `practice` | Treino com o bot |
 | `zone` | `[x, y, espera, tempo, progresso do escudo, cor de quem domina, 1 se dá pontos]` |
@@ -140,6 +142,7 @@ Todas as mensagens são JSON com o campo `t`.
 | `chorus` | Coro: o mesmo emote `i` de duas pessoas ou mais (`ids`) em até `C.CHORUS` s; no máximo um por emote a cada 2,5 s. No treino a Faísca repete o emote do jogador (50%, entre 0,25 e 0,75 s depois) |
 | `say` | Fala livre num balão: `id, text` (a Faísca no treino; no máximo 1 a cada 2,5 s) |
 | `matchstart`, `matchend` | Nova partida (`map`, `mode`); fim (`winner`, `wc`, `reason`) |
+| `hat` | Chapéu: `act` = `spawn` (`x, y`), `take` (`id`), `steal` (`id` roubou de `from`), `drop` (`id`, `x, y`) ou `point` (`id` ganhou +1) |
 | `caos` | Evento do caos `i`: `act` = `warn` (3 s antes), `go` ou `end`. Abate por granada do céu tem `killer: 'O CÉU'` |
 
 ### HTTP
@@ -192,9 +195,17 @@ As definições estão em `C.MODES` e `C.MODS` (`shared.js`). Cada modo tem `id,
 | `hold(dono, dentro, dt)` | Pontos do domínio |
 | `update(dt)` | Bandeiras e rodadas |
 | `finished()`, `rank`, `score`, `winner`, `why`, `teamScores`, `state()` | Fim da partida, ordem do resultado, pontuação mostrada e dados `md` |
+| `bonus(p, n)` | Pontos extras (chapéu): no `ffa` somam aos abates (`p.bonus`; `score` passa a mostrar abates + bônus), nos times vão ao placar do time e no domínio a `p.score` |
 | Propriedades | `hp, lethal, supplies, infinite, strictSides, zonePoints, zoneTime, zoneGap` |
 
 No **treino** (sozinho com o bot), `practice = true`: vale sempre "todos contra todos", mas com os modificadores da sala. Quando entra o segundo humano, o bot sai e começa uma partida nova com o modo da sala.
+
+### Chapéu roubável
+
+- `C.HAT = { first, every, reach }` e `C.HAT_MODES` (`shared.js`); `C.modsFor` só oferece `chapeu` nesses modos (nunca na horda).
+- `partida.js` cria o chapéu com `openSpot()` (tile aberto longe dos jogadores), chama `chapeu.onKill(vítima, assassino)` depois de cada abate e `reset()` no início e no fim da partida. Quem sai da sala ou morre sem assassino derruba o chapéu onde estava.
+- Prêmio `REI DO CHAPÉU` em `AWARDS` (`hatTime`). `bonus` e `hatTime` voltam com quem reconecta (`ghostOf`).
+- Cliente: `visuals.js` desenha o balde no chão (com queda ao aparecer), o "+1", os anúncios e a pílula do topo; `game.js → drawTag` põe o balde na cabeça (`FX.drawBucket`) e sobe nome e vida. O radar mostra o chapéu para todos.
 
 ### Eventos do caos e clima
 
@@ -258,13 +269,14 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `combate.test.js` | Nascimento longe do agressor e de granadas; direção do dano |
 | `emotes.test.js` | Lista e limites dos emotes, intervalo por jogador, coro, coro da Faísca no treino |
 | `faca.test.js` | Alcance, arco, recarga, abate e esquiva da faca |
-| `armas.test.js` | Chicote, espada longa e motosserra (alcance, arco, usos, quebra, segurar F); lâmina cai ao morrer e outro pega; lança-granadas, lança-chamas e chinelo; `itemOf` e `bl/bu` no estado |
+| `armas.test.js` | Chicote, espada longa e motosserra (alcance, arco, usos, quebra, segurar F); lâmina cai ao morrer e outro pega; lança-granadas (também encostado na parede), lança-chamas e chinelo; `itemOf` e `bl/bu` no estado |
 | `lobby.test.js` | Salas independentes, treino, fechamento, retomada |
 | `modos.test.js` | Validação de `game`; treino solo; times (divisão, fogo amigo, vitória, rebalanceamento); domínio; corrida; eliminação; bandeira; modificadores |
 | `partida.test.js` | Formato e conectividade de todos os mapas; bases, nascimentos por lado e itens; mapa inicial e retorno ao primeiro mapa; treino no mapa escolhido; votação com todos os outros mapas; bandeira e eliminação em cada mapa |
 | `temas.test.js` | Todo mapa tem tema, nomes únicos, cada objeto tem desenho e a pintura cobre o mapa, também com parede quebrada |
 | `skins.test.js` | Eixos e limites; migração do visual antigo; normalização e sorteio |
 | `cliente.test.js` | O cliente inteiro (`public/*.js`, na ordem do `index.html`) num navegador falso (`navegador-falso.js`: DOM, canvas, áudio e WebSocket de mentira) ligado a partidas reais de cada modo, com teclas e mouse; fim de partida e voto; todos os eventos do protocolo; tecla N. Falha se o cliente mandar qualquer `err` |
+| `chapeu.test.js` | Chapéu desligado por padrão e só nos modos certos; aparece em lugar aberto; pegar; +1 a cada 30 s; roubo no abate; queda ao morrer sozinho ou sair; ponto para o time; fim de partida pelos pontos e prêmio REI DO CHAPÉU |
 | `caos.test.js` | Caos desligado por padrão; ciclo aviso/evento/fim com clima só durante o evento; saco com todos os eventos; fim de partida limpa o clima; chuva de granadas em lugar aberto e abate do CÉU; gelo, mola e café no `step`; predição no gelo igual ao servidor |
 | `balanco.test.js` | Tempo para abater de cada arma e lâmina, medido no servidor (faixas largas); alcance do lança-chamas; pente e usos suficientes |
 | `zoeira.test.js` | Vingança e vingança dupla; derrubar o rei; sequência perdida; escudo no `hit`; prêmios do vexame; falas da Faísca; dorminhoco; horda sem vingança nem rei para monstros |

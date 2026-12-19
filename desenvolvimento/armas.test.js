@@ -127,6 +127,23 @@ test('lança-granadas explode no fim do alcance mesmo sem acertar ninguém', () 
   assert.equal(r.since(k).filter(e => e.t === 'blast').length, 1);
 });
 
+test('lança-granadas encostado na parede explode ali (e machuca quem atirou)', () => {
+  const r = room(); const [a, b] = r.ps;
+  r.place(a, b, 0, 0); b.x = 600;
+  // parede logo acima: o cano fica dentro dela
+  let spot = null;
+  for (let y = 12; y < G.MAP_H * G.TILE && !spot; y += 2)
+    for (let x = 20; x < G.MAP_W * G.TILE - 20 && !spot; x += 2)
+      if (!G.boxHitsWall(x, y, G.RADIUS) && G.isWall(x, y - 9)) spot = { x, y };
+  Object.assign(a, spot, { hp: 100 });
+  const k = r.seen.events.length;
+  shoot(r, a, 12, -Math.PI / 2);
+  for (let i = 0; i < 10; i++) r.tick();
+  const ev = r.since(k);
+  assert.equal(ev.filter(e => e.t === 'blast').length, 1, 'explodiu na parede');
+  assert(ev.some(e => e.t === 'hit' && e.id === a.id && e.blast), 'atirador levou a explosão');
+});
+
 test('lança-chamas atravessa alvos e não solta faísca na parede', () => {
   const r = room(3); const [a, b, c] = r.ps;
   r.place(a, b, 20); Object.assign(c, { x: a.x + 30, y: a.y, hp: 100, alive: true });

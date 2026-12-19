@@ -83,7 +83,11 @@ function createGame() {
     { id: 'umtiro', name: 'Um tiro mata' },
     { id: 'vidabaixa', name: 'Vida baixa' },
     { id: 'caos', name: 'Eventos do caos' },
+    { id: 'chapeu', name: 'Chapéu roubável' },
   ];
+  // chapéu roubável: aparece em first s; +1 ponto a cada every s com ele; reach = distância para pegar
+  C.HAT = { first: 8, every: 30, reach: 11 };
+  C.HAT_MODES = ['ffa', 'times', 'dominio', 'dominio-times'];   // modos que contam pontos ou abates
   // Eventos do caos (modificador "caos"): a cada CAOS_EVERY s, CAOS_WARN s de aviso e CAOS_TIME s de evento.
   // clima: física que muda para todos (ver C.step). Novos eventos sempre no fim (o estado manda o índice).
   C.CAOS_EVERY = 45; C.CAOS_WARN = 3; C.CAOS_TIME = 12; C.SKY = 0.9;
@@ -97,7 +101,8 @@ function createGame() {
   ];
   C.modeOf = id => C.MODES.find(m => m.id === id) || C.MODES[0];
   // modificadores que fazem sentido em cada modo (a corrida já define as armas)
-  C.modsFor = id => C.MODS.filter(m => id !== 'corrida' || (m.id !== 'faca' && m.id !== 'semcaixas')).map(m => m.id);
+  C.modsFor = id => C.MODS.filter(m => (id !== 'corrida' || (m.id !== 'faca' && m.id !== 'semcaixas'))
+    && (m.id !== 'chapeu' || C.HAT_MODES.includes(id))).map(m => m.id);
   C.TEAMS = [{ name: 'VERMELHO', color: '#ff5468' }, { name: 'AZUL', color: '#45a6ff' }];
   C.LADDER = [0, 1, 2, 4, 3];          // corrida: pistola, escopeta, SMG, ricochete, precisão... e depois a faca
   C.FLAG = { take: 11, capture: 16, back: 10, slow: 0.8 };

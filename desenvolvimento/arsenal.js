@@ -85,7 +85,11 @@ function forGame(G) {
     } else if (--p.ammo === 0) p.reload = G.RELOAD_TIME;
     const x = p.x + Math.cos(p.a) * 9, y = p.y + Math.sin(p.a) * 9;
     events.push({ t: 'shot', id: p.id, x: Math.round(x), y: Math.round(y), gun: id });
-    if (G.isWall(x, y)) return;
+    if (G.isWall(x, y)) {
+      // cano dentro da parede: bala some, mas a granada explode ali mesmo (sai do corpo e bate na parede)
+      if (gun.explode) emit({ owner: p.id, gun: id, x: p.x, y: p.y, vx: Math.cos(p.a) * gun.speed, vy: Math.sin(p.a) * gun.speed, life: 0.1, bounces: 0 });
+      return;
+    }
     for (let i = 0; i < (gun.pellets || 1); i++) {
       const spread = gun.pellets ? (i / (gun.pellets - 1) - 0.5) * (aimed ? 0.72 : 1)
         : (Math.random() - 0.5) * (aimed ? (gun.aimSpread ?? (id === 2 ? 0.3 : 0)) : 1);

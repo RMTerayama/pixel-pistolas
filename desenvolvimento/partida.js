@@ -68,7 +68,7 @@ module.exports = function createMatch(wsSend, game) {
   const match = { phase: 'play', time: rules.def.time, next: 0, results: null, choices: [], votes: new Map() };
   const realPlayers = () => [...players.values()].filter(p => p.sock);
   function resetStats(p) {
-    p.kills = p.deaths = p.shots = p.hits = p.streak = p.best = p.gkills = p.kkills = p.shieldsGot = 0;
+    p.kills = p.deaths = p.shots = p.hits = p.streak = p.best = p.gkills = p.kkills = p.shieldsGot = p.bonus = p.hatTime = 0;
     p.practiceKills = p.practiceDeaths = 0; p.nemeses = new Set(); p.revenges = 0;
   }
   // Prêmios do vexame: um por categoria; empate premia todos (até 3 nomes); estatística zerada não premia.
@@ -78,6 +78,7 @@ module.exports = function createMatch(wsSend, game) {
     { t: 'TATU DO ESCUDO', v: p => p.shieldsGot || 0, ok: v => v > 0, d: v => `${v} ${v === 1 ? 'escudo' : 'escudos'}` },
     { t: 'COVEIRO', v: p => p.gkills || 0, ok: v => v > 0, d: v => `${v} ${v === 1 ? 'abate' : 'abates'} de granada` },
     { t: 'FACA DE PAU', v: p => p.kkills || 0, ok: v => v > 0, d: v => `${v} ${v === 1 ? 'facada certeira' : 'facadas certeiras'}` },
+    { t: 'REI DO CHAPÉU', v: p => Math.floor(p.hatTime || 0), ok: v => v > 0, d: v => `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')} com o chapéu` },
   ];
   const accuracy = p => Math.round(100 * (p.hits || 0) / Math.max(1, p.shots || 0));
   function awardsOf(list) {
@@ -96,6 +97,20 @@ module.exports = function createMatch(wsSend, game) {
     alive: () => [...players.values()].filter(p => p.alive && !p.idle),
   });
   const caosOn = () => rules.mods.includes('caos');
+  // chapéu roubável (modificador da sala)
+  function openSpot(minDist = 70) {
+    for (let i = 0; i < 80; i++) {
+      const x = G.TILE * (1.5 + Math.floor(Math.random() * (G.MAP_W - 3))), y = G.TILE * (1.5 + Math.floor(Math.random() * (G.MAP_H - 3)));
+      if (G.boxHitsWall(x, y, 7)) continue;
+      if (i < 60 && [...players.values()].some(p => p.alive && Math.hypot(p.x - x, p.y - y) < minDist)) continue;
+      return { x, y };
+    }
+    return null;
+  }
+  const chapeu = require('./chapeu').forGame(G)({
+    emit: e => events.push(e), players, openSpot, bonus: (p, n) => rules.bonus(p, n),
+  });
+  const chapeuOn = () => !horde && rules.mods.includes('chapeu');
   function endMatch(reason) {
     const ranked = realPlayers().sort(rules.rank);
     const win = !horde ? rules.winner(ranked) : reason === 'victory'
@@ -107,7 +122,7 @@ module.exports = function createMatch(wsSend, game) {
       unit: rules.def.unit, rows: ranked.map(p => ({
         id: p.id, n: p.name, c: p.color, sk: p.skin || undefined, k: p.kills, d: p.deaths, tm: p.team, sc: rules.score(p),
         acc: accuracy(p), best: p.best || 0, gk: p.gkills || 0 })), awards: awardsOf(ranked) };
-    bullets = []; grenades = []; caos.reset();
+    bullets = []; grenades = []; caos.reset(); chapeu.reset();
     events.push({ t: 'matchend', winner: win?.n || '?', wc: win?.c || '#fff', reason });
     console.log(`# fim de partida (${reason}) - vencedor: ${win?.n}`);
   }
@@ -123,7 +138,7 @@ module.exports = function createMatch(wsSend, game) {
     G.loadMap(mapIndex);
     zoneIndex = 0; buildPickups();
     supplies = new Supplies(); bullets = []; grenades = [];
-    ghosts.clear(); horde?.reset(); caos.reset();
+    ghosts.clear(); horde?.reset(); caos.reset(); chapeu.reset();
     rules = makeRules();
     rules.start();
     zone = newZone(0);
@@ -308,6 +323,7 @@ module.exports = function createMatch(wsSend, game) {
       victim: p.name, vc: rules.colorOf(p), x: p.x, y: p.y, blast, knife, w, bl,
       revenge, king: king && k && k !== p ? true : undefined, lost: lost >= 3 ? lost : undefined, slept: slept || undefined });
     rules.onKill(k, p, { blast, knife: !!knife });
+    if (chapeuOn()) chapeu.onKill(p, k);
     return true;
   }
 
@@ -398,11 +414,13 @@ module.exports = function createMatch(wsSend, game) {
     if (!players.size) {                 // sala vazia: a próxima turma começa uma partida do zero
       if (match.phase !== 'play' || match.time !== rules.def.time) { match.phase = 'play'; match.time = rules.def.time; match.results = null; }
       if (caos.current) caos.reset();
+      if (chapeu.hat) chapeu.reset();
       return;
     }
     updateMatch(dt);
     if (match.phase === 'results') return;
     if (caosOn()) caos.tick(dt);
+    if (chapeuOn()) chapeu.tick(dt);
     walls.update(dt, horde ? [...targets()] : players, grenades, supplies.items);
     updateZone(dt);
     rules.update(dt);
@@ -510,6 +528,7 @@ module.exports = function createMatch(wsSend, game) {
       walls: walls.snapshot(),
       g: grenades.map(g => g.sky ? [r2(g.x), r2(g.y), r2(g.fuse), 1] : [r2(g.x), r2(g.y), r2(g.fuse)]),   // 4º = caindo do céu
       cx: caosOn() ? caos.state() : undefined,
+      hat: chapeuOn() ? chapeu.state() : undefined,
       practice: !!bot, zone: [zone.x, zone.y, Math.ceil(zone.delay), Math.ceil(zone.time), r2(zone.progress / G.CAPTURE),
         zone.holder || 0, rules.zonePoints ? 1 : 0],
       md: rules.state(), horde: horde?.state(),
@@ -530,7 +549,7 @@ module.exports = function createMatch(wsSend, game) {
   // placar guardado de quem saiu, para reconectar sem perder pontos nem o time
   const ghostOf = p => ({
     id:p.id, color:p.color, team:p.team, score:p.score, level:p.level,
-    stats:Object.fromEntries(['kills','deaths','shots','hits','best','streak','gkills','practiceKills','practiceDeaths'].map(key=>[key,p[key]])),
+    stats:Object.fromEntries(['kills','deaths','shots','hits','best','streak','gkills','practiceKills','practiceDeaths','bonus','hatTime'].map(key=>[key,p[key]])),
     survivor:{alive:p.alive,hp:p.hp,x:p.x,y:p.y,spawnProt:p.spawnProt,gun:p.gun,special:p.special,rounds:p.rounds,shield:p.shield}
   });
 
@@ -607,7 +626,7 @@ module.exports = function createMatch(wsSend, game) {
   return {
     join, leave, receive, realPlayers,
     game,
-    _caos: caos,                         // para os testes forçarem um evento
+    _caos: caos, _chapeu: chapeu,        // para os testes forçarem um evento ou mexerem no chapéu
     info: () => ({ count: realPlayers().length, map: G.mapName, mapIndex: G.mapIndex, results: match.phase === 'results',
       mode: G.modeOf(game.mode).name, mods: game.mods }),
     tick(dt, now, send = true) { update(dt); if (send) broadcast(now); }

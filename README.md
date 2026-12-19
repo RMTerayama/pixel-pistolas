@@ -140,6 +140,7 @@ O modo e os modificadores ficam fixos na sala. Se você estiver sozinho, treina 
 | Um tiro mata | Qualquer acerto de bala ou faca mata. A granada continua normal. |
 | Vida baixa | Todos começam com 50 de vida; as curas vão até 50. |
 | Eventos do caos | A cada ~45 s, um evento de 12 s para todo mundo, avisado 3 s antes no topo da tela (veja abaixo). Vem desligado. |
+| Chapéu roubável | Um balde de lata cai no mapa 8 s depois do início. Quem encosta veste; quem abate o dono rouba na hora. Segurar o chapéu dá **+1 ponto a cada 30 s** (soma aos abates no "Todos contra todos" e ao placar do time nos Times). No fim, quem ficou mais tempo com ele ganha o prêmio **REI DO CHAPÉU**. Só em Todos contra todos, Times e Domínio. Vem desligado. |
 
 Na Corrida armamentista só valem **Um tiro mata** e **Vida baixa**, porque o modo já define as armas e não tem caixas.
 

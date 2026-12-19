@@ -670,6 +670,10 @@ function drawPlayer(p, t) {
   ctx.globalAlpha = 1;
 }
 function drawTag(p, px, py, isMe) {
+  // chapéu roubável: o balde vai na cabeça e o nome e a vida sobem para caber
+  const hat = latest.hat && latest.hat[2] === p.id && p.al;
+  if (hat) fx('drawBucket', ctx, px, py - 4);
+  py -= hat ? 8 : 0;
   ctx.font = 'bold 8px "Courier New", monospace'; ctx.textAlign = 'center';
   ctx.fillStyle = '#000'; ctx.fillText(p.n, px + 1, py - 15);
   ctx.fillStyle = isMe ? '#f1c40f' : teamColor(p) || '#fff'; ctx.fillText(p.n, px, py - 16);
