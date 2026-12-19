@@ -274,3 +274,30 @@ test('tecla N liga e desliga o som e grava a preferência', () => {
   assert.equal(b.window.localStorage.getItem('pp_zoeira'), 'false');
   semErros(b);
 });
+
+test('perfil na tela inicial: estatísticas do nome e Hall da Vergonha', async () => {
+  const pedidos = [];
+  const resposta = {
+    eu: { n: 'Ana', partidas: 4, vitorias: 1, abates: 10, mortes: 8, tiros: 100, acertos: 25, melhorSequencia: 3, lanterna: 1,
+      armas: { PISTOLA: 6, FACA: 3, CHINELO: 1, BESTA: 0 }, premios: { 'PENEIRA DE CHUMBO': 2 },
+      horda: { partidas: 1, vitorias: 0, zumbis: 40, mortes: 3, melhorOnda: 6 } },
+    vergonha: [{ t: 'PENEIRA ETERNA', top: [{ n: '<b>Ana</b>', d: '8 mortes' }] }],
+  };
+  const b = abrir({ fetch: url => { pedidos.push(url); return Promise.resolve({ ok: true, json: () => Promise.resolve(resposta) }); } });
+  const tick = () => new Promise(r => setImmediate(r));
+  b.frame(); await tick(); await tick();
+  await b.eval("Perfil.load('Ana')"); await tick();
+  assert.ok(pedidos.some(u => u === '/estatisticas?nome=Ana'), pedidos.join());
+  const html = b.document.getElementById('perfil').innerHTML;
+  for (const s of ['SEU PERFIL', 'PARTIDAS</i>4', 'K/D</i>1.25', 'PONTARIA</i>25%', 'PISTOLA <b>6</b>', 'PENEIRA DE CHUMBO <b>×2</b>', 'melhor onda <b>6</b>', 'HALL DA VERGONHA'])
+    assert.ok(html.includes(s), `faltou "${s}" em ${html}`);
+  b.eval('Perfil.hall()');
+  assert.equal(b.document.getElementById('vergonha').open, true);
+  const hall = b.document.getElementById('hallList').innerHTML;
+  assert.ok(hall.includes('PENEIRA ETERNA') && hall.includes('&lt;b&gt;Ana&lt;/b&gt;'), 'nome escapado: ' + hall);
+  // nome sem partidas e servidor fora do ar não quebram
+  resposta.eu = null;
+  await b.eval("Perfil.load('Zé')"); await tick();
+  assert.ok(b.document.getElementById('perfil').innerHTML.includes('Nenhuma partida de <b>Zé</b>'));
+  semErros(b);
+});

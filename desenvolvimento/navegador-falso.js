@@ -137,7 +137,8 @@ function storage() {
 }
 
 // Abre o "navegador": carrega os scripts e devolve controles para o teste.
-function abrir({ autojoin = 'Teste', room = null } = {}) {
+// fetch: troca o fetch falso (padrão: tudo responde [])
+function abrir({ autojoin = 'Teste', room = null, fetch = null } = {}) {
   const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
   const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
   const document = fakeDocument(html);
@@ -164,7 +165,7 @@ function abrir({ autojoin = 'Teste', room = null } = {}) {
     WebSocket: FakeWebSocket,
     Option: function (text, value) { const o = new FakeElement(document, 'option'); o.text = o.textContent = text; o.value = String(value); return o; },
     AbortController,
-    fetch: () => Promise.resolve({ ok: true, json: () => Promise.resolve([]) }),
+    fetch: fetch || (() => Promise.resolve({ ok: true, json: () => Promise.resolve([]) })),
     requestAnimationFrame: fn => { raf = fn; return 1; },
     cancelAnimationFrame: noop,
     setTimeout: (fn, ms = 0) => { timers.push({ at: now + ms, fn }); return timers.length; },

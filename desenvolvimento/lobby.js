@@ -2,8 +2,10 @@ const { randomUUID } = require('node:crypto');
 const createMatch = require('./partida');
 
 class Lobby {
-  constructor(send) {
+  // opts.stats: estatísticas por nome, repassadas a cada partida
+  constructor(send, opts = {}) {
     this.send = send;
+    this.opts = { stats: opts.stats || null };
     this.rooms = new Map();
   }
 
@@ -27,7 +29,7 @@ class Lobby {
       room = [...this.rooms.values()].find(r => r.key === key);
       if (room && request.mode === 'create') return { error: 'Esse nome já está em uso. Escolha outro ou entre na sala existente.' };
       if (!room) {
-        room = { id: randomUUID(), key, name, waiting: true, members: new Set(), match: createMatch(this.send, request.game) };
+        room = { id: randomUUID(), key, name, waiting: true, members: new Set(), match: createMatch(this.send, request.game, this.opts) };
         this.rooms.set(room.id, room);
       }
     } else return { error: 'Selecione uma sala.' };
@@ -66,7 +68,7 @@ class Lobby {
         return;
       }
       if (room.waiting && (msg.t === 'configure' || msg.t === 'start')) {
-        const match = createMatch(this.send,msg.game || room.match.game);
+        const match = createMatch(this.send,msg.game || room.match.game,this.opts);
         if ((match.game.capacity || 16)<room.members.size) { this.sync(room); return; }
         for (const member of room.members)
           member.player = match.join(member.msg,member.player.sock);

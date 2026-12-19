@@ -1,5 +1,7 @@
 // Uma instância por sala. As dependências compartilham apenas o mapa desta partida.
-module.exports = function createMatch(wsSend, game) {
+// opts.stats: estatísticas por nome (estatisticas.js); sem ele (testes) nada é gravado
+module.exports = function createMatch(wsSend, game, opts = {}) {
+  const stats = opts.stats || null;
   const G = require('./public/shared').createGame();
   const { createRules, normalize } = require('./modos').forGame(G);
   game = normalize(game);
@@ -75,6 +77,7 @@ module.exports = function createMatch(wsSend, game) {
   function resetStats(p) {
     p.kills = p.deaths = p.shots = p.hits = p.streak = p.best = p.gkills = p.kkills = p.shieldsGot = p.bonus = p.hatTime = 0;
     p.practiceKills = p.practiceDeaths = 0; p.nemeses = new Set(); p.revenges = 0;
+    p.armas = {};                        // abates por arma nesta partida (estatísticas)
   }
   // Prêmios do vexame: um por categoria; empate premia todos (até 3 nomes); estatística zerada não premia.
   const AWARDS = [
@@ -91,7 +94,7 @@ module.exports = function createMatch(wsSend, game) {
       const ok = list.filter(p => a.ok(a.v(p), p));
       if (!ok.length) return null;
       const best = Math.max(...ok.map(a.v)), won = ok.filter(p => a.v(p) === best);
-      return { t: a.t, d: a.d(best), n: won.slice(0, 3).map(p => p.name).join(', ') + (won.length > 3 ? ` +${won.length - 3}` : ''), c: won[0].color };
+      return { t: a.t, d: a.d(best), n: won.slice(0, 3).map(p => p.name).join(', ') + (won.length > 3 ? ` +${won.length - 3}` : ''), c: won[0].color, who: won };
     }).filter(Boolean);
   }
   const horde = game.mode === 'zombie' ? require('./horda')(G, players, spawn, damage, e => events.push(e)) : null;
@@ -128,10 +131,37 @@ module.exports = function createMatch(wsSend, game) {
     match.results = { reason, map: G.mapName, mode: rules.def.name, why: horde ? 'Onda ' + horde.state().wave + ' de 10' : rules.why(reason), win, ts: rules.teamScores(),
       unit: rules.def.unit, rows: ranked.map(p => ({
         id: p.id, n: p.name, c: p.color, sk: p.skin || undefined, k: p.kills, d: p.deaths, tm: p.team, sc: rules.score(p),
-        acc: accuracy(p), best: p.best || 0, gk: p.gkills || 0 })), awards: awardsOf(ranked) };
+        acc: accuracy(p), best: p.best || 0, gk: p.gkills || 0 })) };
+    const awards = awardsOf(ranked);
+    match.results.awards = awards.map(({ who, ...a }) => a);
+    if (stats) record(ranked, win, awards, reason);
     bullets = []; grenades = []; caos.reset(); chapeu.reset();
     events.push({ t: 'matchend', winner: win?.n || '?', wc: win?.c || '#fff', reason });
     console.log(`# fim de partida (${reason}) - vencedor: ${win?.n}`);
+  }
+  // estatísticas por nome: cada partida que termina (o treino com a Faísca não termina, então não conta)
+  function record(ranked, win, awards, reason) {
+    const now = Date.now();
+    ranked.forEach((p, i) => {
+      const d = { partidas: 0, desde: now, ultima: now };
+      if (horde) {
+        d.horda = { partidas: 1, vitorias: reason === 'victory' ? 1 : 0, zumbis: p.kills || 0, mortes: p.deaths || 0, melhorOnda: horde.state().wave };
+      } else {
+        const won = win && (rules.teams ? win.team !== undefined && win.team === p.team : win.n === p.name);
+        Object.assign(d, { partidas: 1, vitorias: won ? 1 : 0, abates: p.kills || 0, mortes: p.deaths || 0, tiros: p.shots || 0,
+          acertos: p.hits || 0, melhorSequencia: p.best || 0, armas: p.armas, modos: { [game.mode]: 1 },
+          lanterna: !rules.teams && ranked.length >= 3 && i === ranked.length - 1 ? 1 : 0 });
+        for (const a of awards) if (a.who.includes(p)) (d.premios ||= {})[a.t] = 1;
+      }
+      stats.add(p.name, d);
+    });
+    stats.flush();
+  }
+  // nome da arma de um abate (para "abates por arma")
+  function weaponName(projectile, blast) {
+    if (projectile.knife) return G.BLADES[projectile.bl || 0].name;
+    if (projectile.gun) return G.GUNS[projectile.gun].name;
+    return blast ? 'GRANADA' : 'PISTOLA';
   }
   function chooseMap() {
     const tally = new Map(match.choices.map(i => [i, 0]));
@@ -329,6 +359,7 @@ module.exports = function createMatch(wsSend, game) {
       k.streak = (k.streak || 0) + 1; k.best = Math.max(k.best || 0, k.streak);
       if (blast) k.gkills = (k.gkills || 0) + 1;
       if (knife) k.kkills = (k.kkills || 0) + 1;
+      if (!bot) { const w = weaponName(projectile, blast); k.armas ||= {}; k.armas[w] = (k.armas[w] || 0) + 1; }
       // vingança: abateu alguém que te abateu e ainda não levou o troco (dupla = segunda na mesma vida)
       if (p.id > 0) {                    // só entre jogadores (monstros da horda não guardam rancor)
         k.nemeses ||= new Set(); p.nemeses ||= new Set();

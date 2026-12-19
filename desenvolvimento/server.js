@@ -15,7 +15,10 @@ const IDLE_TIMEOUT = 8000;            // sem notícias do cliente por 8s = conex
 // Nunca deixar um erro inesperado derrubar a partida de todo mundo
 process.on('uncaughtException', err => console.error('[erro ignorado]', err && err.stack || err));
 const Lobby = require('./lobby');
-const lobby = new Lobby(wsSend);
+// estatísticas por nome em .dados/ na raiz (fora das versões); a sala de teste usa outro arquivo
+const { createStats, pastaDados } = require('./estatisticas');
+const stats = createStats(path.join(pastaDados(), TEST ? 'estatisticas-teste.json' : 'estatisticas.json'));
+const lobby = new Lobby(wsSend, { stats });
 let last = Date.now(), send = false;
 setInterval(() => {
   const now = Date.now();
@@ -43,6 +46,14 @@ const server = http.createServer((req, res) => {
   if (url === '/salas') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify(lobby.list()));
+  }
+  if (url === '/estatisticas') {         // perfil de um nome + Hall da Vergonha (tela inicial)
+    const nome = new URLSearchParams(req.url.split('?')[1] || '').get('nome') || '';
+    let body;
+    try { body = { eu: stats.anonimo(nome) ? null : stats.get(nome), vergonha: stats.hall() }; }
+    catch { body = { eu: null, vergonha: [] }; }
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify(body));
   }
   if (url === '/') url = '/index.html';
   const file = path.join(PUBLIC, path.normalize(url));

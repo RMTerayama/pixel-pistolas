@@ -12,6 +12,7 @@ Detalhes de arquitetura, protocolo e formatos de dados estão em [docs/MANUAL-TE
 | `desenvolvimento/public/` | Cliente (HTML, canvas, sons) servido ao navegador. |
 | `salas.js` | Valida, testa e publica versões de `desenvolvimento/`; supervisiona a sala principal. |
 | `.salas/` | Cópias das versões geradas pelo `salas.js` (fora do git). **Não edite.** |
+| `.dados/` | Estatísticas dos jogadores (`estatisticas.json`; a sala de teste usa `estatisticas-teste.json`). Fora do git e fora das versões: sobrevive a cada publicação. |
 | `server.js`, `public/`, `*.js` e `*.test.js` da raiz | Versão antiga do jogo, mantida para a sala original. Não recebe novidades. |
 | `iniciar.bat`, `liberar-firewall.bat` | Atalhos para Windows: iniciar o servidor e liberar a porta no firewall. |
 | `previas/` | Imagens e sons de referência. |
@@ -222,6 +223,17 @@ Nos modos com times, o personagem ganha uma faixa na cor do time no ombro, sem p
 - **Câmera de abate**: quando você morre, a tela escurece com um holofote em quem te abateu, um cartão mostra a arma e quanta vida sobrou para ele, e uma janelinha repete os 2 segundos antes da morte. Dá para desligar no menu (Esc).
 
 No menu da partida (**Esc**) também dá para desligar os **sons de zoeira** (vaia, trombone, coro e falas da Faísca) sem tirar os sons do jogo, e o som inteiro com **N**.
+
+## Estatísticas e Hall da Vergonha
+
+Cada partida que termina fica guardada pelo **nome** do jogador (maiúsculas não importam). Na tela inicial, ao digitar o nome, aparece o **perfil**: partidas, vitórias, K/D, abates, mortes, melhor sequência, pontaria, vezes em último lugar ("lanterna"), as armas que mais abateram, os prêmios do vexame e a melhor onda da horda.
+
+- O treino com a Faísca não conta. Quem sai antes do fim da partida também não leva aquela partida.
+- Horda tem números separados (partidas, vitórias, zumbis, melhor onda): os zumbis não entram no K/D.
+- "Jogador" (sem nome) e o bot não são guardados.
+- O botão **HALL DA VERGONHA** mostra as piores marcas do servidor: mais mortes, mais vezes em último, mais prêmios do vexame, pior K/D (mínimo de 3 partidas), pior pontaria (mínimo de 100 tiros) e mais mortes na horda.
+
+Os números ficam em `.dados/estatisticas.json` na raiz do repositório. Para zerar, apague o arquivo com o servidor parado. Se o arquivo estragar, o servidor guarda uma cópia `estatisticas.json.corrompido-<data>` e recomeça do zero.
 
 ## Problemas comuns
 
