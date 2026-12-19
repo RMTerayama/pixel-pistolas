@@ -279,7 +279,7 @@ No **treino** (sozinho com o bot), `practice = true`: vale sempre "todos contra 
 - **Sombra** de jogadores e zumbis: `HD2D.shadow` (oval em 1/3 de pixel que encolhe e clareia com a altura do pulo).
 - Os sprites prontos ficam em cache (até 2400 canvas). A chave inclui o visual, a cor, a pose (tipo, quadro e olhar), o lado, o flash e a cor do time. Montar um sprite custa ~0,5 ms.
 - O nome, a barra de vida, o balde do chapéu, o balão de emote e o zzz do dorminhoco ficam 3 pixels mais altos que antes, acompanhando o sprite.
-- Nos modos com times, `SKINS.draw` recebe `team`: a roupa, o braço e o corpo caído ficam na cor do time (fora dos times, a cor pessoal), e há uma faixa no ombro. O `game.js` (também no reflexo da água) e a câmera de abate passam o `team`.
+- Nos modos com times, `SKINS.draw` recebe `team`: a roupa, o braço e o corpo caído ficam na cor do time (fora dos times, a cor pessoal), e há uma faixa no ombro. O anel do time no chão (`game.js`) é grosso e tem contorno escuro, para aparecer na areia e com daltonismo. O `game.js` (também no reflexo da água) e a câmera de abate passam o `team`.
 - **Cores da roupa:** a lista única é `C.COLORS` em `shared.js` (com `C.COLOR_NAMES`); `skins.js` e `partida.js` leem a mesma lista. O servidor só aceita cores da lista no `join` e evita repetir a cor de outro jogador. Acima de 10 jogadores na sala, `C.corDistinta(usadas)` gera uma cor nova (matiz em ângulo áureo) que não está na lista nem em uso.
 - Em `skins.js`, `COLORS` e `COLOR_NAMES` vêm de `shared.js` (`require('./shared')` em Node, `window.GAME` no navegador).
 - O editor salva o visual em `localStorage` (`pp_skin`, `pp_color`). Uma cor salva da paleta antiga (`C.OLD_COLORS`) vira a nova de mesmo índice e nome.

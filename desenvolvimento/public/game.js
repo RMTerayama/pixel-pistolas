@@ -723,9 +723,10 @@ function drawPlayer(p, t) {
     ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); ctx.stroke();
   }
   const tc = teamColor(p);
-  if (tc) {                              // anel do time no chão
-    ctx.strokeStyle = tc; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.ellipse(px, py + 6, 7, 3, 0, 0, Math.PI * 2); ctx.stroke();
+  if (tc) {                              // anel do time no chão: contorno escuro + anel grosso (destaca também na areia e com daltonismo)
+    ctx.beginPath(); ctx.ellipse(px, py + 6, 7.5, 3.4, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(10,7,18,.85)'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = tc; ctx.lineWidth = 1.6; ctx.stroke();
   }
   // sombra oval no chão: encolhe e clareia durante o pulo
   if (window.HD2D) HD2D.shadow(ctx, px, py + 6.5, 5.5, jz);
