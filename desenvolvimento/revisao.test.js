@@ -140,3 +140,11 @@ test('lobby: configure em rajada não recria a partida a cada mensagem e a últi
   await new Promise(r => setTimeout(r, 200));
   assert.equal(admin.room.match.game.mode, 'times', 'a última escolha foi aplicada');
 });
+
+test('prévia solo: as trocas de texto da página continuam valendo (subtítulo, dica do lobby, botão)', () => {
+  const html = require('./previa')();
+  assert.match(html, /Prévia solo · Hordas e treino com bot/);
+  assert.match(html, /treina contra a Faísca/);
+  assert.match(html, /JOGAR OFFLINE/);
+  assert.doesNotMatch(html, /Arena LAN ·/);
+});

@@ -66,6 +66,12 @@
   button.secondary:hover { background:#344f70; }
   dialog { width:min(470px,94vw); padding:23px; color:#f1f6ff; border:2px solid #435074; background:#13182b; box-shadow:0 -4px #69fbd0,8px 10px #050812; }
   dialog::backdrop { background:#050817d9; }
+  /* tela baixa (notebook 1024x600, zoom alto): o botão principal fica preso no pé do diálogo, sem precisar rolar até ele */
+  @media (max-height: 760px) {
+    #createRoom > button[type=submit], #launch, #leaveRoom footer { position:sticky; bottom:-23px; z-index:1; }
+    #createRoom > button[type=submit], #launch { box-shadow:0 3px #278b79, 0 0 0 23px #13182b; }
+    #leaveRoom footer { background:#13182b; box-shadow:0 0 0 23px #13182b; }
+  }
   dialog h2 { margin:0; color:#ffe18b; font-size:20px; }
   dialog header { display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; }
   dialog header button { padding:2px 8px; width:auto; font-size:20px; }

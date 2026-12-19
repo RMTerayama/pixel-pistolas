@@ -57,15 +57,17 @@ function build() {
     }
     (${offline.toString()})();
   })()</script>`;
-  return read('public/index.html')
-    .replace('Arena LAN · 8 mapas · 10 armas · Hordas cooperativas','Prévia solo · Hordas e treino com bot')
-    .replace('Os jogadores se reúnem no lobby. Quem cria a sala pode ajustar as regras antes de começar.','Escolha Horda zumbi para jogar sozinho. Nos outros modos você treina contra o Faísca.')
-    .replace('CRIAR SALA','JOGAR OFFLINE')
+  // troca conferida: se o texto da página mudar, a prévia falha em vez de sair com o texto de rede
+  const swap=(html,from,to)=>{ if(!from.test(html)) throw Error('previa.js: texto não encontrado em index.html: '+from); return html.replace(from,to); };
+  let html=read('public/index.html');
+  html=swap(html,/Arena LAN ·[^<]*/,'Prévia solo · Hordas e treino com bot');
+  html=swap(html,/Os jogadores se reúnem no lobby\. Quem cria a sala pode ajustar as regras antes de começar\./,'Escolha Horda zumbi para jogar sozinho. Nos outros modos você treina contra a Faísca.');
+  html=swap(html,/CRIAR SALA/,'JOGAR OFFLINE');
+  return html
     .replace(/<script src="([a-z]+\.js)"><\/script>/g,(_,file)=>{
       const source=read('public/'+file)
         .replace('new WebSocket(', 'new PartidaLocal(')
-        .replace('Voltar à lista de salas?', 'Partida pausada')
-        .replace('Sair da sala?', 'Voltar ao menu?');
+        .replace('Voltar à lista de salas?', 'Partida pausada');
       return (file==='game.js'?bundle:'')+'<script>\n'+source+'\n</script>';
     });
 }

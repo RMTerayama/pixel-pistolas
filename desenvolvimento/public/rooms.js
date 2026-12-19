@@ -170,7 +170,7 @@ function roomMenu(enter, exit) {
       syncMode();
       el('launch').hidden=!admin;
       el('hint').textContent=!admin ? 'Aguardando o administrador iniciar…' :
-        m.members.length===1 && m.game.mode!=='zombie' ? 'Sozinho, você treina com o Faísca até alguém entrar.' : 'Todos entram juntos. Esc abre as preferências.';
+        m.members.length===1 && m.game.mode!=='zombie' ? 'Sozinho, você treina com a Faísca até alguém entrar.' : 'Todos entram juntos. Esc abre as preferências.';
       Ambiente.preview(el('preview'),m.game.map);
       if(!waiting.open) waiting.showModal();
     },

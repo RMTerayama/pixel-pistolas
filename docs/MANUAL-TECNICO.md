@@ -385,7 +385,7 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `horda.test.js` | Quantidade por jogador e vida +45%; mordida igual com 1 ou 4; `onWave` nas 10 ondas; caixa garantida que machuca no começo da onda (e nada com `semcaixas`); simulação de 1 a 4 jogadores parados atirando chega à mesma onda (dano por segundo fraco, médio e forte) |
 | `abate.test.js` | `kill` leva `kid`/`vid` mantendo os nomes; monstro contra jogador e jogador contra jogador; jogador chamado "Zumbi" na horda não se confunde com o monstro "Zumbi" (sequência, `killedBy` e câmera de abate usam ids; granada do céu continua `kid: 0`) |
 | `limpeza.test.js` | Feed de abates envelhece na tela de resultado e é limpo no `matchstart`; um único `AudioContext` por aba (só `audio.js` cria, `visuals.js`/`action.js` reutilizam); cores vêm de `shared.js` e 12 jogadores recebem 12 cores distintas |
-| `revisao.test.js` | Regressões da revisão: nomes `__proto__`/`constructor` não poluem as estatísticas; `join` com visual e nome malformados; mensagens malformadas não lançam; pulo e gatilho soltam sem comandos; reconexão volta com vida, lugar e estatísticas da partida; `replaced` na conexão antiga; voto de quem saiu não conta; abate do lança-granadas; `configure` em rajada |
+| `revisao.test.js` | Regressões da revisão: nomes `__proto__`/`constructor` não poluem as estatísticas; `join` com visual e nome malformados; mensagens malformadas não lançam; pulo e gatilho soltam sem comandos; reconexão volta com vida, lugar e estatísticas da partida; `replaced` na conexão antiga; voto de quem saiu não conta; abate do lança-granadas; `configure` em rajada; a prévia solo (`previa.js`) ainda acha os textos que troca |
 | `zoeira.test.js` | Vingança e vingança dupla; derrubar o rei; sequência perdida; escudo no `hit`; prêmios do vexame; falas da Faísca; dorminhoco; horda sem vingança nem rei para monstros |
 
 ### Globais do cliente
@@ -410,9 +410,14 @@ Os scripts são clássicos (sem módulos). `const Painel`, `const Temas` etc. no
 
 ### Primeira vez e aba em segundo plano (verificado em dez/2026)
 
-- **Jogador novo:** navegador sem nada salvo → nome → CRIAR SALA → lobby ("Sozinho, você treina com o Faísca") → partida com o tutorial 1/8 e o aviso PROTEGIDO, sem erros. Corrigido: o nome da sala era obrigatório e vinha vazio (agora vira "Sala de <nome>"); quem nascia nos cantos de baixo ficava escondido atrás das dicas do HUD, e no canto de cima atrás da caixa da Faísca (agora elas ficam transparentes).
+- **Jogador novo:** navegador sem nada salvo → nome → CRIAR SALA → lobby ("Sozinho, você treina com a Faísca") → partida com o tutorial 1/8 e o aviso PROTEGIDO, sem erros. Corrigido: o nome da sala era obrigatório e vinha vazio (agora vira "Sala de <nome>"); quem nascia nos cantos de baixo ficava escondido atrás das dicas do HUD, e no canto de cima atrás da caixa da Faísca (agora elas ficam transparentes).
 - **Aba em segundo plano:** escondida (sem quadros, rede funcionando) por 30 s e 2 min, e congelada pelo navegador por 30 s e 2 min. Ao voltar: nenhum tiro próprio fantasma (tecla/botão soltos fora da aba não ficam presos), no máximo ~8 sons no primeiro segundo (sem rajada acumulada), sem reconexão e sem erros. No treino a Faísca abate quem ficou parado ("dormiu no ponto"); o replay da última morte aparece ao voltar.
 - Para simular aba escondida no Chrome headless: sobrescreva `document.hidden`/`visibilityState`, dispare `visibilitychange` e segure os `requestAnimationFrame`; para congelar use CDP `Page.setWebLifecycleState`.
+
+### Telas e textos (verificado em dez/2026)
+
+- **Telas:** 1366×768, 1280×720, 1536×864 a 125%, 1280×720 a 150%, 2560×1080 (ultrawide), 1024×768 (4:3), 1024×600, 1920×1080 a 200% e 175% de zoom: página inicial sem nada transbordando, jogo com faixas laterais no ultrawide e em cima/embaixo no 4:3, HUD inteiro, placar e menus sem erro. Corrigido: em telas baixas (até 760 px de altura) os diálogos rolavam e escondiam o botão principal; agora CRIAR E ENTRAR, INICIAR PARTIDA e Continuar/Sair da sala ficam presos no pé do diálogo (`position: sticky`). Detalhe conhecido: em telas onde a escala do HUD fica entre 2,5 e 3 (1920×1080) o ícone da arma no cartão fica menor, porque `crisp()` só usa múltiplos inteiros do pixel.
+- **Textos:** revisados os textos da página, do jogo, do servidor e da mesa de som. Corrigido: "o Faísca" → "a Faísca" (lobby e prévia solo) e a nota de desenvolvimento da mesa de som. A prévia solo (`previa.js`) trocava o subtítulo da página por texto exato e tinha parado de funcionar depois que o subtítulo mudou; agora as trocas são conferidas e falham alto, com teste em `revisao.test.js`.
 
 ### Checklist de playtest (antes de pedir a publicação)
 
