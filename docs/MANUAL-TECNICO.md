@@ -41,15 +41,16 @@ Não há dependências externas: o servidor HTTP e o WebSocket (RFC 6455) são i
 
 | Arquivo | Responsabilidade |
 |---|---|
-| `shared.js` | Código comum a Node e navegador: constantes, bits de entrada, armas, faca, **mapas**, **modos**, **modificadores**, eventos do caos (`C.CAOS`), times, clima e `step()` (física) e `loadMap()`. |
-| `game.js` | Rede, predição, reconciliação, interpolação, entrada (teclado e mouse), desenho do mapa, jogadores, bandeiras, zona, HUD e placar (Tab), e sons básicos. |
-| `visuals.js` | Efeitos (partículas, marcas no chão, anúncios), painel da partida, tela de resultado, votação de mapa e emotes. Exposto em `window.FX`; um erro nele não derruba o jogo. |
-| `skins.js` | Personagens e zumbis: opções, normalização e migração do visual, desenho dos sprites com cache (mesma grade de meio pixel, contorno e animação para os dois) e editor da tela inicial. Exposto em `window.SKINS` (`draw`, `zombie`, `tone`). |
+| `shared.js` | Código comum a Node e navegador: constantes, bits de entrada, armas, faca, **mapas**, **modos**, **modificadores**, eventos do caos (`C.CAOS`), times, clima, cores da roupa (`C.COLORS`, `C.COLOR_NAMES`, `C.corDistinta`) e `step()` (física) e `loadMap()`. |
+| `game.js` | Rede, predição, reconciliação, interpolação, entrada (teclado e mouse), desenho do mapa, jogadores, bandeiras, zona, HUD e placar (Tab). O feed de abates envelhece em todo quadro (inclusive na tela de resultado) e é limpo no `matchstart`; sons do jogo via `audio.js`. |
+| `visuals.js` | Efeitos (partículas, marcas no chão, anúncios), painel da partida, tela de resultado, votação de mapa e emotes. Usa `AudioJogo.context` de `audio.js` (nunca cria outro `AudioContext`). Exposto em `window.FX`; um erro nele não derruba o jogo. |
+| `audio.js` | Único `AudioContext` da aba (criado no primeiro toque/tecla) e sons básicos (`audioInit`, `noise`, `tone`, `sfxShot`, `sfxHit`, `sfxKill`); expõe `AudioJogo.context`. |
+| `skins.js` | Personagens e zumbis: opções, normalização e migração do visual, desenho dos sprites com cache (mesma grade de meio pixel, contorno e animação para os dois) e editor da tela inicial. Cores da roupa lidas de `shared.js`. Exposto em `window.SKINS` (`draw`, `zombie`, `tone`). |
 | `painel.js` | Preferências, radar e a lista de zumbis da horda para desenhar (`Painel.enemies` devolve `{y, draw}`; o `game.js` ordena zumbis e jogadores pela altura na tela). |
 | `killcam.js` | Câmera de abate: holofote em quem te abateu, cartão (arma, vida que sobrou) e replay de 2 s com os estados guardados em `snaps`. Exposto em `window.Killcam` (`start`, `world`, `hud`, `stop`, `active`); o `game.js` chama por `kc()`, que não deixa um erro derrubar o jogo. |
 | `perfil.js` | Perfil na tela inicial (lê `/estatisticas?nome=`), com a lista de conquistas, e o diálogo do Hall da Vergonha. Exposto em `window.Perfil` (`load`, `render`, `hall`). |
 | `tutorial.js` | Tutorial da Faísca no treino: 8 passos (andar, tiro, faca, arremesso, pulo, dash, arma de caixa, emote) detectados pelo estado e pelos eventos. Painel no canto superior esquerdo; Enter pula. Manda `tutorial` ao servidor para acalmar a Faísca. Exposto em `window.Tutorial` (`onState`, `onEvent`, `hud`, `restart`, `active`, `step`); o `game.js` chama por `tut()`. |
-| `action.js` | Sons posicionais de ação (recarga, granada, passos, faca) via WebAudio. |
+| `action.js` | Sons posicionais de ação (recarga, granada, passos, faca) via WebAudio, usando o `AudioContext` de `audio.js` (`Painel.output(ac)`). |
 | `temas.js` | Pintura dos mapas temáticos (Velho Oeste, Estação, Praia, Cemitério, Porto, Parque): chão, parede e cada objeto. Também o clima de cada lugar (`look`: escuridão, cor da luz e das partículas) e os pontos de luz dos objetos (`lights`), usados pela iluminação de `visuals.js`. Exposto em `Temas`; carregado antes de `ambiente.js`. |
 | `ambiente.js` | Camada de cenário: chama `Temas.paint` (ou pinta Fazenda e Cidade), miniaturas dos mapas e os bichos que fogem dos jogadores. |
 | `rooms.js` | Diálogos de criar e entrar em sala: mapa inicial, modo, modificadores, lista de salas. |
@@ -253,9 +254,10 @@ No **treino** (sozinho com o bot), `practice = true`: vale sempre "todos contra 
   - Sem visual ou com menos de 7 valores, usa `hashSkin(id)`, um sorteio estável pelo id.
 - O sprite é desenhado numa grade 18 × 30 (meio pixel do mundo), com contorno, e fica em cache (até 600 entradas). A chave do cache inclui o visual, a cor, o quadro da animação, o lado, o flash e a cor do time.
 - Nos modos com times, `SKINS.draw` recebe `team` e desenha uma faixa no ombro e no braço sem trocar a cor da roupa.
-- **Cores da roupa:** a lista `COLORS` existe em `skins.js` e em `partida.js` e **precisa ficar igual nos dois**. O servidor só aceita cores da lista e evita repetir a cor de outro jogador.
+- **Cores da roupa:** a lista única é `C.COLORS` em `shared.js` (com `C.COLOR_NAMES`); `skins.js` e `partida.js` leem a mesma lista. O servidor só aceita cores da lista no `join` e evita repetir a cor de outro jogador. Acima de 10 jogadores na sala, `C.corDistinta(usadas)` gera uma cor nova (matiz em ângulo áureo) que não está na lista nem em uso.
+- Em `skins.js`, `COLORS` e `COLOR_NAMES` vêm de `shared.js` (`require('./shared')` em Node, `window.GAME` no navegador).
 - O editor salva o visual em `localStorage` (`pp_skin`, `pp_color`).
-- Em Node, `skins.js` exporta só a parte de dados (`OPTIONS, N, norm, migrate, hashSkin`), usada nos testes.
+- Em Node, `skins.js` exporta só a parte de dados (`OPTIONS, N, norm, migrate, hashSkin, COLORS, COLOR_NAMES`), usada nos testes.
 
 ## 7. Outras chaves de `localStorage`/`sessionStorage`
 
@@ -321,6 +323,7 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `conquistas.test.js` | Lista sem ids repetidos; primeiro sangue, troco e regicida, soneca, imparável, chinelada, tiro no pé, coral, chapeleiro; fim de partida (queijo suíço, pacifista, lanterninha); treino não dá conquista; uma vez por nome com as estatísticas (gravada na hora, lembrada em outra sala) e veterano |
 | `treino.test.js` | Faísca: vai à caixa e prefere lâmina; ignora caixa caindo, bexiga e caixa quando já está armada; recua de lança-chamas e motosserra (e não da pistola); lança-granadas de meia distância e pistola de perto; encosta com lâmina; busca o chapéu; calma não ataca |
 | `horda.test.js` | Quantidade por jogador e vida +45%; mordida igual com 1 ou 4; `onWave` nas 10 ondas; caixa garantida que machuca no começo da onda (e nada com `semcaixas`); simulação de 1 a 4 jogadores parados atirando chega à mesma onda (dano por segundo fraco, médio e forte) |
+| `limpeza.test.js` | Feed de abates envelhece na tela de resultado e é limpo no `matchstart`; um único `AudioContext` por aba (só `audio.js` cria, `visuals.js`/`action.js` reutilizam); cores vêm de `shared.js` e 12 jogadores recebem 12 cores distintas |
 | `revisao.test.js` | Regressões da revisão: nomes `__proto__`/`constructor` não poluem as estatísticas; `join` com visual e nome malformados; mensagens malformadas não lançam; pulo e gatilho soltam sem comandos; reconexão volta com vida, lugar e estatísticas da partida; `replaced` na conexão antiga; voto de quem saiu não conta; abate do lança-granadas; `configure` em rajada |
 | `zoeira.test.js` | Vingança e vingança dupla; derrubar o rei; sequência perdida; escudo no `hit`; prêmios do vexame; falas da Faísca; dorminhoco; horda sem vingança nem rei para monstros |
 
@@ -330,7 +333,7 @@ Os scripts são clássicos (sem módulos). `const Painel`, `const Temas` etc. no
 
 ### Navegador falso
 
-`navegador-falso.js` carrega os scripts num `vm` e devolve `abrir()` → `{ frame(ms), tick(ms), open(), receive(msg), key(code, tipo), mouse(tipo, ev), eval(código), socket, errors }`. Os desenhos não geram imagem: o objetivo é pegar erro de JavaScript (campo novo no estado, evento novo, tecla nova). Evento ou campo novo no protocolo? Acrescente um exemplo em `cliente.test.js`.
+`navegador-falso.js` carrega os scripts num `vm` e devolve `abrir()` → `{ frame(ms), tick(ms), open(), receive(msg), key(code, tipo), mouse(tipo, ev), eval(código), socket, errors, audioContexts, window, document }`. Os desenhos não geram imagem: o objetivo é pegar erro de JavaScript (campo novo no estado, evento novo, tecla nova). Para conferir desenho sem pixels, cada canvas guarda em `canvas.texts` os textos passados a `fillText`; `audioContexts` conta quantos `AudioContext` a aba criou. Evento ou campo novo no protocolo? Acrescente um exemplo em `cliente.test.js`.
 
 ### Checklist de playtest (antes de pedir a publicação)
 
@@ -349,6 +352,5 @@ Os testes não veem a tela. Depois de `node salas.js testar`, abra http://127.0.
 - **Votação de mapa:** limitada a 6 mapas sorteados mais o SURPRESA, cabe nas teclas 1–9 mesmo com mais mapas.
 - **Emotes:** 12 (`C.EMOTES`); as teclas 1–9 só alcançam os 9 primeiros (os ícones só pela roda, tecla T) e votam na tela de resultado.
 - **Abates identificados por nome:** o evento `kill` traz `killer`/`victim` como nome. Sequência, abate múltiplo e câmera de abate usam o nome; um jogador chamado "Zumbi" se confunde com os monstros da horda.
-- A lista `COLORS` é duplicada em `skins.js` e `partida.js`.
 - A partida da sala principal recomeça a cada publicação, porque o servidor reinicia.
 - O bot só existe no treino e não conhece bandeiras nem zonas de domínio.

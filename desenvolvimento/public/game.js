@@ -241,8 +241,8 @@ function onState(m) {
 
   tut('onState', m, myId);
   for (const e of m.e) {
-    // partida nova no mesmo mapa (fim do treino): limpa sangue, marcas e partículas antes do anúncio
-    if (e.t === 'matchstart') { particles.length = effects.length = flashes.length = 0; fx('mapChanged'); }
+    // partida nova no mesmo mapa (fim do treino): limpa sangue, marcas, partículas e o feed de abates
+    if (e.t === 'matchstart') { particles.length = effects.length = flashes.length = 0; feed.length = 0; fx('mapChanged'); }
     fx('onEvent', e, myId, latest);
     tut('onEvent', e, myId);
     if (e.t === 'shot') {
@@ -860,6 +860,8 @@ let lastT = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min((now - lastT) / 1000, 0.1); lastT = now;
+  // o feed de abates envelhece sempre, inclusive na tela de resultado (não pode sobrar para a partida nova)
+  for (let i = feed.length - 1; i >= 0; i--) { feed[i].life -= dt; if (feed[i].life <= 0) feed.splice(i, 1); }
   processInput(dt);
   const k = Math.exp(-dt * 15); smooth.x *= k; smooth.y *= k;
   if (cv.style.display !== 'block') return;
@@ -1134,7 +1136,6 @@ function drawEffects(dt) {
 function drawHUD(dt) {
   const m = meLatest();
   let fy = 14;
-  for (let i = feed.length - 1; i >= 0; i--) { feed[i].life -= dt; if (feed[i].life <= 0) feed.splice(i, 1); }
   for (const f of feed) {
     if (f.t === 'kill') {
       ctx.font = 'bold 8px "Courier New", monospace';

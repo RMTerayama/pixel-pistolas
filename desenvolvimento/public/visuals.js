@@ -11,11 +11,9 @@
     return `rgb(${c(16)},${c(8)},${c(0)})`;
   };
 
-  // ---------- som próprio (não depende do game.js) ----------
-  let ac = null;
-  const unlock = () => { try { ac = ac || new AudioContext(); if (ac.state === 'suspended') ac.resume(); } catch {} };
-  addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
+  // ---------- som: o mesmo AudioContext do audio.js (nunca cria outro) ----------
   function tone(f0, f1, dur, vol, type = 'square', delay = 0) {
+    const ac = AudioJogo.context;
     if (!ac) return;
     const t0 = ac.currentTime + delay;
     const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
@@ -151,7 +149,7 @@
   function jeer(cue, x, latest, myId, volume = 0.9) {
     if (typeof actionSound !== 'function' || !zoeiraOn()) return;
     const me = findP(latest, myId);
-    actionSound(ac, cue, me && x !== undefined ? (x - me.x) / 120 : 0, volume);
+    actionSound(AudioJogo.context, cue, me && x !== undefined ? (x - me.x) / 120 : 0, volume);
   }
 
   // ---------- eventos do caos ----------
@@ -533,7 +531,7 @@
     const top = ps.reduce((a, p) => (!a || p.k > a.k ? p : a), null);
     const leaderNow = top && top.k > 0 && ps.filter(p => p.k === top.k).length === 1 ? top.id : null;
     if (leaderNow && lastLeader && leaderNow !== lastLeader && (info.latest.match || [])[0] !== 2) {
-      if (typeof actionSound === 'function') actionSound(ac, 'claps', 0, 0.7);
+      if (typeof actionSound === 'function') actionSound(AudioJogo.context, 'claps', 0, 0.7);
       banner(`${top.n} ASSUMIU A LIDERANÇA`, '#ffe18b', false, 'leader');
     }
     if (leaderNow || (info.latest.match || [])[0] === 2) lastLeader = leaderNow;
@@ -880,7 +878,6 @@
     if (phase === 2 && info.latest.res) { drawResults(ctx, dt, t, info, info.latest.res, next); return true; }
     // painel do topo: tempo, meta e líder
     const ps = info.latest.p || [];
-    const leader = ps.filter(p => !String(p.n).startsWith('[BOT]')).reduce((a, p) => (!a || p.k > a.k ? p : a), null);
     const md = info.latest.md || {}, def = G2.modeOf(md.id);
     const round = md.rd;                 // eliminação: [rodada, fase 0/1/2, segundos, último vencedor]
     let label;

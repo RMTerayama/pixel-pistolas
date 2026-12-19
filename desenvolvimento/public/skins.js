@@ -2,8 +2,10 @@
 // Sprites desenhados em "meio pixel" do mundo (2x mais detalhe) e guardados em cache.
 (function () {
   // ---------- opções ----------
-  const COLORS = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c', '#ff6fb5', '#ecf0f1', '#95a5a6'];
-  const COLOR_NAMES = ['Vermelho', 'Azul', 'Verde', 'Amarelo', 'Roxo', 'Laranja', 'Turquesa', 'Rosa', 'Branco', 'Cinza'];
+  // cores da roupa vêm do shared.js (fonte única com o servidor)
+  const G0 = (typeof module !== 'undefined' && module.exports) ? require('./shared') : window.GAME;
+  const COLORS = G0.COLORS;
+  const COLOR_NAMES = G0.COLOR_NAMES;
   const SKIN_TONES = ['#ffdcb8', '#f2c79a', '#e0a878', '#c18555', '#9a6238', '#6e4326', '#4a2c19'];
   const HAIR_COLORS = ['#1d1a1c', '#4b2f1d', '#8a5a2b', '#e3c26b', '#c4532c', '#dedede', '#3a7bd5', '#e06aa8', '#4fbf62', '#8c52d9'];
   const PANTS = ['#2f4a7a', '#1f1f27', '#8c7a52', '#4b5a37', '#e4e4e4', '#6b2a2a', '#3d3d48'];
@@ -50,7 +52,7 @@
     return N.map((n, i) => ((sk[i] | 0) % n + n) % n);
   }
   // No Node (testes) só a parte de dados: o resto depende do navegador.
-  if (typeof module !== 'undefined' && module.exports) { module.exports = { OPTIONS, N, norm, migrate, hashSkin }; return; }
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { OPTIONS, N, norm, migrate, hashSkin, COLORS, COLOR_NAMES }; return; }
 
   // ---------- desenho do sprite (grade interna 18x30, virado para a direita) ----------
   const IW = 18, IH = 30, SW = IW + 2, SH = IH + 2;   // +1 de contorno em cada lado

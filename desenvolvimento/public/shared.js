@@ -52,6 +52,23 @@ function createGame() {
   // emotes (teclas 1–9 ou roda na tecla T). Novos emotes sempre entram no fim.
   // Os três últimos são ícones pixelados (o cliente desenha em vez do texto).
   C.EMOTES = ['GG!', 'KKKKK', 'VEM!', '♪ ♫', 'F', 'VACILOU', 'FOI MAL', 'BORA!', 'CALMA', 'CAVEIRA', 'FOGO', 'CORAÇÃO PARTIDO'];
+  // Cores da roupa: fonte única para cliente (skins.js) e servidor (partida.js). Cores novas entram no fim.
+  C.COLORS = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c', '#ff6fb5', '#ecf0f1', '#95a5a6'];
+  C.COLOR_NAMES = ['Vermelho', 'Azul', 'Verde', 'Amarelo', 'Roxo', 'Laranja', 'Turquesa', 'Rosa', 'Branco', 'Cinza'];
+  // cor nova, fora da lista, para quando a sala passa de 10 jogadores: ângulo áureo no matiz, sem repetir
+  C.corDistinta = function (usadas) {
+    const used = usadas instanceof Set ? usadas : new Set(usadas || []);
+    for (let i = 1; i <= 360; i++) {
+      const h = (i * 137.508) % 360, s = 0.62, l = i % 3 ? 0.52 : 0.64;
+      const a = s * Math.min(l, 1 - l), f = n => {
+        const k = (n + h / 30) % 12, v = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+        return Math.round(v * 255).toString(16).padStart(2, '0');
+      };
+      const c = '#' + f(0) + f(8) + f(4);
+      if (!used.has(c) && !C.COLORS.includes(c)) return c;
+    }
+    return C.COLORS[Math.floor(Math.random() * C.COLORS.length)];
+  };
   C.EMOTE_CD = 1.2;    // segundos entre emotes do mesmo jogador
   C.CHORUS = 1;        // mesmo emote de outra pessoa até 1 s depois = coro
   C.SLEEP = 3;         // segundos sem nenhuma ação (nem girar a mira) para virar dorminhoco

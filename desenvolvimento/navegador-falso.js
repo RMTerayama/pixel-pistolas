@@ -13,6 +13,10 @@ const noop = () => {};
 function fakeContext(canvas) {
   const store = { canvas, globalAlpha: 1, lineWidth: 1, font: '10px monospace' };
   const special = {
+    fillText: (s, ...rest) => {   // guarda os textos desenhados para os testes (HUD, feed, placar)
+      const t = (canvas.texts ||= []); t.push(String(s));
+      if (t.length > 1200) t.shift();
+    },
     measureText: s => ({ width: String(s).length * 5 }),
     createRadialGradient: () => ({ addColorStop: noop }),
     createLinearGradient: () => ({ addColorStop: noop }),
@@ -143,7 +147,7 @@ function abrir({ autojoin = 'Teste', room = null, fetch = null } = {}) {
   const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
   const document = fakeDocument(html);
   const listeners = {}, sockets = [], errors = [], timers = [];
-  let raf = null, now = 0;
+  let audioContexts = 0, raf = null, now = 0;
   const session = storage(), local = storage();
   if (autojoin) session.setItem('pp_autojoin', autojoin);
   if (room) session.setItem('pp_room', JSON.stringify(room));
@@ -161,7 +165,7 @@ function abrir({ autojoin = 'Teste', room = null, fetch = null } = {}) {
     innerWidth: 1280, innerHeight: 768, devicePixelRatio: 1,
     performance: { now: () => now },
     crypto: globalThis.crypto,
-    AudioContext: function () { return anything(); },
+    AudioContext: function () { audioContexts++; return anything(); },
     WebSocket: FakeWebSocket,
     Option: function (text, value) { const o = new FakeElement(document, 'option'); o.text = o.textContent = text; o.value = String(value); return o; },
     AbortController,
@@ -186,6 +190,7 @@ function abrir({ autojoin = 'Teste', room = null, fetch = null } = {}) {
   const runTimers = () => { for (let i = 0; i < timers.length; i++) if (timers[i] && timers[i].at <= now) { const t = timers[i]; timers[i] = null; t.fn(); } };
   return {
     window: win, document, sockets, errors,
+    get audioContexts() { return audioContexts; },
     get socket() { return sockets.at(-1); },
     // avança o relógio e roda timers e um quadro de desenho
     frame(ms = 16) { now += ms; runTimers(); const fn = raf; raf = null; if (fn) fn(now); },

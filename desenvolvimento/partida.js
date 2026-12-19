@@ -11,9 +11,8 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
   let supplies = new Supplies();
   const Walls = require('./paredes').forGame(G);
   const walls = new Walls();
-  const { TILE, MAP, B } = G;
+  const { TILE, MAP, B, COLORS } = G;
   const { pickSpawn, bearing } = require('./combate').forGame(G);
-  const COLORS = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c', '#ff6fb5', '#ecf0f1', '#95a5a6'];
 
   const players = new Map();   // id -> player
   const ghosts = new Map();    // token da aba -> placar de quem caiu (para reconectar sem perder pontos)
@@ -302,7 +301,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     ghosts.delete(token);
     const used = new Set([...players.values()].map(p => p.color));
     const color = (ghost && !used.has(ghost.color) && ghost.color) ||
-      COLORS.find(c => !used.has(c)) || COLORS[Math.floor(Math.random() * COLORS.length)];
+      COLORS.find(c => !used.has(c)) || G.corDistinta(used);
     const p = {
       id: nextId++, name, color, sock,
       x: 0, y: 0, a: 0, hp: G.MAX_HP, alive: true,
