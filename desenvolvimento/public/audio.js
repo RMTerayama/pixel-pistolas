@@ -15,12 +15,25 @@ for (const button of document.querySelectorAll('[data-cue]')) {
     audioInit();
     const cue = button.dataset.cue;
     actionSound(ac, cue, cue === 'foot' ? -0.7 : 0);
+    if (cue === 'tiro') { sfxShot(1, 0, 0); return; }
     if (cue === 'slash') setTimeout(() => actionSound(ac, 'stab'), 70);
     if (cue === 'reload') setTimeout(() => actionSound(ac, 'ready'), G.RELOAD_TIME * 1000);
     if (cue === 'foot') for (let i = 1; i <= 3; i++)
       setTimeout(() => actionSound(ac, 'foot', -0.7 + i * 0.47, 0.9), i * 255);
   };
 }
+// tela inicial: volume e "sem som" são os mesmos do menu da partida (Esc); mexer aqui muda lá também
+function homeSound() {
+  const hv = document.getElementById('homeVolume'), hm = document.getElementById('homeMute');
+  const v = document.getElementById('volume'), m = document.getElementById('mute');
+  if (!hv || !v || typeof Painel === 'undefined') return;
+  const sync = () => { hv.value = Painel.prefs.volume; hm.checked = Painel.prefs.mute; };
+  sync();
+  hv.oninput = () => { v.value = hv.value; v.oninput(); };
+  hm.oninput = () => { m.checked = hm.checked; m.oninput(); };
+  hv.closest('.ctrl')?.addEventListener('pointerover', sync);   // mudou no jogo (N ou Esc)? atualiza ao voltar
+}
+homeSound();
 function noise(dur, vol, freq) {
   if (!ac) return;
   const len = Math.floor(ac.sampleRate * dur), b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0);

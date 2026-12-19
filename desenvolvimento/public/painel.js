@@ -14,6 +14,15 @@ const Painel = (() => {
       for(const out of outputs.values()) out.gain.value=gain();
     };
   }
+  // texto dos controles na tela inicial acompanha a opção de inverter os botões do mouse
+  function mouseText() {
+    const aim=document.getElementById('keyAim'), fire=document.getElementById('keyFire');
+    if(!aim||!fire) return;
+    aim.textContent=prefs.reverse?'Botão direito':'Botão esquerdo';
+    fire.textContent=prefs.reverse?'Botão esquerdo':'Botão direito';
+  }
+  mouseText();
+  document.getElementById('reverse').addEventListener('input',mouseText);
   function toggleMute() {
     const el=document.getElementById('mute'); el.checked=!el.checked; el.oninput();
   }

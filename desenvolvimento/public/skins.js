@@ -548,6 +548,7 @@
       .sk-colors { grid-column: 1 / -1; display: grid; grid-template-columns: auto repeat(10, 1fr); gap: 4px; align-items: center; font-size: 11px; color: #8d86a3; }
       .sk-colors i { height: 16px; border: 2px solid #000; cursor: pointer; display: block; }
       .sk-colors i.on { outline: 2px solid #fff; outline-offset: 1px; }
+      .sk-colors small { grid-column: 1 / -1; font-size: 10px; color: #7d7694; text-align: right; margin-top: -2px; }
       .sk-rand { width: 94px; height: 24px; margin: 6px 0 0; padding: 0; font-size: 11px; background: #9b59b6; color: #fff; box-shadow: 2px 2px 0 #000; border: 2px solid #000; }
       .sk-title { grid-column: 1 / -1; font-size: 13px; color: #c9c2db; }
     `;
@@ -577,6 +578,7 @@
       e.onclick = () => { myColor = c; refresh(); };
       sw.appendChild(e);
     });
+    const hint = document.createElement('small'); hint.textContent = 'nos modos de time, a roupa fica na cor do time'; sw.appendChild(hint);
     host.appendChild(sw);
     rand.onclick = () => { mySkin = N.map(n => Math.floor(Math.random() * n)); myColor = COLORS[Math.floor(Math.random() * COLORS.length)]; refresh(); };
 

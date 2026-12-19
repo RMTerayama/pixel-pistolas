@@ -50,6 +50,12 @@
   .sound { display:flex; gap:6px; margin-top:8px; }
   .sound button { margin:0; font-size:12px; color:#a7e8ff; background:#1d3148; border:1px solid #43627e; padding:8px 0; box-shadow:0 2px #090e1c; }
   .sound button:hover { color:#fff; background:#30516b; }
+  .soundvol { display:flex; align-items:center; gap:14px; margin-top:6px; color:#c1bbd2; }
+  .soundvol label { display:flex; align-items:center; gap:8px; margin:0; font-size:12px; color:#c1bbd2; cursor:pointer; }
+  .soundvol input[type=range] { width:130px; margin:0; accent-color:#67f1c7; }
+  .soundvol input[type=checkbox] { width:auto; margin:0; accent-color:#67f1c7; }
+  .sound-all { display:inline-block; margin-top:8px; font-size:12px; color:#72edff; }
+  .sound-all:hover { color:#fff; }
   @media(max-width:790px){ #form { grid-template-columns:1fr; width:min(445px,100%); padding:16px; gap:20px; } #login {padding:6px} h1 {font-size:27px} }
   #form .room-actions { display:grid; gap:10px; margin-top:18px; }
   .room-actions button, dialog button { margin:0; font-size:15px; padding:11px; border:0; box-shadow:0 3px #278b79; background:#67f1c7; }
@@ -179,7 +185,7 @@
       <p><strong style="color:#ff7587">GÊMEAS</strong>dois tiros por vez</p>
       <p><strong style="color:#58f5ff">PLASMA</strong>2 alvos e 3 rebotes</p>
       <p><strong style="color:#ff5fa2">CHINELO</strong>o da mãe: quica 3 vezes</p>
-      <p><strong style="color:#ff7a1a">LANÇA-CHAMAS</strong>jato curto, até 3 alvos</p>
+      <p><strong style="color:#ff7a1a">LANÇA-CHAMAS</strong>jato curto, até 4 alvos</p>
       <p><strong style="color:#9bd34a">LANÇA-GRANADAS</strong>explode no impacto</p>
       <p><strong style="color:#4fc3ff">BEXIGA</strong>empurra e deixa poça</p>
       <h2 style="margin-top:12px">LÂMINAS (trocam a faca)</h2>
@@ -191,8 +197,8 @@
     <div class="ctrl">
       <h2 style="font-size:15px;color:#fff">CONTROLES</h2>
       <b>W A S D</b> ou setas: andar<br>
-      <b>Botão esquerdo</b> (segurar) mirar — tiro preciso<br>
-      <b>Botão direito</b> atirar<br>
+      <b id="keyAim">Botão esquerdo</b> (segurar) mirar — tiro preciso<br>
+      <b id="keyFire">Botão direito</b> atirar<br>
       <b>ESPAÇO</b> pular — esquiva das balas<br>
       <b>SHIFT</b> em movimento — arrancada a cada 3s<br>
       <b>G</b> granada • abre passagens por 15s<br>
@@ -209,13 +215,18 @@
       <strong style="color:#ffcd50">⚡ Raio central</strong> tiro rápido por 6 segundos<br>
       <strong style="color:#72edff">Zona azul</strong> fique 1,5s sem rivais para ganhar 35 de escudo
       <hr style="border:1px solid #39334c">
-      <strong style="color:#72edff">TESTAR SONS</strong>
+      <strong style="color:#72edff">SOM</strong>
+      <div class="soundvol">
+        <label>Volume <input type="range" id="homeVolume" min="0" max="100"></label>
+        <label><input type="checkbox" id="homeMute">Sem som</label>
+      </div>
       <div class="sound">
+        <button type="button" data-cue="tiro">Tiro</button>
         <button type="button" data-cue="reload">Recarga</button>
         <button type="button" data-cue="armed">Granada</button>
         <button type="button" data-cue="foot">Passos</button>
-        <button type="button" data-cue="slash">Faca</button>
       </div>
+      <a class="sound-all" href="sons.html" target="_blank" rel="noopener">ouvir todos os sons do jogo →</a>
     </div>
   </form>
 </div>

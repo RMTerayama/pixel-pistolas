@@ -61,6 +61,8 @@ Visão geral (detalhes no `AGENTS.md`):
 | Andar | **W A S D** ou setas |
 | Mirar (tiro preciso, anda mais devagar) | **Botão esquerdo** (segurar) |
 | Atirar | **Botão direito** |
+
+Quem prefere atirar com o botão esquerdo pode inverter no menu (**Esc**); a lista de controles da tela inicial acompanha a escolha.
 | Faca ou lâmina da caixa (golpe de perto; a motosserra corta enquanto segura) | **F** ou **botão do meio** |
 | Pular (esquiva das balas) | **Espaço** |
 | Arrancada (dash) | **Shift** em movimento |
@@ -90,7 +92,7 @@ Todo mundo começa com a **pistola** (8 balas, recarga sem limite), a **faca** e
 | Gêmeas | 16 | 22 × 2 | Dois tiros por vez |
 | Plasma | 10 | 34 | Quica 3 vezes e atravessa 1 alvo |
 | **Chinelo** | 5 | 40 | O chinelo da mãe: gira no ar, quica 3 vezes ("tlec") e acerta com "PLAFT!" |
-| **Lança-chamas** | 60 | 6 por chama | Jato curto de fogo que atravessa até 3 alvos |
+| **Lança-chamas** | 60 | 6 por chama | Jato curto de fogo que atravessa até 4 alvos |
 | **Lança-granadas** | 4 | explosão | Granada que explode ao bater em alguém, na parede ou no fim do alcance (75% do dano da granada de mão) |
 | **Bexiga d'água** | 6 | nenhum | Estoura empurrando quem estiver perto (inclusive você) e deixa uma poça que escorrega por 8 s |
 
@@ -211,7 +213,9 @@ Na tela inicial, monte o visual com 10 itens: pele, cabelo, cor do cabelo, barba
 
 O **🎲 Aleatório** sorteia tudo. O visual fica salvo no navegador (`localStorage`). Visuais salvos antes da chegada do chapéu são convertidos sozinhos: quem usava boné, gorro ou bandana como "cabelo" mantém o chapéu sobre cabelo curto.
 
-Nos modos com times, o personagem ganha uma faixa na cor do time no ombro, sem perder a cor escolhida.
+Nos modos com times, a roupa fica na **cor do time** (fora deles, volta a cor escolhida), com uma faixa no ombro e um anel grosso no chão.
+
+**Daltonismo:** as 10 cores de roupa foram escolhidas para continuar diferentes com os tipos mais comuns de daltonismo, e os times (vermelho e azul) também. A barra de vida vai de verde-azulado (cheia) a amarelo-limão e laranja (pouca); com pouca vida ela pulsa devagar, um aviso que não depende de cor. Quem tinha escolhido uma cor antes continua com a cor de mesmo nome, no tom novo.
 
 O visual segue o estilo **HD-2D** (pixel art moderna): bonecos *chibi* com cabeça grande, contorno escuro colorido, luz vinda de cima e da esquerda com luz de contorno e uma sombra oval no chão que encolhe no pulo. O corpo anima ao respirar, andar, pular (subindo e caindo), no dash (com rastro), olha para onde a mira aponta e faz pose em alguns emotes (GG, risada, dancinha, mão no rosto). Os zumbis da horda seguem o mesmo estilo, com olhos que brilham.
 
@@ -230,7 +234,7 @@ As armas também são HD-2D: cada uma das 14 armas, a faca, as lâminas da caixa
 - **Prêmios do vexame**: na tela de resultado, aparecem Peneira de Chumbo (mais mortes), Mão de Alface (pior pontaria, com 10 tiros ou mais), Tatu do Escudo (mais escudos), Coveiro (mais abates de granada), Faca de Pau (mais facadas) e, com o chapéu, Rei do Chapéu (mais tempo com ele).
 - **Câmera de abate**: quando você morre, a tela escurece com um holofote em quem te abateu, um cartão mostra a arma e quanta vida sobrou para ele, e uma janelinha repete os 2 segundos antes da morte. Dá para desligar no menu (Esc).
 
-Os sons são sintetizados na hora, sem arquivos: cada arma tem o seu tiro, os passos mudam com o chão do mapa (terra, areia, pedra/asfalto, grama), quem está longe soa mais baixo e abafado e cada som vem do lado certo. Para ouvir todos de uma vez, abra **/sons.html** (mesa de som).
+Os sons são sintetizados na hora, sem arquivos: cada arma tem o seu tiro, os passos mudam com o chão do mapa (terra, areia, pedra/asfalto, grama), quem está longe soa mais baixo e abafado e cada som vem do lado certo. Na tela inicial, o quadro **SOM** tem o volume e o "sem som" (os mesmos do menu da partida) e botões para ouvir tiro, recarga, granada e passos antes de jogar. O link **ouvir todos os sons do jogo** abre a mesa de som (**/sons.html**), com um botão para cada som.
 
 No menu da partida (**Esc**) também dá para desligar os **sons de zoeira** (vaia, trombone, coro e falas da Faísca) sem tirar os sons do jogo, e o som inteiro com **N**.
 
