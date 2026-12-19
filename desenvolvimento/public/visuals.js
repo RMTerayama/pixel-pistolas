@@ -15,13 +15,14 @@
   function tone(f0, f1, dur, vol, type = 'square', delay = 0) {
     const ac = AudioJogo.context;
     if (!ac) return;
+    if (typeof Som !== 'undefined') return Som.tone(f0, f1, dur, vol, type, delay);   // instrumento suave (som.js)
     const t0 = ac.currentTime + delay;
     const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
     o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
     g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
     o.connect(g).connect(Painel.output(ac)); o.start(t0); o.stop(t0 + dur + 0.02);
   }
-  const fanfare = (n) => [523, 659, 784, 1047, 1319].slice(0, n).forEach((f, i) => tone(f, f * 1.01, 0.12, 0.06, 'square', i * 0.07));
+  const fanfare = (n) => (typeof Som !== 'undefined' && Som.play('fanfarra', { n })) || [523, 659, 784, 1047, 1319].slice(0, n).forEach((f, i) => tone(f, f * 1.01, 0.12, 0.06, 'square', i * 0.07));
 
   // ---------- camadas ----------
   const decal = document.createElement('canvas'); decal.width = W; decal.height = H;
@@ -243,7 +244,7 @@
         hitFlash.set(e.id, 0.1);
         splat(e.x, e.y, 5, 5);
         if (e.id === myId) dmg = 0.45;
-        if (e.owner === myId && e.id !== myId) { hitmarker = 0.18; hitmarkerKill = false; tone(1500, 1100, 0.04, 0.05, 'square'); }
+        if (e.owner === myId && e.id !== myId) { hitmarker = 0.18; hitmarkerKill = false; if (!(typeof Som !== 'undefined' && Som.play('acerto'))) tone(1500, 1100, 0.04, 0.05, 'square'); }
         break;
       case 'kill': {
         splat(e.x, e.y, 80, 14);
@@ -300,7 +301,8 @@
         const p = findP(latest, e.id), c = p ? p.c : '#fff';
         for (let i = 0; i < 5; i++) ghosts.push({ x: e.x + (e.endX - e.x) * i / 5, y: e.y + (e.endY - e.y) * i / 5, c, life: 0.12 + i * 0.05 });
         for (let i = 0; i < 6; i++) dust.push({ x: e.x + (Math.random() - 0.5) * 6, y: e.y + 5, life: 0.4, vx: (Math.random() - 0.5) * 20, vy: -8 });
-        tone(900, 300, 0.12, 0.05, 'triangle');
+        if (e.id !== myId && typeof Som !== 'undefined') { const me = findP(latest, myId); Som.play('dash', { far: 0.6, vol: 0.5, pan: me ? (e.x - me.x) / 120 : 0 }); }
+        else if (typeof Som === 'undefined') tone(900, 300, 0.12, 0.05, 'triangle');
         // arrancada completa anda ~45 px; menos que isso = parou na parede
         if (Math.hypot(e.endX - e.x, e.endY - e.y) < 42) { dizzy.set(e.id, 1.3); jeer('boing', e.endX, latest, myId, 0.7); }
         break;
@@ -329,7 +331,7 @@
         break;
       case 'matchend':
         banners.length = 0;
-        [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.16, 0.07, 'square', i * 0.11));
+        if (!(typeof Som !== 'undefined' && Som.play('vitoria'))) [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.16, 0.07, 'square', i * 0.11));
         break;
       case 'caos': onCaos(e); break;
       case 'hat': onHat(e, myId, latest); break;
@@ -631,8 +633,10 @@
       const BEAT = 0.43, cores = ['#ff3df2', '#3df2ff', '#fff23d', '#7dff3d', '#ff7a3d'];
       if (t - beatAt >= BEAT) {
         beatAt = t; beatN++;
-        tone(150, 40, 0.18, 0.12, 'sine');
-        if (beatN % 2) tone(7000, 6000, 0.03, 0.015, 'square', BEAT / 2);
+        if (!(typeof Som !== 'undefined' && Som.play('batida', { hat: beatN % 2 ? BEAT / 2 : 0 }))) {
+          tone(150, 40, 0.18, 0.12, 'sine');
+          if (beatN % 2) tone(7000, 6000, 0.03, 0.015, 'square', BEAT / 2);
+        }
       }
       const pulse = 1 - Math.min(1, (t - beatAt) / 0.43);
       for (let k = 0; k < 4; k++) {
@@ -698,7 +702,7 @@
       beat += dt;
       const pulse = Math.max(0, Math.sin(beat * 6.5)) ** 4;
       edge(ctx, `rgba(160,0,0,${0.15 + pulse * 0.3})`);
-      if (beat > 0.97) { beat = 0; tone(70, 50, 0.12, 0.12, 'sine'); tone(65, 45, 0.1, 0.08, 'sine', 0.16); }
+      if (beat > 0.97) { beat = 0; if (!(typeof Som !== 'undefined' && Som.play('coracao'))) { tone(70, 50, 0.12, 0.12, 'sine'); tone(65, 45, 0.1, 0.08, 'sine', 0.16); } }
     } else beat = 0;
     drawBalloons(ctx, dt, t, info);   // balões de emote presos ao jogador (escala do mundo)
     if (killFlash > 0) { killFlash -= dt; ctx.fillStyle = `rgba(255,255,255,${Math.max(0, killFlash) * 1.2})`; ctx.fillRect(0, 0, W, H); }
@@ -726,8 +730,10 @@
     if (q.life <= 0) { toasts.shift(); return; }
     if (!q.played) {                     // trombetinha quando o aviso aparece: arpejo subindo + brilho
       q.played = true;
-      [392, 523, 659, 784].forEach((f, i) => tone(f, f * 1.005, 0.11, 0.055, 'square', i * 0.08));
-      tone(1568, 2093, 0.35, 0.03, 'triangle', 0.34);
+      if (!(typeof Som !== 'undefined' && Som.play('conquista'))) {
+        [392, 523, 659, 784].forEach((f, i) => tone(f, f * 1.005, 0.11, 0.055, 'square', i * 0.08));
+        tone(1568, 2093, 0.35, 0.03, 'triangle', 0.34);
+      }
     }
     const age = q.max - q.life, slide = Math.min(1, age / 0.25, q.life / 0.3);
     const w = 236, h = 34, x = Math.round(W / 2 - w / 2), y = Math.round(H - 70 - (h + 8) * slide);   // acima do "PROTEGIDO"
@@ -978,7 +984,7 @@
     }
     // contagem final
     if (phase === 0 && !round && def.time && time <= 10 && time > 0) {
-      if (time !== lastTick) { lastTick = time; tone(900, 900, 0.06, 0.05, 'square'); }
+      if (time !== lastTick) { lastTick = time; if (!(typeof Som !== 'undefined' && Som.play('contagem', { last: time <= 3 }))) tone(900, 900, 0.06, 0.05, 'square'); }
       const k = (t * 2) % 1;
       ctx.globalAlpha = 0.85 - k * 0.5;
       text(ctx, String(time), W / 2, H / 2 - 40, '#ff5a5a', Math.round(34 + k * 10), 3);
@@ -1148,7 +1154,7 @@
     e.preventDefault();
     const mp = lastInfo.mouseHud || lastInfo.mouse, m = wheelR() + 22;
     wheel = { cx: Math.max(m, Math.min(W - m, mp.x)), cy: Math.max(m - 8, Math.min(H - m, mp.y)), age: 0 };
-    tone(500, 700, 0.05, 0.03, 'square');
+    if (!(typeof Som !== 'undefined' && Som.play('roda'))) tone(500, 700, 0.05, 0.03, 'square');
   });
   addEventListener('keyup', e => { if (e.code === 'KeyT' && wheel) wheelClose(true); });
   addEventListener('blur', () => wheelClose(false));

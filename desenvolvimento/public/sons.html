@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Pixel Pistolas — mesa de som</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; padding: 20px 28px; background: #151124; color: #e8e3d3; font-family: "Courier New", monospace; }
+  h1 { color: #ffe18b; margin: 0 0 4px; letter-spacing: 2px; }
+  p { color: #a1b6d5; margin: 4px 0 14px; }
+  h2 { color: #67f1c7; font-size: 14px; letter-spacing: 2px; margin: 18px 0 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { font: inherit; font-size: 13px; font-weight: bold; padding: 8px 12px; cursor: pointer; color: #cfe9ff; background: #2a3f5c; border: 0;
+    box-shadow: 0 0 0 2px #0a0712, inset 0 2px 0 #5a7ea6, inset 0 -3px 0 #18263a; }
+  button:hover { background: #365273; }
+  button:active { transform: translateY(2px); }
+  button.keep { background: #5a4a1a; box-shadow: 0 0 0 2px #0a0712, inset 0 2px 0 #b8a060, inset 0 -3px 0 #2a2008; }
+  label { color: #c9c2db; font-size: 13px; }
+  .bar { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<h1>MESA DE SOM</h1>
+<p>Todos os sons do jogo, um botão para cada. Os dourados são os da granada (mantidos como antes). Clique em qualquer lugar para liberar o áudio.</p>
+<div class="bar">
+  <label>Volume <input type="range" id="volume" min="0" max="100" value="75"></label>
+  <label><input type="checkbox" id="mute">Sem som</label>
+  <label>Distância (outros jogadores) <input type="range" id="dist" min="0" max="100" value="0"></label>
+  <label>Lado <input type="range" id="lado" min="-100" max="100" value="0"></label>
+</div>
+<div id="mesa"></div>
+<!-- elementos que o painel/áudio do jogo esperam encontrar -->
+<div hidden><input id="zoeira" type="checkbox" checked><input id="killcam" type="checkbox"><input id="radar" type="checkbox">
+<input id="reverse" type="checkbox"><input id="lightFx" type="checkbox"><input id="numbers" type="checkbox"></div>
+<script src="shared.js"></script>
+<script src="painel.js"></script>
+<script src="som.js"></script>
+<script src="action.js"></script>
+<script src="audio.js"></script>
+<script>
+(function () {
+  const G = window.GAME, $ = id => document.getElementById(id);
+  const o = extra => {
+    const far = $('dist').value / 100, pan = $('lado').value / 100;
+    return { far, pan, vol: far ? Math.max(0.25, 1 - far * 0.7) : 1, ...extra };
+  };
+  const play = (cue, extra) => () => { AudioJogo.audioInit(); Som.play(cue, o(extra)); };
+  const S = [
+    ['ARMAS (tiro)', G.GUNS.map((g, i) => [g.name, play('tiro', { gun: i })])],
+    ['LÂMINAS E RECARGA', [['Faca (golpe)', play('slash')], ['Faca (acertou)', play('stab')], ['Chicote', play('whip')], ['Motosserra', play('saw')],
+      ['Espada longa', play('sword')], ['Lâmina quebrou', play('broke')], ['Recarregar', play('reload')], ['Pronta', play('ready')]]],
+    ['GRANADA (mantida)', [['Granada armada', () => { AudioJogo.audioInit(); actionSound(AudioJogo.context, 'armed', o().pan, o().vol); }, 1],
+      ['Explosão', () => { AudioJogo.audioInit(); AudioJogo.noise(0.5, 0.65, 1300); AudioJogo.tone(130, 32, 0.36, 0.24, 'triangle'); }, 1]]],
+    ['COMBATE', [['Acertei alguém', play('acerto')], ['Levei dano', play('dano')], ['Abati alguém', play('abate')], ['Abate de outros', play('abate-longe')],
+      ['Morri', play('morte')], ['Bala na parede', play('parede')], ['Escudo segurou (TONG)', play('tong')], ['Chinelada (PLAFT)', play('plaft')],
+      ['Chinelo quicando', play('tlec')], ['Bexiga estourou', play('splash')]]],
+    ['MOVIMENTO', [['Passo: terra', play('foot', { surface: 'terra' })], ['Passo: areia', play('foot', { surface: 'areia' })],
+      ['Passo: pedra/asfalto', play('foot', { surface: 'pedra' })], ['Passo: grama', play('foot', { surface: 'grama' })],
+      ['Pulo', play('pulo')], ['Dash', play('dash')], ['Dash na parede (boing)', play('boing')]]],
+    ['ITENS E CAIXAS', [['Cura', play('cura')], ['Raio (tiro rápido)', play('raio')], ['Escudo da zona', play('escudo')], ['Pegou arma', play('equipar')],
+      ['Caixa a caminho', play('aviso-caixa')], ['Caixa pousou', play('caixa-pousa')]]],
+    ['PARTIDA E AVISOS', [['Fanfarra (sequência)', play('fanfarra', { n: 4 })], ['Conquista', play('conquista')], ['Fim de partida', play('vitoria')],
+      ['Contagem', play('contagem')], ['Contagem (últimos 3)', play('contagem', { last: true })], ['Rodada: valendo', play('rodada-go')],
+      ['Rodada: fim', play('rodada-fim')], ['Rodada: empate', play('rodada-fim', { empate: true })], ['Pegou a bandeira', play('bandeira-pega')],
+      ['Capturou a bandeira', play('bandeira-captura')], ['Bandeira voltou', play('bandeira-volta')], ['Largou a bandeira', play('bandeira-cai')],
+      ['Coração (vida baixa)', play('coracao')], ['Batida da rave', play('batida', { hat: 0.21 })], ['Roda de emotes', play('roda')]]],
+    ['ZOEIRA', [['Trombone (perdeu a sequência)', play('trombone')], ['Vaia', play('boo')], ['Palmas', play('claps')], ['Troco (vingança)', play('revenge')],
+      ['Derrubou o rei', play('king')]]],
+    ['BIPES (avisos de chapéu, caos e emotes)', [
+      ['Quadrada', () => { AudioJogo.audioInit(); Som.tone(660, 660, 0.09, 0.07, 'square'); Som.tone(990, 990, 0.14, 0.07, 'square', 0.1); }],
+      ['Triângulo', () => { AudioJogo.audioInit(); Som.tone(523, 523, 0.1, 0.07, 'triangle'); Som.tone(784, 784, 0.2, 0.07, 'triangle', 0.12); }],
+      ['Dente de serra', () => { AudioJogo.audioInit(); Som.tone(300, 600, 0.12, 0.08, 'sawtooth'); Som.tone(600, 900, 0.12, 0.07, 'sawtooth', 0.13); }],
+      ['Seno', () => { AudioJogo.audioInit(); Som.tone(1200, 300, 0.5, 0.05, 'sine'); }]]],
+  ];
+  const mesa = $('mesa');
+  for (const [title, list] of S) {
+    const h = document.createElement('h2'); h.textContent = title; mesa.appendChild(h);
+    const row = document.createElement('div'); row.className = 'row'; mesa.appendChild(row);
+    for (const [label, fn, keep] of list) {
+      const b = document.createElement('button'); b.textContent = label; b.onclick = fn; if (keep) b.className = 'keep'; row.appendChild(b);
+    }
+  }
+})();
+</script>
+</body>
+</html>

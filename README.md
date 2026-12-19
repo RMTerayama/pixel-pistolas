@@ -230,6 +230,8 @@ As armas também são HD-2D: cada uma das 14 armas, a faca, as lâminas da caixa
 - **Prêmios do vexame**: na tela de resultado, aparecem Peneira de Chumbo (mais mortes), Mão de Alface (pior pontaria, com 10 tiros ou mais), Tatu do Escudo (mais escudos), Coveiro (mais abates de granada), Faca de Pau (mais facadas) e, com o chapéu, Rei do Chapéu (mais tempo com ele).
 - **Câmera de abate**: quando você morre, a tela escurece com um holofote em quem te abateu, um cartão mostra a arma e quanta vida sobrou para ele, e uma janelinha repete os 2 segundos antes da morte. Dá para desligar no menu (Esc).
 
+Os sons são sintetizados na hora, sem arquivos: cada arma tem o seu tiro, os passos mudam com o chão do mapa (terra, areia, pedra/asfalto, grama), quem está longe soa mais baixo e abafado e cada som vem do lado certo. Para ouvir todos de uma vez, abra **/sons.html** (mesa de som).
+
 No menu da partida (**Esc**) também dá para desligar os **sons de zoeira** (vaia, trombone, coro e falas da Faísca) sem tirar os sons do jogo, e o som inteiro com **N**.
 
 ## Estatísticas e Hall da Vergonha

@@ -1,6 +1,8 @@
 // Sons curtos de combate, posicionados em relação ao jogador local.
 function actionSound(ac, cue, pan = 0, volume = 1) {
   if (!ac || volume <= 0) return;
+  // sons novos (som.js); a granada armada continua com o som antigo, de propósito
+  if (cue !== 'armed' && typeof Som !== 'undefined' && Som.CUES[cue] && Som.play(cue, { pan, vol: volume }, ac)) return;
   const out = ac.createStereoPanner();
   out.pan.value = Math.max(-0.92, Math.min(0.92, pan));
   out.connect(Painel.output(ac));

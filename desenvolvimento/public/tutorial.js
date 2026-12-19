@@ -32,6 +32,7 @@
   function ding(f = 880) {
     try {
       const ac = AudioJogo.context; if (!ac) return;
+      if (typeof Som !== 'undefined') { Som.tone(f, f, 0.08, 0.05, 'square'); Som.tone(f * 1.5, f * 1.5, 0.16, 0.05, 'square', 0.07); return; }
       const o = ac.createOscillator(), g = ac.createGain(); o.type = 'square';
       o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.setValueAtTime(f * 1.5, ac.currentTime + 0.07);
       g.gain.setValueAtTime(0.05, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.2);

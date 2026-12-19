@@ -212,6 +212,7 @@ function syncWalls(rows) {
   openings = next;
 }
 
+let lastWallSound = 0;
 function onState(m) {
   applyMap(m.map);
   G.setClima(m.cl);                 // física do clima (caos) e poças da bexiga iguais às do servidor antes de prever
@@ -255,23 +256,23 @@ function onState(m) {
       recoil.set(e.id,performance.now());
       flashes.push({ x: e.x, y: e.y, life: 0.06 });
       if (window.Impacto && !Painel.prefs.lightFx) Impacto.smoke(e.x, e.y, { n: 1, size: 1.1, rise: 8, life: 0.45, spread: 1, col: '190,184,200' });
-      sfxShot(e.id === myId ? 1 : 0.45, e.gun);
+      { const self = meLatest(); sfxShot(e.id === myId ? 1 : 0.45, e.gun, self && e.id !== myId ? (e.x - self.x) / 110 : 0); }
     } else if (e.t === 'incoming') {
-      tone(420, 800, 0.23, 0.06, 'triangle');
+      if (!(window.Som && Som.play('aviso-caixa'))) tone(420, 800, 0.23, 0.06, 'triangle');
     } else if (e.t === 'land' || e.t === 'equip') {
       const gun = G.itemOf(e.gun);
       for (let i = 0; i < 16; i++) particles.push(part(e.x, e.y, gun.color, 95));
-      if (e.t === 'land') { noise(0.19, 0.28, 650); if (window.Impacto) Impacto.smoke(e.x, e.y + 5, { n: 6, size: 2.6, rise: 4, spread: 8, col: '196,180,150' }); }
+      if (e.t === 'land') { const self = meLatest(); if (!(window.Som && Som.play('caixa-pousa', { pan: self ? (e.x - self.x) / 120 : 0, vol: self ? Math.max(0.3, 1 - Math.hypot(e.x - self.x, e.y - self.y) / 400) : 1 }))) noise(0.19, 0.28, 650); if (window.Impacto) Impacto.smoke(e.x, e.y + 5, { n: 6, size: 2.6, rise: 4, spread: 8, col: '196,180,150' }); }
       else {
         effects.push({ ...e, label: gun.name, color: gun.color, life: 0.85 });
-        if (e.id === myId) tone(440, 990, 0.16, 0.09);
+        if (e.id === myId && !(window.Som && Som.play('equipar'))) tone(440, 990, 0.16, 0.09);
       }
     } else if (e.t === 'dash') {
       for (let i = 0; i < 25; i++) {
         const f = i / 25;
         particles.push(part(e.x + (e.endX - e.x) * f, e.y + (e.endY - e.y) * f, i % 2 ? '#91ffff' : '#fff', 32));
       }
-      if (e.id === myId) noise(0.2, 0.23, 1600);
+      if (e.id === myId && !(window.Som && Som.play('dash'))) noise(0.2, 0.23, 1600);
     } else if (e.t === 'slash') {
       if (e.w === 2) for (let i = 0; i < 2; i++)   // motosserra: serragem e fumaça
         particles.push(part(e.x + Math.cos(e.a) * 16, e.y + Math.sin(e.a) * 16, i ? '#c9b48a' : '#6b6478', 40));
@@ -288,7 +289,7 @@ function onState(m) {
       if (self) actionSound(AudioJogo.context, 'broke', (e.x - self.x) / 90, e.id === myId ? 1 : 0.5);
     } else if (e.t === 'shield') {
       effects.push({ ...e, label: 'ESCUDO +' + G.SHIELD, color: '#72edff', life: 0.85 });
-      if (e.id === myId) tone(260, 1050, 0.35, 0.09, 'triangle');
+      if (e.id === myId && !(window.Som && Som.play('escudo'))) tone(260, 1050, 0.35, 0.09, 'triangle');
     } else if (e.t === 'throw') {
       const self = meLatest();
       if (self) actionSound(AudioJogo.context, 'armed', (e.x - self.x) / 115,
@@ -307,9 +308,13 @@ function onState(m) {
       const color = e.boost ? '#ffcd50' : '#62fdb1';
       effects.push({ ...e, color, label: e.boost ? 'TIRO RÁPIDO' : '+' + e.amount, life: 0.85 });
       for (let i = 0; i < 15; i++) particles.push(part(e.x, e.y, color, 90));
-      if (e.id === myId) tone(450, 1300, 0.25, 0.12, 'triangle');
+      if (e.id === myId && !(window.Som && Som.play(e.boost ? 'raio' : 'cura'))) tone(450, 1300, 0.25, 0.12, 'triangle');
     } else if (e.t === 'spark') {
       for (let i = 0; i < 5; i++) particles.push(part(e.x, e.y, e.slap ? '#ff9cc8' : '#f9d76b', 40));
+      if (!e.slap && window.Som) {         // bala batendo na parede perto de mim (no máximo ~12 por segundo)
+        const self = meLatest(), d = self ? Math.hypot(e.x - self.x, e.y - self.y) : 999, nowMs = performance.now();
+        if (d < 220 && nowMs - lastWallSound > 80) { lastWallSound = nowMs; Som.play('parede', { pan: (e.x - self.x) / 110, vol: Math.max(0.15, 1 - d / 220) * 0.8, far: d / 300 }); }
+      }
       if (window.Impacto && !e.slap) {     // bala na parede: faíscas, lasquinhas e um fio de fumaça
         Impacto.spark(e.x, e.y, { n: 5, speed: 85 });
         Impacto.chips(e.x, e.y, { n: 2, cols: typeof Cenario !== 'undefined' ? Cenario.dust(G) : undefined, speed: 35, up: 30 });
@@ -321,7 +326,7 @@ function onState(m) {
       for (let i = 0; i < 18; i++) particles.push(part(e.x, e.y, i % 3 ? '#7fd8ff' : '#e2f7ff', 90));
       const self = meLatest(), d = self ? Math.hypot(e.x - self.x, e.y - self.y) : 0;
       const vol = Math.max(0.15, 1 - d / 300);
-      noise(0.22, 0.3 * vol, 700); tone(700, 140, 0.16, 0.06 * vol, 'sine');
+      if (!(window.Som && Som.play('splash', { vol, pan: self ? (e.x - self.x) / 120 : 0 }))) { noise(0.22, 0.3 * vol, 700); tone(700, 140, 0.16, 0.06 * vol, 'sine'); }
       if (e.ids && e.ids.includes(myId)) shake = Math.max(shake, 3);
     } else if (e.t === 'hit') {
       if (e.id === myId && Number.isFinite(e.angle))
@@ -358,7 +363,8 @@ function onState(m) {
       feed.push({ ...e, life: 5 });
       if (e.slept) feed.push({ t: 'msg', text: `${e.victim} dormiu no ponto  zzz`, life: 5, color: '#bfd4ff' });
       if(feed.length>6) feed.splice(0,feed.length-6);
-      sfxKill();
+      sfxKill(e.kid === myId && e.vid !== myId);
+      if (e.vid === myId && window.Som) Som.play('morte');
     } else if (e.t === 'msg') {
       feed.push({ t: 'msg', text: e.text, life: 4 });
     } else if (e.t === 'flag') {
@@ -368,16 +374,17 @@ function onState(m) {
         return: e.name ? `${e.name} devolveu a ${flag}` : `a ${flag} voltou para a base` }[e.act];
       feed.push({ t: 'msg', text, life: 5, color });
       for (let i = 0; i < (e.act === 'capture' ? 40 : 12); i++) particles.push(part(e.x, e.y, i % 2 ? color : '#fff', e.act === 'capture' ? 170 : 70));
-      if (e.act === 'take') { tone(520, 780, 0.12, 0.08, 'triangle'); setTimeout(() => tone(780, 1040, 0.12, 0.08, 'triangle'), 90); }
+      if (window.Som) Som.play({ take: 'bandeira-pega', capture: 'bandeira-captura', return: 'bandeira-volta' }[e.act] || 'bandeira-cai');
+      else if (e.act === 'take') { tone(520, 780, 0.12, 0.08, 'triangle'); setTimeout(() => tone(780, 1040, 0.12, 0.08, 'triangle'), 90); }
       else if (e.act === 'capture') [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, f * 1.01, 0.16, 0.08, 'square'), i * 95));
       else if (e.act === 'return') tone(880, 440, 0.2, 0.07, 'triangle');
       else noise(0.15, 0.2, 900);
     } else if (e.t === 'round') {
-      if (e.act === 'go') { tone(660, 1320, 0.25, 0.1, 'square'); feed.push({ t: 'msg', text: `RODADA ${e.n} • VALENDO!`, life: 4, color: '#ffe18b' }); }
+      if (e.act === 'go') { if (!(window.Som && Som.play('rodada-go'))) tone(660, 1320, 0.25, 0.1, 'square'); feed.push({ t: 'msg', text: `RODADA ${e.n} • VALENDO!`, life: 4, color: '#ffe18b' }); }
       else if (e.act === 'end') {
         const text = e.team < 0 ? `rodada ${e.n} empatada` : `rodada ${e.n}: time ${teamName(e.team)}` + (e.timeUp ? ' (mais vida)' : '');
         feed.push({ t: 'msg', text, life: 5, color: e.team < 0 ? '#e8e3d3' : G.TEAMS[e.team].color });
-        tone(e.team < 0 ? 300 : 520, e.team < 0 ? 200 : 1040, 0.3, 0.09, 'triangle');
+        if (!(window.Som && Som.play('rodada-fim', { empate: e.team < 0 }))) tone(e.team < 0 ? 300 : 520, e.team < 0 ? 200 : 1040, 0.3, 0.09, 'triangle');
       }
     }
   }
@@ -529,7 +536,7 @@ function processInput(dt) {
         actionSound(AudioJogo.context, BLADE_CUES[bladeId]);
       }
     }
-    if (pred) { if (G.step(pred, bits, STEP)) tone(180, 420, 0.12, 0.07); pending.push(cmd); }
+    if (pred) { if (G.step(pred, bits, STEP) && !(window.Som && Som.play('pulo'))) tone(180, 420, 0.12, 0.07); pending.push(cmd); }
     out.push(cmd);
   }
   if (pending.length > 180) pending.splice(0, pending.length - 180);

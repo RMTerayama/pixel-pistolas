@@ -37,7 +37,8 @@ function tone(f0, f1, dur, vol, type = 'square') {
   g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
   o.connect(g).connect(Painel.output(ac)); o.start(); o.stop(ac.currentTime + dur);
 }
-function sfxShot(v, gun = 0) {
+function sfxShot(v, gun = 0, pan = 0) {
+  if (typeof Som !== 'undefined' && Som.play('tiro', { gun, vol: v >= 1 ? 1 : Math.min(1, v * 1.6), far: v >= 1 ? 0 : 0.55, pan })) return;
   // armas da zoeira têm som próprio (o lança-chamas é um sopro baixo a cada partícula)
   if (gun === 10) { noise(0.08, 0.3 * v, 1800); tone(900, 300, 0.12, 0.07 * v, 'triangle'); return; }      // chinelo voando
   if (gun === 11) { noise(0.09, 0.16 * v, 520 + Math.random() * 200); return; }                               // fwoosh
@@ -47,8 +48,8 @@ function sfxShot(v, gun = 0) {
   noise(duration, 0.35 * v, freq);
   tone(pitch, gun === 4 ? 230 : 60, duration * 0.8, 0.12 * v, gun === 4 || gun === 9 ? 'sine' : 'square');
 }
-function sfxHit() { tone(200, 80, 0.15, 0.2, 'sawtooth'); }
-function sfxKill() { tone(500, 900, 0.1, 0.08); setTimeout(() => tone(700, 1200, 0.12, 0.08), 90); }
+function sfxHit() { if (typeof Som !== 'undefined' && Som.play('dano')) return; tone(200, 80, 0.15, 0.2, 'sawtooth'); }
+function sfxKill(mine = true) { if (typeof Som !== 'undefined' && Som.play(mine ? 'abate' : 'abate-longe')) return; tone(500, 900, 0.1, 0.08); setTimeout(() => tone(700, 1200, 0.12, 0.08), 90); }
 
 
 return {audioInit, noise, tone, sfxShot, sfxHit, sfxKill, get context(){return ac;}};
