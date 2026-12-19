@@ -347,6 +347,7 @@ Tudo é sintetizado com Web Audio na hora, sem arquivos de áudio. Só `audio.js
 - O servidor recebe a versão em `PP_BUILD` e a envia no `welcome`. Se o cliente já viu outra versão nesta aba, recarrega e entra de novo na mesma sala (`pp_autojoin`, `pp_room`).
 - `server.js` executado direto, sem `PP_TEST=0`, sobe em modo de teste (127.0.0.1:37300).
 - Qualquer arquivo novo em `desenvolvimento/`, inclusive testes, muda o digest.
+- **Atualização simulada na prévia (dez/2026, 3 abas Chromium numa sala, sem publicar):** reiniciar com a mesma versão → as abas reconectam em ~10 s, voltam para a sala pelo nome, com o mesmo id e sem recarregar. Reiniciar com versão nova → cada aba recebe o `welcome`, vê o build diferente, recarrega e entra de novo; as 3 acabam na mesma sala, sem jogador duplicado (o token troca a conexão velha) e com compressão. O que se perde no reinício: a partida em andamento (a sala volta para a espera) e, por um instante, a sala pode ser criada duas vezes (a primeira aba entra antes de recarregar e sai logo depois), sem efeito para os jogadores.
 
 ## 9. Testes
 
@@ -400,6 +401,12 @@ Os scripts são clássicos (sem módulos). `const Painel`, `const Temas` etc. no
 - **Servidor:** 400 salas abertas e fechadas em processo (todos os modos, ~67 min de jogo simulado) mais uma sala que nunca fecha com gente entrando e saindo: o heap fica em ~8 MB (começa em ~5). Ao medir, não guarde sessões em `Map` no script de teste (use `WeakMap`), senão é o teste que segura as partidas.
 - **Cliente:** 20 min de horda e mata-mata com troca de mapa: heap JS de ~4,5 para ~5,7 MB, zero erros. Os canvas fora da página crescem até encher os caches (`skins.js` até 2400, `cenario.js` 400, fumaça do `impacto.js` 600) e param; os elementos da página não mudam.
 - **Firefox:** tela inicial, mesa de som (71 sons), horda, roda de emotes, placar e resultado sem erros, 59 FPS e áudio funcionando. Dá para automatizar o Firefox do sistema com o Playwright pelo WebDriver BiDi: `firefox.launch({ channel: 'moz-firefox', executablePath: '/usr/lib/firefox/firefox' })`. Em modo headless a tela cheia usa 1366 px de largura: tire as fotos com essa largura. Safari (WebKit) não foi testado.
+
+### Mensagens maliciosas (verificado em dez/2026)
+
+- **Em processo:** 3 sementes × 60 mil passos de mensagens aleatórias (tipos e campos trocados, números infinitos/negativos, textos enormes, `__proto__`, comandos fora de hora) direto no `lobby`/`partida`: nenhuma exceção e nenhum estado inválido (posição, vida e mira sempre finitas e dentro do mapa).
+- **Na prévia (127.0.0.1:37300):** HTTP malformado e lixo binário (400/404/431, travessia de pasta dá 404), handshakes sem chave ou de outra origem (fechados), cabeçalhos de extensão estranhos, 400 conexões com quadros quebrados (opcodes e bits RSV aleatórios, deflate inválido, bomba de compressão, tamanho de 2^40, quadro sem máscara, fragmento sem fim, ping grande ou comprimido) e 24 mil mensagens JSON aleatórias, metade comprimidas, de dentro de uma sala. O servidor seguiu respondendo e aceitando jogadores; conexões sem `join` caem em 10 s; o limite de 12 conexões por IP vale; o `err` do navegador continua limitado (1 por segundo, 300 caracteres). A memória (RSS) sobe para ~200 MB no primeiro fuzz e para ali: é reserva do Node, não vazamento.
+- Ao testar conexões penduradas com `net`, leia o socket (`on('data')`), senão o cliente não percebe o fechamento e parece que o servidor não derrubou.
 
 ### Checklist de playtest (antes de pedir a publicação)
 
