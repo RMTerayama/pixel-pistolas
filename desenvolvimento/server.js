@@ -15,10 +15,24 @@ const IDLE_TIMEOUT = 8000;            // sem notícias do cliente por 8s = conex
 // Nunca deixar um erro inesperado derrubar a partida de todo mundo
 process.on('uncaughtException', err => console.error('[erro ignorado]', err && err.stack || err));
 const Lobby = require('./lobby');
+const { createParser, frame } = require('./ws');
 // estatísticas por nome em .dados/ na raiz (fora das versões); a sala de teste usa outro arquivo
 const { createStats, pastaDados } = require('./estatisticas');
 const stats = createStats(path.join(pastaDados(), TEST ? 'estatisticas-teste.json' : 'estatisticas.json'));
 const lobby = new Lobby(wsSend, { stats });
+const MAX_CONEXOES_POR_IP = 12;
+const conexoesPorIp = new Map();
+// Agrupa ::ffff:127.0.0.1 com 127.0.0.1 para o limite valer para o mesmo computador.
+function ipDe(req) {
+  let ip = req && req.socket && req.socket.remoteAddress || '';
+  if (ip.startsWith('::ffff:')) ip = ip.slice(7);
+  return ip;
+}
+function liberarConexao(ip) {
+  if (!ip) return;
+  const n = (conexoesPorIp.get(ip) || 0) - 1;
+  if (n > 0) conexoesPorIp.set(ip, n); else conexoesPorIp.delete(ip);
+}
 let last = Date.now(), send = false;
 setInterval(() => {
   const now = Date.now();
@@ -79,33 +93,26 @@ server.on('upgrade', (req, sock) => {
   sock.setNoDelay(true);          // sem algoritmo de Nagle: pacotes saem na hora
   sock.setKeepAlive(true, 5000);
 
-  let buf = Buffer.alloc(0);
+  const ip = ipDe(req);
+  if (ip && (conexoesPorIp.get(ip) || 0) >= MAX_CONEXOES_POR_IP) {
+    wsSend(sock, JSON.stringify({ t: 'roomError', text: `Muitas conexões deste computador (máximo ${MAX_CONEXOES_POR_IP}). Feche alguma aba e tente de novo.` }));
+    return sock.end();
+  }
+  if (ip) conexoesPorIp.set(ip, (conexoesPorIp.get(ip) || 0) + 1);
+
+  const parser = createParser();
   let session = null;
   // conexão que não entra numa sala em 10 s cai (as que entraram têm o IDLE_TIMEOUT)
   const joinTimer = setTimeout(() => { if (!session) sock.destroy(); }, 10000);
 
   sock.on('data', chunk => {
-    buf = Buffer.concat([buf, chunk]);
-    while (buf.length >= 2) {
-      const op = buf[0] & 0x0f;
-      const masked = buf[1] & 0x80;
-      let len = buf[1] & 0x7f, off = 2;
-      if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); off = 4; }
-      else if (len === 127) { if (buf.length < 10) return; len = Number(buf.readBigUInt64BE(2)); off = 10; }
-      if (len > 1 << 16) return sock.destroy();
-      const maskLen = masked ? 4 : 0;
-      if (buf.length < off + maskLen + len) return;
-      const mask = masked ? buf.subarray(off, off + 4) : null;
-      const data = Buffer.from(buf.subarray(off + maskLen, off + maskLen + len));
-      if (mask) for (let i = 0; i < data.length; i++) data[i] ^= mask[i & 3];
-      buf = buf.subarray(off + maskLen + len);
-
-      if (op & 0x8 && len > 125) return sock.destroy();             // controle grande: fora do padrão
-      if (op === 0x8) { if (sock.writable) sock.end(frame(Buffer.alloc(0), 0x8)); return; }   // devolve o close
-      if (op === 0x9) { if (sock.writable && sock.writableLength < 64 * 1024) sock.write(frame(data, 0xA)); continue; }
-      if (op !== 0x1) continue;
+    for (const ev of parser.feed(chunk)) {
+      if (ev.type === 'error') return sock.destroy();
+      if (ev.type === 'close') { if (sock.writable) sock.end(frame(Buffer.alloc(0), 0x8)); return; }   // devolve o close
+      if (ev.type === 'ping') { if (sock.writable && sock.writableLength < 64 * 1024) sock.write(frame(ev.data, 0xA)); continue; }
+      if (ev.type !== 'message' || ev.opcode !== 0x1) continue;
       let msg;
-      try { msg = JSON.parse(data.toString('utf8')); } catch { continue; }
+      try { msg = JSON.parse(ev.data.toString('utf8')); } catch { continue; }
       // uma mensagem estranha não pode impedir as seguintes nem derrubar a sala
       try { handle(msg); } catch (err) { console.error('[mensagem ignorada]', msg && msg.t, err && err.message); }
     }
@@ -117,7 +124,7 @@ server.on('upgrade', (req, sock) => {
     if (msg.t === 'ping') {
       wsSend(sock, JSON.stringify({ t: 'pong', ts: msg.ts }));
     } else if (msg.t === 'join' && !session) {
-      const result = lobby.join(msg, sock);
+      const result = lobby.join(msg, sock, ip);
       if (result.error) {
         wsSend(sock, JSON.stringify({ t: 'roomError', text: result.error }));
         return sock.end();
@@ -137,18 +144,15 @@ server.on('upgrade', (req, sock) => {
     if (session) lobby.leave(session,true);
     session = null;
   }
-  sock.on('close', cleanup);
-  sock.on('error', cleanup);
+  let fechada = false;
+  function encerrarConexao() {
+    if (!fechada) { fechada = true; liberarConexao(ip); }
+    cleanup();
+  }
+  sock.on('close', encerrarConexao);
+  sock.on('error', encerrarConexao);
 });
 
-function frame(payload, op = 0x1) {
-  const len = payload.length;
-  let header;
-  if (len < 126) { header = Buffer.from([0x80 | op, len]); }
-  else if (len < 65536) { header = Buffer.alloc(4); header[0] = 0x80 | op; header[1] = 126; header.writeUInt16BE(len, 2); }
-  else { header = Buffer.alloc(10); header[0] = 0x80 | op; header[1] = 127; header.writeBigUInt64BE(BigInt(len), 2); }
-  return Buffer.concat([header, payload]);
-}
 function wsSend(sock, str) {
   if (sock.destroyed || !sock.writable) return;
   // cliente travado/lento: não acumula fila infinita de estados velhos
@@ -157,7 +161,13 @@ function wsSend(sock, str) {
 }
 
 server.on('error', err => { console.error(err.message); process.exit(1); });
-if (process.send) process.on('disconnect', () => process.exit(0));
+function encerrar() {
+  try { stats.flushSync(); } catch {}
+  process.exit(0);
+}
+process.on('SIGINT', encerrar);
+process.on('SIGTERM', encerrar);
+if (process.send) process.on('disconnect', encerrar);
 server.listen(PORT, TEST ? '127.0.0.1' : '0.0.0.0', () => {
   process.send?.('ready');
   if (TEST) return console.log('Teste local em http://127.0.0.1:37300');

@@ -149,19 +149,21 @@ test('treino com a Faísca não dá conquista (nem abatendo ela dormindo, nem no
   assert.equal(conq, 0);
 });
 
-test('uma vez por nome: gravada nas estatísticas e lembrada numa sala nova; veterano com 10 partidas', t => {
+test('uma vez por nome: gravada nas estatísticas e lembrada numa sala nova; veterano com 10 partidas', async t => {
   const file = arquivo(t);
   const stats = createStats(file, quieto);
-  stats.add('J0', { partidas: 9 }); stats.flush();
+  stats.add('J0', { partidas: 9 }); await stats.flush();
   const s1 = sala(2, { map: 0, mode: 'ffa' }, { stats });
   facada(s1, s1.ps[0], s1.ps[1]);
   s1.tick();
   assert.deepEqual(s1.of(s1.ps[0]), ['primeiro-sangue']);
+  await stats.flush();                        // partida agenda a gravação assíncrona; confirma que concluiu
   assert.ok(createStats(file, quieto).get('J0').conquistas['primeiro-sangue'] > 0, 'gravou na hora, sem esperar o fim');
   s1.match.tick(G.MODES[0].time + 1, Date.now());
   s1.tick();
   assert.ok(s1.of(s1.ps[0]).includes('veterano'), '9 + esta = 10 partidas');
   assert.ok(!s1.of(s1.ps[1]).includes('veterano'));
+  await stats.flush();
   // sala nova, mesmo nome: primeiro sangue de novo não avisa
   const s2 = sala(2, { map: 0, mode: 'ffa' }, { stats: createStats(file, quieto) });
   facada(s2, s2.ps[0], s2.ps[1]);

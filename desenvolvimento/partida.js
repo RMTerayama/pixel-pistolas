@@ -551,7 +551,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
 
   function update(dt) {
     simulate(dt);
-    if (conqDirty) { conqDirty = false; stats?.flush(); }   // conquista no meio da partida: grava na hora
+    if (conqDirty) { conqDirty = false; stats?.flush(); }   // conquista no meio da partida: agenda a gravação assíncrona
   }
   function simulate(dt) {
     if (!horde) updatePractice(dt);

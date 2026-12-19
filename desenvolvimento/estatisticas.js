@@ -1,11 +1,15 @@
 // Estatísticas por nome, guardadas num arquivo JSON fora das versões (.dados/ na raiz do repositório).
-// O servidor junta o que aconteceu em cada partida (add) e grava no fim dela (flush). Ao gravar, relê o
-// arquivo e soma por cima: duas salas (ou a sala principal e a de teste) não apagam o que a outra gravou.
+// O servidor junta o que aconteceu em cada partida (add) e agenda a gravação (flush): a escrita assíncrona
+// espera um pequeno intervalo (debounce) e roda uma por vez, lendo o arquivo e somando o pendente por cima
+// para que duas salas (ou a sala principal e a de teste) não apaguem o que a outra gravou. Grava num
+// temporário e renomeia por cima (nunca deixa meio arquivo). No desligamento (SIGINT/SIGTERM) há flushSync.
 // Arquivo quebrado não derruba o jogo: ele é renomeado para .corrompido-<data> e a contagem recomeça.
 const fs = require('fs');
+const fsp = fs.promises;
 const path = require('path');
 
 const VERSAO = 1;
+const DEBOUNCE_MS = 40;                                               // junta vários pedidos de flush
 const MAX = new Set(['melhorSequencia', 'melhorOnda', 'ultima']);   // guarda o maior, não soma
 const MIN = new Set(['desde']);                                      // guarda o menor
 const chave = nome => String(nome || '').normalize('NFC').trim().toLocaleLowerCase('pt-BR');
@@ -33,19 +37,41 @@ function juntar(a, b, pai = '') {
   return a;
 }
 
+function decodificar(texto) {
+  const data = JSON.parse(texto);
+  if (!data || typeof data !== 'object' || !data.jogadores || typeof data.jogadores !== 'object') throw new Error('formato');
+  return data;
+}
+
 function createStats(file, log = console) {
   let pendente = new Map();        // chave -> delta ainda não gravado
   let cache = null, lido = 0;
+  let timer = null;                // debounce do flush()
+  let writing = null;              // promise da escrita em andamento (uma por vez)
+  let loteAtual = null;            // lote retirado de pendente para a escrita em andamento
+  let waiters = [];                // promessas de flush() aguardando a gravação
+  let geracao = 0;                 // sobe a cada flushSync que grava (invalida rename atrasado)
+  let tmpSeq = 0;
+  const tmp = () => `${file}.${process.pid}.${++tmpSeq}.tmp`;
 
   function ler() {
     let texto;
     try { texto = fs.readFileSync(file, 'utf8'); }
     catch (err) { if (err.code === 'ENOENT') return { versao: VERSAO, jogadores: {} }; throw err; }
-    try {
-      const data = JSON.parse(texto);
-      if (!data || typeof data !== 'object' || !data.jogadores || typeof data.jogadores !== 'object') throw new Error('formato');
-      return data;
-    } catch {
+    try { return decodificar(texto); }
+    catch {
+      const salvo = `${file}.corrompido-${Date.now()}`;
+      try { fs.renameSync(file, salvo); } catch {}
+      log.error?.(`[estatísticas] arquivo ilegível, guardado em ${path.basename(salvo)}; começando do zero`);
+      return { versao: VERSAO, jogadores: {} };
+    }
+  }
+  async function lerAsync() {
+    let texto;
+    try { texto = await fsp.readFile(file, 'utf8'); }
+    catch (err) { if (err.code === 'ENOENT') return { versao: VERSAO, jogadores: {} }; throw err; }
+    try { return decodificar(texto); }
+    catch {
       const salvo = `${file}.corrompido-${Date.now()}`;
       try { fs.renameSync(file, salvo); } catch {}
       log.error?.(`[estatísticas] arquivo ilegível, guardado em ${path.basename(salvo)}; começando do zero`);
@@ -60,6 +86,72 @@ function createStats(file, log = console) {
     return cache;
   }
 
+  function resolverWaiters(ok) {
+    const ws = waiters;
+    waiters = [];
+    for (const r of ws) r(ok);
+  }
+
+  async function escrever(lote) {
+    const minhaGeracao = geracao;
+    const nomeTmp = tmp();
+    try {
+      await fsp.mkdir(path.dirname(file), { recursive: true });
+      const data = await lerAsync();
+      for (const [k, d] of lote) data.jogadores[k] = juntar(proprio(data.jogadores, k) ? data.jogadores[k] : {}, d);
+      data.versao = VERSAO;
+      await fsp.writeFile(nomeTmp, JSON.stringify(data));
+      if (minhaGeracao !== geracao) {         // flushSync já gravou por cima deste lote
+        try { await fsp.unlink(nomeTmp); } catch {}
+        return true;
+      }
+      // rename síncrono: o trecho entre a checagem e a troca do arquivo não pode ser interrompido por flushSync
+      fs.renameSync(nomeTmp, file);
+      lote.sincronizado = true;
+      cache = null;
+      return true;
+    } catch (err) {
+      try { await fsp.unlink(nomeTmp); } catch {}
+      log.error?.('[estatísticas] não deu para gravar (tento de novo na próxima partida):', err.message);
+      return false;
+    }
+  }
+
+  async function ciclo() {
+    try {
+      while (pendente.size) {
+        const lote = pendente;
+        pendente = new Map();
+        loteAtual = lote;
+        writing = escrever(lote);
+        const ok = await writing;
+        writing = null;
+        loteAtual = null;
+        if (!ok) {
+          if (lote.sincronizado) continue;    // já foi gravado pelo flushSync
+          for (const [k, d] of lote) {         // devolve o lote sem perder o que chegou durante a escrita
+            const atual = pendente.get(k);
+            pendente.set(k, atual ? juntar(atual, d) : d);
+          }
+          resolverWaiters(false);
+          return;
+        }
+      }
+      resolverWaiters(true);
+    } catch (err) {
+      writing = null;
+      loteAtual = null;
+      log.error?.('[estatísticas] não deu para gravar (tento de novo na próxima partida):', err && err.message);
+      resolverWaiters(false);
+    }
+  }
+
+  function agendar() {
+    if (writing) return;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => { timer = null; ciclo(); }, DEBOUNCE_MS);
+  }
+
   return {
     file, chave, anonimo,
     // soma um delta ao jogador "nome" (vale até o próximo flush)
@@ -69,22 +161,39 @@ function createStats(file, log = console) {
       pendente.set(k, juntar(pendente.get(k) || {}, { ...delta, n: String(nome) }));
     },
     pending: () => pendente.size,
-    // grava: relê o arquivo, soma o pendente, escreve num temporário e renomeia (nunca deixa meio arquivo)
+    // agenda a gravação (debounce) e devolve uma promessa que resolve true/false quando o pendente foi gravado
     flush() {
-      if (!pendente.size) return true;
+      if (!pendente.size && !writing && !timer) return Promise.resolve(true);
+      return new Promise(resolve => {
+        waiters.push(resolve);
+        agendar();
+      });
+    },
+    // Grava o pendente na hora (usar só no desligamento/SIGINT): relê, soma, temporário + rename.
+    flushSync() {
+      if (timer) { clearTimeout(timer); timer = null; }
+      const lote = loteAtual && !loteAtual.sincronizado ? loteAtual : null;
+      if (!pendente.size && !lote) { resolverWaiters(true); return true; }
       try {
         fs.mkdirSync(path.dirname(file), { recursive: true });
         const data = ler();
-        for (const [k, d] of pendente) data.jogadores[k] = juntar(proprio(data.jogadores, k) ? data.jogadores[k] : {}, d);
+        if (lote) for (const [k, d] of lote)
+          data.jogadores[k] = juntar(proprio(data.jogadores, k) ? data.jogadores[k] : {}, d);
+        for (const [k, d] of pendente)
+          data.jogadores[k] = juntar(proprio(data.jogadores, k) ? data.jogadores[k] : {}, d);
         data.versao = VERSAO;
-        const tmp = `${file}.${process.pid}.tmp`;
-        fs.writeFileSync(tmp, JSON.stringify(data));
-        fs.renameSync(tmp, file);
+        const nomeTmp = tmp();
+        fs.writeFileSync(nomeTmp, JSON.stringify(data));
+        fs.renameSync(nomeTmp, file);
+        if (lote) lote.sincronizado = true;
         pendente = new Map();
+        geracao++;
         cache = null;
+        resolverWaiters(true);
         return true;
       } catch (err) {
         log.error?.('[estatísticas] não deu para gravar (tento de novo na próxima partida):', err.message);
+        if (!writing) resolverWaiters(false);
         return false;
       }
     },

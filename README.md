@@ -234,6 +234,9 @@ Cada partida que termina fica guardada pelo **nome** do jogador (maiúsculas nã
 - Horda tem números separados (partidas, vitórias, zumbis, melhor onda): os zumbis não entram no K/D.
 - "Jogador" (sem nome) e o bot não são guardados.
 - O botão **HALL DA VERGONHA** mostra as piores marcas do servidor: mais mortes, mais vezes em último, mais prêmios do vexame, pior K/D (mínimo de 3 partidas), pior pontaria (mínimo de 100 tiros) e mais mortes na horda.
+- As estatísticas são gravadas no servidor de forma assíncrona (uma escrita por vez, arquivo temporário renomeado por cima) e também no desligamento do servidor, sem perder o que estava pendente.
+
+Limites por computador: no máximo **12 conexões abertas** e **4 salas criadas** ao mesmo tempo; ao passar do limite aparece um aviso pedindo para fechar uma aba ou sala.
 
 ### Conquistas
 

@@ -18,13 +18,13 @@ function lugar(dx = 14) {
   }
 }
 
-test('nome "__proto__" ou "constructor" não polui Object.prototype nem as estatísticas dos outros', t => {
+test('nome "__proto__" ou "constructor" não polui Object.prototype nem as estatísticas dos outros', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-rev-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const s = createStats(path.join(dir, 'e.json'), quieto);
   for (const n of ['__proto__', 'constructor', 'Constructor', 'prototype', 'toString']) s.add(n, { abates: 50, armas: { BAZUCA: 9 } });
   s.add('Maria', { partidas: 1, armas: { FACA: 1 } });
-  s.flush();
+  await s.flush();
   assert.equal(({}).abates, undefined);
   assert.equal(Object.abates, undefined);
   assert.deepEqual(s.get('Maria'), { partidas: 1, armas: { FACA: 1 }, n: 'Maria' });

@@ -22,31 +22,33 @@ test('juntar: números somam, recordes guardam o maior, "desde" o menor, conquis
   assert.deepEqual(a, { n: 'ANA', partidas: 3, melhorSequencia: 5, desde: 100, armas: { FACA: 3, PISTOLA: 1 }, conquistas: { x: 50, y: 70 } });
 });
 
-test('grava e lê de volta (cria a pasta, nome sem diferença de maiúsculas)', t => {
+test('grava e lê de volta (cria a pasta, nome sem diferença de maiúsculas)', async t => {
   const file = arquivo(t);
   const s = createStats(file, quieto);
   assert.equal(s.get('Ana'), null);
   s.add('Ana', { partidas: 1, abates: 4 });
   s.add('ana', { partidas: 1, abates: 1 });
-  assert.equal(s.flush(), true);
+  const gravando = s.flush();
+  assert.ok(gravando instanceof Promise, 'flush é assíncrono');
+  assert.equal(await gravando, true);
   assert.equal(s.pending(), 0);
   const outra = createStats(file, quieto);
   assert.deepEqual(outra.get('ANA'), { partidas: 2, abates: 5, n: 'ana' });
   assert.ok(!fs.readdirSync(path.dirname(file)).some(f => f.endsWith('.tmp')), 'sem temporário largado');
 });
 
-test('duas salas no mesmo arquivo: uma não apaga o que a outra gravou', t => {
+test('duas salas no mesmo arquivo: uma não apaga o que a outra gravou', async t => {
   const file = arquivo(t);
   const a = createStats(file, quieto), b = createStats(file, quieto);
   a.get('X');                              // "a" já leu o arquivo vazio antes de "b" gravar
-  b.add('Bia', { partidas: 1 }); b.flush();
-  a.add('Bia', { partidas: 1, vitorias: 1 }); a.add('Caio', { partidas: 1 }); a.flush();
+  b.add('Bia', { partidas: 1 }); await b.flush();
+  a.add('Bia', { partidas: 1, vitorias: 1 }); a.add('Caio', { partidas: 1 }); await a.flush();
   const c = createStats(file, quieto);
   assert.deepEqual([c.get('Bia').partidas, c.get('Bia').vitorias, c.get('Caio').partidas], [2, 1, 1]);
   assert.equal(a.get('Bia').partidas, 2, 'o cache relê depois de gravar');
 });
 
-test('arquivo quebrado: guarda uma cópia .corrompido e recomeça sem derrubar nada', t => {
+test('arquivo quebrado: guarda uma cópia .corrompido e recomeça sem derrubar nada', async t => {
   const file = arquivo(t);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, '{"jogadores": {"ana": {"partidas": 3');
@@ -55,14 +57,79 @@ test('arquivo quebrado: guarda uma cópia .corrompido e recomeça sem derrubar n
   assert.equal(s.get('Ana'), null);
   assert.equal(erros.length, 1);
   assert.ok(fs.readdirSync(path.dirname(file)).some(f => f.startsWith('estatisticas.json.corrompido-')));
-  s.add('Ana', { partidas: 1 }); s.flush();
+  s.add('Ana', { partidas: 1 }); await s.flush();
   assert.equal(createStats(file, quieto).get('Ana').partidas, 1);
   // JSON válido mas no formato errado também
   fs.writeFileSync(file, '[1,2,3]');
   assert.equal(createStats(file, quieto).get('Ana'), null);
 });
 
-test('não grava "Jogador" (sem nome) nem bots; falha de disco não perde o pendente', t => {
+test('arquivo quebrado na gravação assíncrona: renomeia .corrompido e grava por cima', async t => {
+  const file = arquivo(t);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, 'isto não é json');
+  const erros = [];
+  const s = createStats(file, { error: m => erros.push(m) });   // sem get() antes: a leitura é a do flush
+  s.add('Ana', { partidas: 1 });
+  assert.equal(await s.flush(), true);
+  assert.equal(erros.length, 1);
+  assert.ok(fs.readdirSync(path.dirname(file)).some(f => f.startsWith('estatisticas.json.corrompido-')));
+  assert.equal(createStats(file, quieto).get('Ana').partidas, 1);
+  assert.ok(!fs.readdirSync(path.dirname(file)).some(f => f.endsWith('.tmp')));
+});
+
+test('flush assíncrono: debounce junta pedidos e serializa uma escrita por vez (tmp + rename)', async t => {
+  const file = arquivo(t);
+  const s = createStats(file, quieto);
+  const origWrite = fs.promises.writeFile, origRenameSync = fs.renameSync;
+  let escritas = 0, renomeacoes = 0, ativas = 0, maxAtivas = 0;
+  let avisarSegunda;
+  const segundaComecou = new Promise(r => { avisarSegunda = r; });
+  fs.promises.writeFile = async (...args) => {
+    escritas++; ativas++; maxAtivas = Math.max(maxAtivas, ativas);
+    if (escritas === 2) avisarSegunda();
+    try { await new Promise(r => setTimeout(r, 20)); return await origWrite.apply(fs.promises, args); }
+    finally { ativas--; }
+  };
+  fs.renameSync = (...args) => { renomeacoes++; return origRenameSync.apply(fs, args); };
+  t.after(() => { fs.promises.writeFile = origWrite; fs.renameSync = origRenameSync; });
+  s.add('Ana', { partidas: 1 });
+  const p1 = s.flush();
+  s.add('Bia', { partidas: 1 });
+  const p2 = s.flush();
+  s.add('Caio', { partidas: 1 });
+  const p3 = s.flush();
+  assert.deepEqual(await Promise.all([p1, p2, p3]), [true, true, true]);
+  assert.equal(escritas, 1, 'três flushes em rajada viram uma gravação');
+  assert.equal(renomeacoes, 1, 'grava em tmp e renomeia');
+  // add durante uma escrita em andamento: a próxima espera e roda sozinha
+  s.add('Dora', { partidas: 1 });
+  const p4 = s.flush();
+  await segundaComecou;
+  s.add('Eva', { partidas: 1 });
+  const p5 = s.flush();
+  assert.deepEqual(await Promise.all([p4, p5]), [true, true]);
+  assert.equal(escritas, 3, 'Dora e Eva em duas gravações, depois da primeira');
+  assert.equal(maxAtivas, 1, 'nunca duas escritas ao mesmo tempo');
+  const lido = createStats(file, quieto);
+  for (const n of ['Ana', 'Bia', 'Caio', 'Dora', 'Eva']) assert.equal(lido.get(n).partidas, 1, n);
+  assert.ok(!fs.readdirSync(path.dirname(file)).some(f => f.endsWith('.tmp')), 'sem temporário largado');
+});
+
+test('flushSync grava na hora no desligamento e conclui o flush pendente', async t => {
+  const file = arquivo(t);
+  const s = createStats(file, quieto);
+  s.add('Ana', { partidas: 2 });
+  const pendente = s.flush();               // agenda pelo debounce
+  assert.equal(s.flushSync(), true);
+  assert.equal(s.pending(), 0);
+  assert.equal(await pendente, true);
+  const lido = createStats(file, quieto);
+  assert.deepEqual(lido.get('Ana'), { partidas: 2, n: 'Ana' });
+  assert.ok(!fs.readdirSync(path.dirname(file)).some(f => f.endsWith('.tmp')), 'sem temporário largado');
+});
+
+test('não grava "Jogador" (sem nome) nem bots; falha de disco não perde o pendente', async t => {
   const file = arquivo(t);
   const s = createStats(file, quieto);
   s.add('Jogador', { partidas: 1 }); s.add('Jogador3', { partidas: 1 }); s.add('[BOT] Faísca', { partidas: 1 }); s.add('  ', { partidas: 1 });
@@ -70,7 +137,7 @@ test('não grava "Jogador" (sem nome) nem bots; falha de disco não perde o pend
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.mkdirSync(file);                      // "arquivo" que é pasta: ler e gravar falham
   s.add('Ana', { partidas: 1 });
-  assert.equal(s.flush(), false);
+  assert.equal(await s.flush(), false);
   assert.equal(s.pending(), 1, 'tenta de novo na próxima');
 });
 
@@ -84,12 +151,12 @@ test('pasta .dados: na raiz do repositório (de desenvolvimento/ e de .salas/<ve
   try { assert.equal(pastaDados(__dirname), '/tmp/outro'); } finally { delete process.env.PP_DADOS; }
 });
 
-test('Hall da Vergonha: piores marcas, médias só com 3 partidas ou mais', t => {
+test('Hall da Vergonha: piores marcas, médias só com 3 partidas ou mais', async t => {
   const s = createStats(arquivo(t), quieto);
   s.add('Ana', { partidas: 5, abates: 2, mortes: 20, tiros: 300, acertos: 30, lanterna: 2, premios: { 'PENEIRA DE CHUMBO': 3 } });
   s.add('Bia', { partidas: 5, abates: 30, mortes: 5, tiros: 200, acertos: 120 });
   s.add('Caio', { partidas: 1, abates: 0, mortes: 1 });
-  s.flush();
+  await s.flush();
   const hall = Object.fromEntries(s.hall().map(c => [c.t, c.top]));
   assert.equal(hall['PENEIRA ETERNA'][0].n, 'Ana');
   assert.equal(hall['PIOR K/D'][0].n, 'Ana');

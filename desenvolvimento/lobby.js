@@ -1,5 +1,6 @@
 const { randomUUID } = require('node:crypto');
 const createMatch = require('./partida');
+const MAX_SALAS_POR_IP = 4;
 
 class Lobby {
   // opts.stats: estatísticas por nome, repassadas a cada partida
@@ -15,7 +16,7 @@ class Lobby {
     })).filter(r => r.count > 0);
   }
 
-  join(msg, sock) {
+  join(msg, sock, ip = '') {
     // Clientes da versão anterior voltam juntos à sala Principal após a atualização.
     const request = msg.room ?? { mode: 'resume', name: 'Principal' };
     let room = this.rooms.get(request.id);
@@ -29,7 +30,9 @@ class Lobby {
       room = [...this.rooms.values()].find(r => r.key === key);
       if (room && request.mode === 'create') return { error: 'Esse nome já está em uso. Escolha outro ou entre na sala existente.' };
       if (!room) {
-        room = { id: randomUUID(), key, name, waiting: true, members: new Set(), match: createMatch(this.send, request.game, this.opts) };
+        if (ip && [...this.rooms.values()].filter(r => r.createdBy === ip).length >= MAX_SALAS_POR_IP)
+          return { error: `Este computador já tem ${MAX_SALAS_POR_IP} salas abertas. Feche uma sala antes de criar outra.` };
+        room = { id: randomUUID(), key, name, waiting: true, members: new Set(), createdBy: ip || null, match: createMatch(this.send, request.game, this.opts) };
         this.rooms.set(room.id, room);
       }
     } else return { error: 'Selecione uma sala.' };

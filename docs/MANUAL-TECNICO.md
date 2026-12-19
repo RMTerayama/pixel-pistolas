@@ -16,7 +16,7 @@ navegador ◀─WebSocket─▶ server.js ──▶ lobby.js ──▶ partida.j
                                                      └─ treino.js   bot Faísca
 ```
 
-Não há dependências externas: o servidor HTTP e o WebSocket (RFC 6455) são implementados à mão em `server.js`.
+Não há dependências externas: o servidor HTTP e o WebSocket (RFC 6455, parser em `ws.js`) são implementados à mão.
 
 ### Responsabilidade de cada arquivo
 
@@ -24,14 +24,15 @@ Não há dependências externas: o servidor HTTP e o WebSocket (RFC 6455) são i
 
 | Arquivo | Responsabilidade |
 |---|---|
-| `server.js` | HTTP estático de `public/`, rota `/salas` (lista JSON), WebSocket mínimo, laço de 60 Hz que chama `tick()` de cada sala, desconexão por inatividade (8 s). |
-| `lobby.js` | Cria, encontra e fecha salas (`create`, `join`, `resume`). Valida o nome da sala; a sala fecha quando sai o último humano. |
+| `server.js` | HTTP estático de `public/`, rota `/salas` (lista JSON), WebSocket via `ws.js`, laço de 60 Hz que chama `tick()` de cada sala, desconexão por inatividade (8 s), limite de 12 conexões simultâneas por IP e desligamento gravando as estatísticas (`flushSync` em SIGINT/SIGTERM). |
+| `ws.js` | Parser WebSocket puro (`createParser()` → `feed(pedaço)` devolve eventos `message`, `ping`, `pong`, `close`, `error`; `frame(payload, op)` monta quadros do servidor). Exige máscara, aceita fragmentação/FIN com até 64 KB por mensagem, rejeita continuação órfã e controle >125 bytes ou fragmentado; acumula pedaços numa fila sem `Buffer.concat` a cada pedaço. |
+| `lobby.js` | Cria, encontra e fecha salas (`create`, `join`, `resume`). Valida o nome da sala; a sala fecha quando sai o último humano; no máximo 4 salas criadas por IP. |
 | `partida.js` | Uma partida por sala: jogadores, comandos de entrada, dano, faca, granadas, balas, zona, curas, relógio, fim de partida, votação de mapa, treino com bot e montagem do estado enviado aos clientes. |
 | `modos.js` | Regras de cada modo de jogo e dos modificadores, como ganchos chamados pela partida (ver seção 5). Também valida `game` (`normalize`). |
 | `combate.js` | `pickSpawn` (nascimento longe de rivais, granadas e de quem te matou; lado do time; na horda, `coop`/`zombies`: perto dos companheiros vivos e longe dos zumbis) e `bearing` (direção do dano para o indicador). |
 | `arsenal.js` | `Supplies` (sorteio e entrega das caixas; `deliver(events, zone, near, useful)` entrega uma perto de um ponto, só arma que machuca se `useful`; coleta, descarte ao morrer), `fire` (disparo, dispersão, chumbos) e `advance` (bala com ricochete). |
 | `paredes.js` | Paredes abertas pela granada e reconstrução gradual (15 s mais um intervalo por tile). |
-| `estatisticas.js` | Estatísticas por nome num JSON em `.dados/` (ver seção 7.1). `createStats(arquivo)` → `add(nome, delta)`, `flush()`, `get(nome)`, `hall()`; `pastaDados()` acha a raiz do repositório. |
+| `estatisticas.js` | Estatísticas por nome num JSON em `.dados/` (ver seção 7.1). `createStats(arquivo)` → `add(nome, delta)`, `flush()` (assíncrono, retorna `Promise<boolean>`), `flushSync()` (desligamento), `get(nome)`, `hall()`; `pastaDados()` acha a raiz do repositório. |
 | `treino.js` | Bot Faísca: `train(bot, alvo, dt, world)` com `world = {items, hat}`. Busca em largura até o objetivo (alvo, caixa boa mais perto, chapéu no chão), mira, tiro e lâmina. Recua de lança-chamas e motosserra (testa o passo numa cópia para não travar na parede); lança-granadas só de meia distância (troca para a pistola de perto); com lâmina, encosta. Com `bot.calm` (tutorial aberto) ela anda mas não atira nem esfaqueia. |
 | `horda.js` | Ondas de zumbis: campo de distâncias até o sobrevivente mais perto, tipos (Zumbi, Corredor, Brutamontes), mordida. `difficulty(n)` = quantidade (n vezes a de 1 jogador), `toughness(n)` = vida (+45% por jogador extra); a mordida não escala. `hooks.onWave` avisa a partida a cada onda (caixa garantida). |
 | `chapeu.js` | Chapéu roubável (modificador `chapeu`): aparece, é pego, roubado no abate, cai no chão; dá `rules.bonus` a cada `C.HAT.every` s e soma `hatTime`. |
@@ -84,6 +85,10 @@ Um comando é `[seq, bits, ângulo, alcance?]`. O alcance só vem com `THROW`.
 
 Todas as mensagens são JSON com o campo `t`.
 
+O parser (`ws.js`) segue o RFC 6455 no lado do servidor: quadros do cliente precisam de máscara e mensagens podem vir fragmentadas (FIN/continuação), somando no máximo 64 KB por mensagem; continuação órfã ou nova mensagem no meio de um fragmento derruba a conexão. Quadros de controle (close/ping/pong) têm no máximo 125 bytes e não podem ser fragmentados. O close é ecoado vazio e encerra; o pong só é respondido se o buffer de escrita estiver abaixo de 64 KB (cliente lento). Erro de protocolo encerra a conexão.
+
+Limites por computador (IP): **12 conexões simultâneas** e **4 salas criadas**. Ao estourar, o servidor manda `roomError` com o texto em português e encerra a conexão; fechar uma aba/sala libera a vaga. Entrar em sala existente não conta como criar.
+
 ### Cliente → servidor
 
 | `t` | Campos | Quando |
@@ -105,7 +110,7 @@ Todas as mensagens são JSON com o campo `t`.
 | `welcome` | `id`, `name` (pode ganhar sufixo se o nome estiver em uso), `build` (versão), `map`, `room: {id, name, game}` |
 | `state` | Estado completo, 60 vezes por segundo (abaixo) |
 | `pong` | `ts` |
-| `roomError` | `text`: sala fechou, nome inválido ou em uso |
+| `roomError` | `text`: sala fechou, nome inválido ou em uso, ou limite por computador (12 conexões / 4 salas) |
 | `replaced` | Outra conexão com o mesmo `token` entrou no lugar desta (aba duplicada copia o `sessionStorage`). O cliente gera um token novo e, ao reconectar, vira outro jogador |
 
 ### Campos do `state`
@@ -279,7 +284,7 @@ No **treino** (sozinho com o bot), `practice = true`: vale sempre "todos contra 
 - **Quando:** no `endMatch`, para cada jogador presente (`record`). O treino nunca chega ao `endMatch`.
 - **Formato:** `{versao: 1, jogadores: {<nome em minúsculas>: registro}}`. Registro: `n` (último nome usado), `partidas`, `vitorias`, `abates`, `mortes`, `tiros`, `acertos`, `melhorSequencia`, `lanterna` (último de 3 ou mais fora dos times), `armas {NOME: abates}`, `premios {TÍTULO: vezes}`, `modos {id: partidas}`, `horda {partidas, vitorias, zumbis, mortes, melhorOnda}`, `desde`, `ultima`.
 - **Soma (`juntar`):** números somam; `melhorSequencia`, `melhorOnda` e `ultima` guardam o maior; `desde` e as datas em `conquistas` guardam o menor.
-- **Gravação:** `flush()` relê o arquivo, soma o pendente e grava num `.tmp` renomeado por cima. Duas salas (ou dois processos) não apagam o trabalho da outra. Se falhar, o pendente fica para a próxima partida.
+- **Gravação:** `flush()` é assíncrono (retorna `Promise<boolean>`): espera um debounce de 40 ms, junta os pedidos da rajada, roda uma escrita por vez (`fs.promises`), relê o arquivo, soma o pendente e grava num `.tmp` único renomeado por cima (o rename final é síncrono para não disputar com o desligamento). Duas salas (ou dois processos) não apagam o trabalho da outra. Se falhar, o pendente fica para a próxima partida. `flushSync()` grava na hora o pendente e o lote em andamento (usado em SIGINT/SIGTERM/disconnect); a geração invalida um rename atrasado do flush assíncrono.
 - **Arquivo quebrado:** vira `estatisticas.json.corrompido-<ms>` e a contagem recomeça.
 - **Conquistas:** `C.CONQUISTAS` (`shared.js`, `{id, n, d}`; só acrescente no fim, o `id` fica gravado). O servidor desbloqueia em `unlock(p, id)`: nunca no treino nem para bots; `p.conq` (lido das estatísticas na primeira vez) impede repetir. Na hora do abate (`killAchievements`), no `splash`, no coro, no roubo do chapéu e no fim (`endAchievements`). Cada uma grava `conquistas: {id: data}` e faz `flush` no fim do passo.
 - Abates por arma: `weaponName` usa o nome da lâmina (`FACA`, `CHICOTE`...), da arma (`G.GUNS[w].name`), `GRANADA` ou `PISTOLA`.
@@ -308,7 +313,9 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `emotes.test.js` | Lista e limites dos emotes, intervalo por jogador, coro, coro da Faísca no treino |
 | `faca.test.js` | Alcance, arco, recarga, abate e esquiva da faca |
 | `armas.test.js` | Chicote, espada longa e motosserra (alcance, arco, usos, quebra, segurar F); lâmina cai ao morrer e outro pega; lança-granadas (também encostado na parede), lança-chamas e chinelo; `itemOf` e `bl/bu` no estado |
-| `lobby.test.js` | Salas independentes, treino, fechamento, retomada |
+| `lobby.test.js` | Salas independentes, treino, fechamento, retomada; limite de 4 salas criadas por IP (fechar uma libera; entrar em sala existente não conta) |
+| `ws.test.js` | Parser WebSocket puro: quadro simples e pedaço a pedaço, fragmentação com continuação/FIN e controle no meio, limite de 64 KB somando fragmentos e por quadro, rejeição de frame sem máscara/continuação órfã, controle >125 ou fragmentado, fila sem `Buffer.concat` por pedaço |
+| `limites.test.js` | Servidor real com sockets simulados: 12 conexões simultâneas por IP (a 13ª recebe `roomError`), 4 salas criadas por IP (a 5ª recebe `roomError`; fechar libera), pong só com buffer <64 KB, close ecoado e frame inválido derruba |
 | `modos.test.js` | Validação de `game`; treino solo; times (divisão, fogo amigo, vitória, rebalanceamento); domínio; corrida; eliminação; bandeira; modificadores |
 | `partida.test.js` | Formato e conectividade de todos os mapas; bases, nascimentos por lado e itens; mapa inicial e retorno ao primeiro mapa; treino no mapa escolhido; votação com até 6 outros mapas (nunca o atual, os recentes por último) e o cartão SURPRESA; bandeira e eliminação em cada mapa |
 | `temas.test.js` | Todo mapa tem tema, nomes únicos, cada objeto tem desenho e a pintura cobre o mapa, também com parede quebrada |
@@ -319,7 +326,7 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `chapeu.test.js` | Chapéu desligado por padrão e só nos modos certos; aparece em lugar aberto; pegar; +1 a cada 30 s; roubo no abate; queda ao morrer sozinho ou sair; ponto para o time; fim de partida pelos pontos e prêmio REI DO CHAPÉU |
 | `caos.test.js` | Caos desligado por padrão; ciclo aviso/evento/fim com clima só durante o evento; saco com todos os eventos; fim de partida limpa o clima; chuva de granadas em lugar aberto e abate do CÉU; gelo, mola e café no `step`; predição no gelo igual ao servidor |
 | `balanco.test.js` | Tempo para abater de cada arma que machuca e de cada lâmina, medido no servidor (faixas largas); alcance do lança-chamas; pente e usos suficientes |
-| `estatisticas.test.js` | Soma, gravação e leitura, duas instâncias no mesmo arquivo, arquivo quebrado, nomes anônimos, falha de disco, pasta `.dados`, Hall da Vergonha; partida de verdade grava vitória, abates por arma (facada), prêmio e lanterna; empate nos times; treino não grava |
+| `estatisticas.test.js` | Soma, gravação e leitura, duas instâncias no mesmo arquivo, arquivo quebrado (também na leitura assíncrona), nomes anônimos, falha de disco, debounce/uma escrita por vez/tmp+rename, `flushSync`, pasta `.dados`, Hall da Vergonha; partida de verdade grava vitória, abates por arma (facada), prêmio e lanterna; empate nos times; treino não grava |
 | `conquistas.test.js` | Lista sem ids repetidos; primeiro sangue, troco e regicida, soneca, imparável, chinelada, tiro no pé, coral, chapeleiro; fim de partida (queijo suíço, pacifista, lanterninha); treino não dá conquista; uma vez por nome com as estatísticas (gravada na hora, lembrada em outra sala) e veterano |
 | `treino.test.js` | Faísca: vai à caixa e prefere lâmina; ignora caixa caindo, bexiga e caixa quando já está armada; recua de lança-chamas e motosserra (e não da pistola); lança-granadas de meia distância e pistola de perto; encosta com lâmina; busca o chapéu; calma não ataca |
 | `horda.test.js` | Quantidade por jogador e vida +45%; mordida igual com 1 ou 4; `onWave` nas 10 ondas; caixa garantida que machuca no começo da onda (e nada com `semcaixas`); simulação de 1 a 4 jogadores parados atirando chega à mesma onda (dano por segundo fraco, médio e forte) |
