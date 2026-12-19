@@ -29,7 +29,7 @@ const particles = [], feed = [], flashes = [];
 const effects = [];
 const threats = new Map();
 let throwQueued = false;
-let knifeQueued = false, knifeReadyAt = 0;
+let knifeQueued = false, knifeHeld = false, knifeReadyAt = 0;   // knifeHeld: motosserra corta enquanto F fica apertado
 const slashes = new Map();   // id -> golpe de faca em andamento (animação)
 let weaponAction = 0;
 let dashUntil = 0, dashDirection = 0;
@@ -172,7 +172,7 @@ function handleMsg(m, name) {
     if (m.name && m.name !== name) feed.push({ t: 'msg', text: `nome já em uso: você é ${m.name}`, life: 6 });
   }
 }
-function releaseKeysLocal() { for (const k in keys) keys[k] = false; aimHeld = fireHeld = showBoard = throwQueued = knifeQueued = false; weaponAction = dashUntil = dashDirection = 0; }
+function releaseKeysLocal() { for (const k in keys) keys[k] = false; aimHeld = fireHeld = showBoard = throwQueued = knifeQueued = knifeHeld = false; weaponAction = dashUntil = dashDirection = 0; }
 { // depois de recarregar por versão nova, entra de novo automaticamente
   const auto = sessionStorage.getItem('pp_autojoin');
   const room = sessionStorage.getItem('pp_room');
@@ -237,7 +237,7 @@ function onState(m) {
     } else if (e.t === 'incoming') {
       tone(420, 800, 0.23, 0.06, 'triangle');
     } else if (e.t === 'land' || e.t === 'equip') {
-      const gun = G.GUNS[e.gun];
+      const gun = G.itemOf(e.gun);
       for (let i = 0; i < 16; i++) particles.push(part(e.x, e.y, gun.color, 95));
       if (e.t === 'land') noise(0.19, 0.28, 650);
       else {
@@ -251,12 +251,19 @@ function onState(m) {
       }
       if (e.id === myId) noise(0.2, 0.23, 1600);
     } else if (e.t === 'slash') {
+      if (e.w === 2) for (let i = 0; i < 2; i++)   // motosserra: serragem e fumaça
+        particles.push(part(e.x + Math.cos(e.a) * 16, e.y + Math.sin(e.a) * 16, i ? '#c9b48a' : '#6b6478', 40));
       if (e.id !== myId) {
-        startSlash(e.id);
+        startSlash(e.id, e.w || 0);
         const self = meLatest();
-        if (self) actionSound(AudioJogo.context, 'slash', (e.x - self.x) / 90,
+        if (self) actionSound(AudioJogo.context, BLADE_CUES[e.w || 0], (e.x - self.x) / 90,
           Math.max(0, 0.8 - Math.hypot(e.x - self.x, e.y - self.y) / 200));
       }
+    } else if (e.t === 'broke') {                  // lâmina da caixa acabou: volta a faca
+      const item = G.BLADES[e.bl] || G.KNIFE, self = meLatest();
+      effects.push({ ...e, label: item.name + ' QUEBROU', color: '#c9d3df', life: 1 });
+      for (let i = 0; i < 10; i++) particles.push(part(e.x, e.y, i % 2 ? item.color : '#fff', 70));
+      if (self) actionSound(AudioJogo.context, 'broke', (e.x - self.x) / 90, e.id === myId ? 1 : 0.5);
     } else if (e.t === 'shield') {
       effects.push({ ...e, label: 'ESCUDO +' + G.SHIELD, color: '#72edff', life: 0.85 });
       if (e.id === myId) tone(260, 1050, 0.35, 0.09, 'triangle');
@@ -274,13 +281,22 @@ function onState(m) {
       for (let i = 0; i < 15; i++) particles.push(part(e.x, e.y, color, 90));
       if (e.id === myId) tone(450, 1300, 0.25, 0.12, 'triangle');
     } else if (e.t === 'spark') {
-      for (let i = 0; i < 5; i++) particles.push(part(e.x, e.y, '#f9d76b', 40));
+      for (let i = 0; i < 5; i++) particles.push(part(e.x, e.y, e.slap ? '#ff9cc8' : '#f9d76b', 40));
+      const self = meLatest();
+      if (e.slap && self) actionSound(AudioJogo.context, 'tlec', (e.x - self.x) / 90, Math.max(0, 0.9 - Math.hypot(e.x - self.x, e.y - self.y) / 260));
     } else if (e.t === 'hit') {
       if (e.id === myId && Number.isFinite(e.angle))
         threats.set(e.owner, { angle: e.angle, blast: e.blast, life: 1.05 });
       if (Painel.prefs.numbers && e.owner === myId) effects.push({ ...e, label: '-' + e.amount, color: '#ffb48c', life: 0.6 });
-      for (let i = 0; i < 8; i++) particles.push(part(e.x, e.y, '#c0392b', 60));
-      if (e.knife) {
+      for (let i = 0; i < 8; i++) particles.push(part(e.x, e.y, e.w === 11 ? (i % 2 ? '#ff7a1a' : '#ffd84a') : '#c0392b', 60));
+      if (e.w === 10) {                     // chinelada
+        const self = meLatest();
+        effects.push({ ...e, label: 'PLAFT!', color: '#ff5fa2', life: 0.7 });
+        if (self) actionSound(AudioJogo.context, 'plaft', (e.x - self.x) / 90, e.id === myId || e.owner === myId ? 1 : Math.max(0, 0.8 - Math.hypot(e.x - self.x, e.y - self.y) / 220));
+      }
+      if (e.knife && e.bl === 2) {          // motosserra: o motor já faz o barulho; só respinga
+        for (let i = 0; i < 6; i++) particles.push(part(e.x, e.y, i % 3 ? '#e0283c' : '#7a0f1c', 130));
+      } else if (e.knife) {
         const self = meLatest(), near = e.id === myId || e.owner === myId;
         for (let i = 0; i < 10; i++) particles.push(part(e.x, e.y, i % 3 ? '#e0283c' : '#fff', 110));
         if (self) actionSound(AudioJogo.context, 'stab', near ? 0 : (e.x - self.x) / 90,
@@ -290,7 +306,7 @@ function onState(m) {
       if (e.sh) {                          // escudo segurou: TONG!
         const self = meLatest();
         for (let i = 0; i < 6; i++) particles.push(part(e.x, e.y, i % 2 ? '#9df6ff' : '#fff', 90));
-        if (self) actionSound(ac, 'tong', (e.x - self.x) / 90, e.id === myId || e.owner === myId ? 0.9 : Math.max(0, 0.6 - Math.hypot(e.x - self.x, e.y - self.y) / 250));
+        if (self) actionSound(AudioJogo.context, 'tong', (e.x - self.x) / 90, e.id === myId || e.owner === myId ? 0.9 : Math.max(0, 0.6 - Math.hypot(e.x - self.x, e.y - self.y) / 250));
       }
       if (e.id === myId) { shake = 4; sfxHit(); }
     } else if (e.t === 'kill') {
@@ -328,10 +344,11 @@ const mode = () => latest.md || {};
 const teamColor = p => (p && (p.tm === 0 || p.tm === 1) ? G.TEAMS[p.tm].color : null);
 const teamName = t => (G.TEAMS[t] ? G.TEAMS[t].name : '?');
 
-// alterna o lado do corte a cada golpe (direita->esquerda, esquerda->direita)
-function startSlash(id) {
+// alterna o lado do corte a cada golpe (direita->esquerda, esquerda->direita); w = lâmina (0 faca)
+const BLADE_CUES = ['slash', 'whip', 'saw', 'sword'];
+function startSlash(id, w = 0) {
   const old = slashes.get(id);
-  slashes.set(id, { life: G.KNIFE.anim, side: old && old.life > -0.4 ? -old.side : 1 });
+  slashes.set(id, { life: G.BLADES[w].anim, w, side: old && old.life > -0.4 ? -old.side : 1 });
 }
 function part(x, y, c, sp) {
   const a = Math.random() * Math.PI * 2, s = Math.random() * sp;
@@ -350,7 +367,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (e.code === 'KeyF') {
-    if (!e.repeat && meLatest()?.al) knifeQueued = true;
+    if (!e.repeat && meLatest()?.al) knifeQueued = knifeHeld = true;
     return;
   }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
@@ -369,6 +386,7 @@ addEventListener('keydown', e => {
   if (k === 'tab') showBoard = true;
 });
 addEventListener('keyup', e => {
+  if (e.code === 'KeyF') knifeHeld = false;
   const k = KEYMAP[e.code];
   if (!k) return;
   keys[k] = false;
@@ -402,12 +420,13 @@ addEventListener('mousedown', e => {
   if (!inGame()) return;
   if (e.button === (Painel.prefs.reverse?2:0)) aimHeld = true;
   if (e.button === (Painel.prefs.reverse?0:2)) fireHeld = true;
-  if (e.button === 1 && meLatest()?.al) knifeQueued = true;
+  if (e.button === 1 && meLatest()?.al) knifeQueued = knifeHeld = true;
   e.preventDefault();
 });
 addEventListener('mouseup', e => {
   if (e.button === (Painel.prefs.reverse?2:0)) aimHeld = false;
   if (e.button === (Painel.prefs.reverse?0:2)) fireHeld = false;
+  if (e.button === 1) knifeHeld = false;
   if (e.button === 3 || e.button === 4) block(e);  // botões laterais (voltar/avançar)
 });
 // pergunta antes de fechar/recarregar a aba sem querer no meio da partida
@@ -443,14 +462,15 @@ function processInput(dt) {
       cmd.push(Math.hypot(mouse.x - me.x, mouse.y - me.y));
       throwQueued = false;
     }
-    if (knifeQueued) {
+    const bladeId = meLatest()?.bl || 0, blade = G.BLADES[bladeId];
+    if (knifeQueued || (knifeHeld && blade.hold)) {
       knifeQueued = false;
       const now = performance.now();
       if (pred && now >= knifeReadyAt) {
         cmd[1] |= B.KNIFE;
-        knifeReadyAt = now + G.KNIFE.cd * 1000 + 40;   // folga: não anima golpe que o servidor recusaria
-        startSlash(myId);                       // resposta imediata; o servidor confirma o acerto
-        actionSound(AudioJogo.context, 'slash');
+        knifeReadyAt = now + blade.cd * 1000 + (blade.hold ? 20 : 40);   // folga: não anima golpe que o servidor recusaria
+        startSlash(myId, bladeId);              // resposta imediata; o servidor confirma o acerto
+        actionSound(AudioJogo.context, BLADE_CUES[bladeId]);
       }
     }
     if (pred) { if (G.step(pred, bits, STEP)) tone(180, 420, 0.12, 0.07); pending.push(cmd); }
@@ -590,6 +610,7 @@ function drawPlayer(p, t) {
     ctx.fillStyle = shade(p.c, 0.45); ctx.fillRect(px - 3, py - 9, 6, 2);
     ctx.fillStyle = '#111'; ctx.fillRect(px + (flip ? -2 : 1), py - 6, 1, 1);
   }
+  if (p.bl) drawBackBlade(p, px, py, flip);
   const carried = (mode().fl || []).findIndex(f => f[2] === p.id);
   if (carried >= 0) drawFlag(px - 6, py + 2, G.TEAMS[carried].color, t);
   const slash = slashes.get(p.id);
@@ -614,7 +635,7 @@ function drawPlayer(p, t) {
     ctx.fillStyle = '#edf5fa'; ctx.fillRect(9, -2, 4, 1);
     ctx.fillStyle = '#d1dce5'; ctx.fillRect(14, -2, 1, 2);
   } else {
-    const gun = p.gun || 0, len = [6,8,6,11,7,10,6,9,7,8][gun] || 6;
+    const gun = p.gun || 0, len = [6,8,6,11,7,10,6,9,7,8,5,9,8][gun] || 6;
     const metal = gun && G.GUNS[gun] ? G.GUNS[gun].color : '#777777';
     ctx.fillStyle = '#181922'; ctx.fillRect(4, -3, len, 4); ctx.fillRect(5, 0, 3, 3);
     ctx.fillStyle = metal; ctx.fillRect(4, -2, len, 2);
@@ -627,6 +648,19 @@ function drawPlayer(p, t) {
     if (gun === 5) { ctx.fillStyle = '#272630'; ctx.fillRect(7, 0, 3, 4); ctx.fillStyle = metal; ctx.fillRect(8, 1, 1, 2); }
     if (gun === 3) { ctx.fillStyle = '#272630'; ctx.fillRect(6, -5, 4, 2); ctx.fillStyle = '#a8bac1'; ctx.fillRect(7, -4, 2, 1); }
     if (gun === 2) { ctx.fillStyle = '#272630'; ctx.fillRect(8, 0, 2, 3); }
+    if (gun === 10) {                     // chinelo na mão (por cima do "cano")
+      ctx.fillStyle = '#5a1838'; ctx.fillRect(4, -3, 7, 5);
+      ctx.fillStyle = '#ff5fa2'; ctx.fillRect(5, -2, 5, 3);
+      ctx.fillStyle = '#fff'; ctx.fillRect(7, -3, 1, 2); ctx.fillRect(9, -3, 1, 2);
+    }
+    if (gun === 11) {                     // tanque de gás + bico com chama-piloto
+      ctx.fillStyle = '#2a0f0c'; ctx.fillRect(4, 0, 5, 5); ctx.fillStyle = '#c8321e'; ctx.fillRect(5, 1, 3, 3);
+      ctx.fillStyle = Math.sin(performance.now() / 50) > 0 ? '#ffd84a' : '#4fa8ff'; ctx.fillRect(13, -2, 1, 1);
+    }
+    if (gun === 12) {                     // cano grosso + tambor
+      ctx.fillStyle = '#272630'; ctx.fillRect(4, -4, 8, 6); ctx.fillStyle = metal; ctx.fillRect(5, -3, 6, 4);
+      ctx.fillStyle = '#1d2a12'; ctx.fillRect(6, 1, 4, 3);
+    }
   }
   ctx.restore();
   drawTag(p, px, py, isMe);
@@ -670,34 +704,97 @@ function drawBases(t) {
     if (!home) txt(back + 's', x + 4, y - 15, '#fff', 'center');
   });
 }
-// Corte da faca: rastro em leque + lâmina girando de um lado ao outro da mira.
+// Golpe da lâmina atual: faca e espada giram de um lado ao outro da mira deixando um rastro em leque;
+// o chicote estica e estala na ponta; a motosserra fica tremendo à frente.
 function drawSlash(px, py, a, s, p) {
-  const { arc, anim, reach } = G.KNIFE;
+  const w = s.w || 0, { arc, anim, reach } = G.BLADES[w];
   const f = 1 - s.life / anim, ease = 1 - (1 - f) ** 3;
+  const skin = p && window.SKINS && SKINS.tone ? SKINS.tone(p) : '#f2c79a';
+  if (w === 1) {                                     // chicote
+    const len = 8 + (reach - 6) * Math.sin(Math.min(1, f * 1.25) * Math.PI / 2), bend = s.side * 9 * (1 - f);
+    const ex = px + Math.cos(a) * len, ey = py + Math.sin(a) * len;
+    const cx = px + Math.cos(a) * len * 0.5 - Math.sin(a) * bend, cy = py + Math.sin(a) * len * 0.5 + Math.cos(a) * bend;
+    ctx.strokeStyle = '#3a2414'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(px + Math.cos(a) * 6, py + Math.sin(a) * 6); ctx.quadraticCurveTo(cx, cy, ex, ey); ctx.stroke();
+    ctx.strokeStyle = '#c98a4b'; ctx.lineWidth = 1; ctx.stroke();
+    if (f > 0.55 && f < 0.9) {                       // estalo
+      ctx.fillStyle = '#fff6c8';
+      ctx.fillRect(Math.round(ex) - 3, Math.round(ey), 7, 1); ctx.fillRect(Math.round(ex), Math.round(ey) - 3, 1, 7);
+    }
+    ctx.save(); ctx.translate(px, py); ctx.rotate(a);
+    ctx.fillStyle = skin; ctx.fillRect(3, -1, 3, 2);
+    ctx.fillStyle = '#5a3a22'; ctx.fillRect(5, -1, 4, 2);
+    ctx.restore();
+    return;
+  }
+  if (w === 2) {                                     // motosserra
+    const j = Math.random() < 0.5 ? 1 : 0;
+    ctx.save(); ctx.translate(px, py + j * 0.5); ctx.rotate(a + (Math.random() - 0.5) * 0.08);
+    drawSaw(3);
+    ctx.restore();
+    return;
+  }
   const start = a - s.side * arc, swing = a - s.side * arc * (1 - 2 * ease);
-  const r = reach + 2;
+  const r = reach + 2, sword = w === 3, tint = sword ? '200,225,255' : '235,245,255';
   // rastro: fatias finas do início do corte até a lâmina, mais fortes perto dela
-  const slices = 7;
+  const slices = sword ? 10 : 7;
   for (let i = 0; i < slices; i++) {
     const k0 = i / slices, k1 = (i + 1) / slices;
     const a0 = start + (swing - start) * k0, a1 = start + (swing - start) * k1;
     ctx.beginPath();
     ctx.arc(px, py, r, Math.min(a0, a1), Math.max(a0, a1));
-    ctx.arc(px, py, r - 5 - 3 * k1, Math.max(a0, a1), Math.min(a0, a1), true);
+    ctx.arc(px, py, r - (sword ? 9 : 5) - 3 * k1, Math.max(a0, a1), Math.min(a0, a1), true);
     ctx.closePath();
-    ctx.fillStyle = `rgba(235,245,255,${(0.08 + 0.5 * k1) * (1 - f * 0.7)})`;
+    ctx.fillStyle = `rgba(${tint},${(0.08 + 0.5 * k1) * (1 - f * 0.7)})`;
     ctx.fill();
   }
   ctx.beginPath(); ctx.arc(px, py, r, Math.min(start, swing), Math.max(start, swing));
   ctx.strokeStyle = `rgba(255,255,255,${0.9 - f * 0.6})`; ctx.lineWidth = 1; ctx.stroke();
-  // braço + faca
+  // braço + lâmina
   ctx.save(); ctx.translate(px, py); ctx.rotate(swing);
-  ctx.fillStyle = p && window.SKINS && SKINS.tone ? SKINS.tone(p) : '#f2c79a'; ctx.fillRect(3, -1, 3, 2);
-  ctx.fillStyle = '#5a3a22'; ctx.fillRect(6, -1, 3, 2);         // cabo
-  ctx.fillStyle = '#2b2b33'; ctx.fillRect(9, -2, 1, 4);         // guarda
-  ctx.fillStyle = '#c9d3df'; ctx.fillRect(10, -1, 7, 2);        // lâmina
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(10, -1, 6, 1);        // fio brilhando
-  ctx.fillStyle = '#c9d3df'; ctx.fillRect(17, 0, 1, 1);         // ponta
+  ctx.fillStyle = skin; ctx.fillRect(3, -1, 3, 2);
+  if (sword) drawSword(5);
+  else {
+    ctx.fillStyle = '#5a3a22'; ctx.fillRect(6, -1, 3, 2);         // cabo
+    ctx.fillStyle = '#2b2b33'; ctx.fillRect(9, -2, 1, 4);         // guarda
+    ctx.fillStyle = '#c9d3df'; ctx.fillRect(10, -1, 7, 2);        // lâmina
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(10, -1, 6, 1);        // fio brilhando
+    ctx.fillStyle = '#c9d3df'; ctx.fillRect(17, 0, 1, 1);         // ponta
+  }
+  ctx.restore();
+}
+// espada longa deitada no eixo x a partir de x0 (cabo, guarda dourada, lâmina comprida)
+function drawSword(x0) {
+  ctx.fillStyle = '#3b2a4a'; ctx.fillRect(x0, -1, 4, 2);
+  ctx.fillStyle = '#e6b84a'; ctx.fillRect(x0 + 4, -3, 2, 6);
+  ctx.fillStyle = '#7f93b3'; ctx.fillRect(x0 + 6, -1, 22, 3);
+  ctx.fillStyle = '#e6f0ff'; ctx.fillRect(x0 + 6, -1, 21, 1);
+  ctx.fillStyle = '#b8d4ff'; ctx.fillRect(x0 + 28, 0, 1, 1);
+}
+// motosserra deitada no eixo x a partir de x0 (motor laranja, sabre com corrente correndo)
+function drawSaw(x0) {
+  ctx.fillStyle = '#2a1a0c'; ctx.fillRect(x0, -3, 8, 6);
+  ctx.fillStyle = '#ff8a1e'; ctx.fillRect(x0 + 1, -2, 6, 4);
+  ctx.fillStyle = '#ffd08a'; ctx.fillRect(x0 + 1, -2, 6, 1);
+  ctx.fillStyle = '#3d3f4a'; ctx.fillRect(x0 + 8, -2, 12, 4);
+  ctx.fillStyle = '#b9c0cc'; ctx.fillRect(x0 + 8, -1, 11, 2);
+  const run = Math.floor(performance.now() / 40) % 2;
+  ctx.fillStyle = '#1b1c22';
+  for (let i = run; i < 12; i += 2) { ctx.fillRect(x0 + 8 + i, -2, 1, 1); ctx.fillRect(x0 + 8 + i, 1, 1, 1); }
+}
+// lâmina da caixa guardada nas costas (fora do golpe), do lado oposto à mira
+function drawBackBlade(p, px, py, flip) {
+  const back = flip ? 1 : -1;
+  ctx.save(); ctx.translate(px + back * 4, py - 2);
+  if (p.bl === 1) {                       // chicote enrolado na cintura
+    ctx.strokeStyle = '#3a2414'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 3, 2.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#c98a4b'; ctx.lineWidth = 1; ctx.stroke();
+  } else if (p.bl === 2) {                // motosserra pendurada
+    ctx.rotate(Math.PI / 2 + back * 0.4); ctx.scale(0.6, 0.6); drawSaw(-8);
+  } else if (p.bl === 3) {                // espada atravessada nas costas
+    ctx.rotate(-Math.PI / 2 + back * 0.5); ctx.scale(0.6, 0.6); drawSword(-12);
+  }
   ctx.restore();
 }
 
@@ -744,10 +841,7 @@ function frame(now) {
   drawEffects(dt);
 
   ctx.fillStyle = '#fff6a8';
-  for (const [bx, by, gun] of view.bullets) {
-    ctx.fillStyle = gun ? G.GUNS[gun].color : '#fff6a8';
-    ctx.fillRect(Math.round(bx) - 1, Math.round(by) - 1, 2, 2);
-  }
+  for (const [bx, by, gun, id = 0] of view.bullets) drawBullet(Math.round(bx), Math.round(by), gun, id, t);
   for (let i = flashes.length - 1; i >= 0; i--) {
     const f = flashes[i]; f.life -= dt;
     ctx.fillStyle = '#fff3b0'; ctx.fillRect(f.x - 2, f.y - 2, 4, 4);
@@ -770,6 +864,30 @@ function frame(now) {
   fx('screen', ctx, dt, t, info);
   ctx.setTransform(VIEW.k, 0, 0, VIEW.k, VIEW.ox, VIEW.oy);        // mira no mesmo lugar do mouse
   drawCursor();
+}
+
+// projéteis: bala comum é um quadradinho; as armas da zoeira têm desenho próprio
+function drawBullet(x, y, gun, id, t) {
+  if (gun === 10) {                       // chinelo girando
+    ctx.save(); ctx.translate(x, y); ctx.rotate(t * 18 + id);
+    ctx.fillStyle = '#5a1838'; ctx.fillRect(-4, -2, 8, 4);
+    ctx.fillStyle = '#ff5fa2'; ctx.fillRect(-3, -1, 6, 2);
+    ctx.fillStyle = '#fff'; ctx.fillRect(-1, -2, 1, 2); ctx.fillRect(1, -2, 1, 2);
+    ctx.restore();
+  } else if (gun === 11) {                // labareda que tremula
+    const k = (id * 37 % 7) / 7, s = 2 + Math.round(k * 2 + Math.sin(t * 30 + id) * 0.8);
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = k > 0.5 ? '#ff5a1a' : '#ff9a2a'; ctx.fillRect(x - s, y - s, s * 2, s * 2);
+    ctx.fillStyle = '#ffe36a'; ctx.fillRect(x - 1, y - 1, 2, 2);
+    ctx.globalAlpha = 1;
+  } else if (gun === 12) {                // granada do lança-granadas
+    ctx.fillStyle = '#1d2a12'; ctx.fillRect(x - 2, y - 2, 4, 4);
+    ctx.fillStyle = '#9bd34a'; ctx.fillRect(x - 1, y - 1, 3, 3);
+    ctx.fillStyle = '#e8ffc4'; ctx.fillRect(x - 1, y - 1, 1, 1);
+  } else {
+    ctx.fillStyle = gun ? G.GUNS[gun].color : '#fff6a8';
+    ctx.fillRect(x - 1, y - 1, 2, 2);
+  }
 }
 
 function drawThreats(dt) {
@@ -812,7 +930,7 @@ function drawRubble(t) {
 function drawDrops(t) {
   const me = meLatest();
   for (const [x, y, id, ammo, fall, life, used] of latest.drops || []) {
-    const gun = G.GUNS[id];
+    const gun = G.itemOf(id);
     const near = !fall && me?.al && Math.hypot(me.x - x, me.y - y) <= G.TAKE_RADIUS;
     ctx.save();
     ctx.translate(x, y);
@@ -947,7 +1065,8 @@ function drawHUD(dt) {
   for (const f of feed) {
     if (f.t === 'kill') {
       ctx.font = 'bold 8px "Courier New", monospace';
-      const mid = f.blast ? ' [G] ' : f.knife ? ' [F] ' : '  ▸  ', vw = ctx.measureText(f.victim).width, mw = ctx.measureText(mid).width;
+      const tag = f.blast ? 'G' : f.bl ? G.BLADES[f.bl]?.tag : f.knife ? 'F' : G.GUNS[f.w]?.tag;
+      const mid = tag ? ` [${tag}] ` : '  ▸  ', vw = ctx.measureText(f.victim).width, mw = ctx.measureText(mid).width;
       const total = ctx.measureText(f.killer).width + mw + vw;
       ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(W - total - 12, fy - 8, total + 8, 11);
       txt(f.victim, W - 8, fy, f.vc, 'right');
@@ -980,7 +1099,11 @@ function drawHUD(dt) {
     slot(379, 101, '[SHIFT]', m.dc ? clock(m.dc) : 'DASH', '#85f7e2', 1 - m.dc / G.DASH_CD);
     slot(481, 80, 'PULO', m.jc ? clock(m.jc) : 'OK', '#caa0ff', 1 - m.jc / G.JUMP_COOLDOWN);
     slot(562, 78, 'PING', Math.round(pingShown) + 'ms', pingShown < 90 ? '#a0b9da' : '#ff887a', 1);
-    if (m.al) txt('[F] FACA ' + (m.kn ? clock(m.kn) : 'OK'), W - 8, H - 20, m.kn ? '#7d8aa3' : '#e6eefc', 'right');
+    if (m.al) {
+      const blade = G.BLADES[m.bl || 0];
+      txt(`[F] ${blade.name}${m.bl ? ' ' + m.bu : ''} ` + (m.kn > 0.15 ? clock(m.kn) : 'OK'), W - 8, H - 20,
+        m.kn > 0.15 ? '#7d8aa3' : m.bl ? blade.color : '#e6eefc', 'right');
+    }
     if (m.al) txt('[T] EMOTES', W - 8, H - 32, '#9a93ad', 'right');
     if (m.special) txt('[Q] ' + G.GUNS[m.gun ? 0 : m.special].name, 8, H - 20, '#fff');
     ctx.fillStyle = '#0a1020ef'; ctx.fillRect(78, 0, 370, 15);

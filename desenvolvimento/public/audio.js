@@ -38,7 +38,11 @@ function tone(f0, f1, dur, vol, type = 'square') {
   o.connect(g).connect(Painel.output(ac)); o.start(); o.stop(ac.currentTime + dur);
 }
 function sfxShot(v, gun = 0) {
-  const [duration, freq, pitch] = [[0.12,2500,300],[0.31,1200,160],[0.07,3200,380],[0.33,4100,550],[0.12,1800,920],[.1,2500,210],[.23,1650,180],[.14,4900,710],[.115,3440,460],[.24,780,1240]][gun];
+  // armas da zoeira têm som próprio (o lança-chamas é um sopro baixo a cada partícula)
+  if (gun === 10) { noise(0.08, 0.3 * v, 1800); tone(900, 300, 0.12, 0.07 * v, 'triangle'); return; }      // chinelo voando
+  if (gun === 11) { noise(0.09, 0.16 * v, 520 + Math.random() * 200); return; }                               // fwoosh
+  if (gun === 12) { actionSound(ac, 'bloop', 0, v); return; }
+  const [duration, freq, pitch] = [[0.12,2500,300],[0.31,1200,160],[0.07,3200,380],[0.33,4100,550],[0.12,1800,920],[.1,2500,210],[.23,1650,180],[.14,4900,710],[.115,3440,460],[.24,780,1240]][gun] || [0.12,2500,300];
   noise(duration, 0.35 * v, freq);
   tone(pitch, gun === 4 ? 230 : 60, duration * 0.8, 0.12 * v, gun === 4 || gun === 9 ? 'sine' : 'square');
 }

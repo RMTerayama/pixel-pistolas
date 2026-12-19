@@ -189,6 +189,10 @@
           if (!e.king && !e.revenge) jeer('trombone', e.x, latest, myId, 0.8);
         }
         if (e.blast && e.killer === e.victim) jeer('boo', e.x, latest, myId, 0.8);
+        // armas da zoeira
+        if (e.w === 10 && e.killer !== e.victim) banner(`${e.victim} levou uma CHINELADA!`, '#ff5fa2', false, 'chinelo' + e.victim);
+        if (e.w === 11) banner(`${e.victim} virou churrasco`, '#ff7a1a', false, 'fogo' + e.victim);
+        if (e.bl === 2) banner(`${e.victim} virou picadinho`, '#ff8a1e', false, 'serra' + e.victim);
         souls.push({ x: e.x, y: e.y, life: 1.3 });
         debris.push({ x: e.x, y: e.y - 8, z: 8, vx: (Math.random() - 0.5) * 70, vy: (Math.random() - 0.5) * 30, vz: 70, rot: 0, vr: (Math.random() - 0.5) * 20, c: e.vc });
         flashes.push({ x: e.x, y: e.y, r: 50, life: 0.25, max: 0.25, col: '255,80,80' });
@@ -464,7 +468,7 @@
     const glow = 25 + Math.sin(t * 3) * 3;
     for (const [x, y, boost, waiting] of info.latest.items || [])
       if (!waiting) aura(x, y, boost ? '#ffb044' : '#21ff9f', glow);
-    for (const [x, y, gun] of info.latest.drops || []) aura(x, y, G.GUNS[gun].color, glow);
+    for (const [x, y, gun] of info.latest.drops || []) aura(x, y, G.itemOf(gun).color, glow);
     const zone = info.latest.zone;
     if (zone && !zone[2]) aura(zone[0], zone[1], '#1aafff', glow + 18);
     for (let i = flashes.length - 1; i >= 0; i--) {
