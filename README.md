@@ -233,6 +233,30 @@ Cada partida que termina fica guardada pelo **nome** do jogador (maiúsculas nã
 - "Jogador" (sem nome) e o bot não são guardados.
 - O botão **HALL DA VERGONHA** mostra as piores marcas do servidor: mais mortes, mais vezes em último, mais prêmios do vexame, pior K/D (mínimo de 3 partidas), pior pontaria (mínimo de 100 tiros) e mais mortes na horda.
 
+### Conquistas
+
+São 17 conquistas bobas. Cada uma vale uma vez por nome e aparece num aviso dourado com trombetinha. No perfil, as ganhas ficam em dourado; passe o mouse para ver a descrição e a data. O treino com a Faísca não dá conquista.
+
+| Conquista | Como ganhar |
+|---|---|
+| PRIMEIRO SANGUE | Fazer o primeiro abate de uma partida |
+| CHINELADA DA MÃE | Abater alguém com o chinelo |
+| CHURRASQUEIRO | Abater alguém com o lança-chamas |
+| BANHO COLETIVO | Molhar 3 pessoas com uma bexiga só |
+| O TROCO | Abater quem te abateu |
+| REGICIDA | Derrubar o rei (quem lidera sozinho) |
+| TIRO NO PÉ | Morrer com a própria explosão |
+| CASTIGO DIVINO | Morrer com uma granada do céu (eventos do caos) |
+| SONECA FATAL | Ser abatido dormindo |
+| CHAPELEIRO MALUCO | Roubar o chapéu de alguém |
+| IMPARÁVEL | 5 abates seguidos sem morrer |
+| CORAL DA FIRMA | Entrar num coro de emotes |
+| QUEIJO SUÍÇO | Morrer 10 vezes numa partida |
+| PACIFISTA | Terminar uma partida sem atirar, esfaquear nem jogar granada |
+| LANTERNINHA | Terminar em último (3 ou mais jogadores, fora dos times) |
+| SOBREVIVENTE | Vencer as 10 ondas da horda |
+| VETERANO | Jogar 10 partidas |
+
 Os números ficam em `.dados/estatisticas.json` na raiz do repositório. Para zerar, apague o arquivo com o servidor parado. Se o arquivo estragar, o servidor guarda uma cópia `estatisticas.json.corrompido-<data>` e recomeça do zero.
 
 ## Problemas comuns

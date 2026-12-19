@@ -26,7 +26,6 @@
     return Object.entries(obj || {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, n);
   }
 
-  // conquistas (fase 4.2) entram por Perfil.extra, se existir
   function render(nome) {
     const eu = data?.eu;
     let html = '<h2>SEU PERFIL</h2>';
@@ -47,7 +46,16 @@
       const h = eu.horda;
       if (h?.partidas) html += `<p><i>HORDA</i> ${num(h.partidas)} ${h.partidas === 1 ? 'partida' : 'partidas'} · ${num(h.vitorias)} ${h.vitorias === 1 ? 'vitória' : 'vitórias'} · ${num(h.zumbis)} zumbis · melhor onda <b>${num(h.melhorOnda)}</b></p>`;
     }
-    if (window.Perfil?.extra) { try { html += window.Perfil.extra(eu, esc) || ''; } catch {} }
+    // conquistas: as ganhas em dourado (com a data), as outras apagadas
+    const lista = window.GAME?.CONQUISTAS || [];
+    if (nome && lista.length) {
+      const tem = eu?.conquistas || {};
+      const n = lista.filter(c => tem[c.id]).length;
+      html += `<p><i>CONQUISTAS</i> <b>${n}/${lista.length}</b></p><div class="conqs">` + lista.map(c => {
+        const quando = tem[c.id] ? new Date(tem[c.id]).toLocaleDateString('pt-BR') : '';
+        return `<span class="${quando ? 'ok' : ''}" title="${esc(c.d)}${quando ? ' • ' + quando : ''}">${esc(c.n)}</span>`;
+      }).join('') + '</div>';
+    }
     html += '<button type="button" class="secondary" id="hallBtn">HALL DA VERGONHA</button>';
     box.innerHTML = html;
     const btn = box.querySelector('#hallBtn');

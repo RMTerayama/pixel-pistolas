@@ -221,6 +221,13 @@
     if (!G) G = window.GAME;
     const myName = (findP(latest, myId) || {}).n;
     switch (e.t) {
+      case 'conquista': {                  // conquista nova: aviso só para quem ganhou
+        const def = (G.CONQUISTAS || []).find(c => c.id === e.k);
+        if (def && e.id === myId) {
+          if (toasts.length < 6) toasts.push({ def, life: TOAST, max: TOAST });
+        }
+        break;
+      }
       case 'shot': {
         flashes.push({ x: e.x, y: e.y, r: 55, life: 0.07, max: 0.07, col: '255,200,120' });
         const p = findP(latest, e.id);
@@ -677,8 +684,39 @@
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (dx || dy) ctx.fillText(s, x + dx * outline / 2, y + dy * outline / 2);
     ctx.fillStyle = c; ctx.fillText(s, x, y);
   }
+  // ---------- aviso de conquista (um por vez, embaixo, acima da barra do HUD) ----------
+  const TOAST = 3.6, toasts = [];
+  function drawToasts(ctx, dt, t) {
+    const q = toasts[0];
+    if (!q) return;
+    q.life -= dt;
+    if (q.life <= 0) { toasts.shift(); return; }
+    if (!q.played) {                     // trombetinha quando o aviso aparece: arpejo subindo + brilho
+      q.played = true;
+      [392, 523, 659, 784].forEach((f, i) => tone(f, f * 1.005, 0.11, 0.055, 'square', i * 0.08));
+      tone(1568, 2093, 0.35, 0.03, 'triangle', 0.34);
+    }
+    const age = q.max - q.life, slide = Math.min(1, age / 0.25, q.life / 0.3);
+    const w = 236, h = 34, x = Math.round(W / 2 - w / 2), y = Math.round(H - 70 - (h + 8) * slide);   // acima do "PROTEGIDO"
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, slide);
+    ctx.fillStyle = '#000'; ctx.fillRect(x + 3, y + 3, w, h);
+    ctx.fillStyle = '#1d1630'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#f1c40f'; ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y + h - 2, w, 2); ctx.fillRect(x, y, 2, h); ctx.fillRect(x + w - 2, y, 2, h);
+    // troféu pixelado
+    const tx = x + 8, ty = y + 7, gold = '#ffd84a', dark = '#b8860b';
+    ctx.fillStyle = gold; ctx.fillRect(tx + 2, ty, 12, 8); ctx.fillRect(tx, ty + 1, 2, 4); ctx.fillRect(tx + 14, ty + 1, 2, 4);
+    ctx.fillStyle = dark; ctx.fillRect(tx + 6, ty + 8, 4, 4); ctx.fillRect(tx + 3, ty + 12, 10, 3);
+    ctx.fillStyle = '#fff6c2'; ctx.fillRect(tx + 4, ty + 1, 2, 4);
+    if (Math.sin(t * 9) > 0.3) { ctx.fillStyle = '#fff'; ctx.fillRect(tx + 16, ty - 2, 1, 3); ctx.fillRect(tx + 15, ty - 1, 3, 1); }
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 7px "Courier New", monospace'; ctx.fillStyle = '#f1c40f'; ctx.fillText('CONQUISTA!', x + 30, y + 10);
+    ctx.font = 'bold 11px "Courier New", monospace'; ctx.fillStyle = '#fff'; ctx.fillText(q.def.n, x + 30, y + 21);
+    ctx.font = '7px "Courier New", monospace'; ctx.fillStyle = '#c9c2db'; ctx.fillText(q.def.d, x + 30, y + 30);
+    ctx.restore();
+  }
   function screen(ctx, dt, t, info) {
-    if (drawMatchHud(ctx, dt, t, info)) return;   // tela de resultado cobre todo o resto
+    if (drawMatchHud(ctx, dt, t, info)) { drawToasts(ctx, dt, t); return; }   // tela de resultado cobre todo o resto
     // marcador de acerto em volta da mira
     if (hitmarker > 0) {
       hitmarker -= dt;
@@ -721,6 +759,7 @@
     if (meP && !meP.al && killedBy && !info.latest.res && !(window.Killcam && Killcam.active)) text(ctx, `abatido por ${killedBy.name}`, W / 2, H / 2 + 30, killedBy.c || '#fff', 10, 2);
     drawRain(ctx, dt);
     drawWheel(ctx, dt);
+    drawToasts(ctx, dt, t);
   }
 
   // ================== PARTIDA, VOTAÇÃO E EMOTES ==================

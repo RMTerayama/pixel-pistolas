@@ -46,7 +46,7 @@ Não há dependências externas: o servidor HTTP e o WebSocket (RFC 6455) são i
 | `skins.js` | Personagens e zumbis: opções, normalização e migração do visual, desenho dos sprites com cache (mesma grade de meio pixel, contorno e animação para os dois) e editor da tela inicial. Exposto em `window.SKINS` (`draw`, `zombie`, `tone`). |
 | `painel.js` | Preferências, radar e a lista de zumbis da horda para desenhar (`Painel.enemies` devolve `{y, draw}`; o `game.js` ordena zumbis e jogadores pela altura na tela). |
 | `killcam.js` | Câmera de abate: holofote em quem te abateu, cartão (arma, vida que sobrou) e replay de 2 s com os estados guardados em `snaps`. Exposto em `window.Killcam` (`start`, `world`, `hud`, `stop`, `active`); o `game.js` chama por `kc()`, que não deixa um erro derrubar o jogo. |
-| `perfil.js` | Perfil na tela inicial (lê `/estatisticas?nome=`) e o diálogo do Hall da Vergonha. Exposto em `window.Perfil` (`load`, `render`, `hall`). |
+| `perfil.js` | Perfil na tela inicial (lê `/estatisticas?nome=`), com a lista de conquistas, e o diálogo do Hall da Vergonha. Exposto em `window.Perfil` (`load`, `render`, `hall`). |
 | `tutorial.js` | Tutorial da Faísca no treino: 8 passos (andar, tiro, faca, arremesso, pulo, dash, arma de caixa, emote) detectados pelo estado e pelos eventos. Painel no canto superior esquerdo; Enter pula. Manda `tutorial` ao servidor para acalmar a Faísca. Exposto em `window.Tutorial` (`onState`, `onEvent`, `hud`, `restart`, `active`, `step`); o `game.js` chama por `tut()`. |
 | `action.js` | Sons posicionais de ação (recarga, granada, passos, faca) via WebAudio. |
 | `temas.js` | Pintura dos mapas temáticos (Velho Oeste, Estação, Praia, Cemitério, Porto, Parque): chão, parede e cada objeto. Também o clima de cada lugar (`look`: escuridão, cor da luz e das partículas) e os pontos de luz dos objetos (`lights`), usados pela iluminação de `visuals.js`. Exposto em `Temas`; carregado antes de `ambiente.js`. |
@@ -151,6 +151,7 @@ Todas as mensagens são JSON com o campo `t`.
 | `say` | Fala livre num balão: `id, text` (a Faísca no treino; no máximo 1 a cada 2,5 s) |
 | `matchstart`, `matchend` | Nova partida (`map`, `mode`, `su` = surpresa); fim (`winner`, `wc`, `reason`) |
 | `hat` | Chapéu: `act` = `spawn` (`x, y`), `take` (`id`), `steal` (`id` roubou de `from`), `drop` (`id`, `x, y`) ou `point` (`id` ganhou +1) |
+| `conquista` | Conquista nova: `id` (jogador), `k` (id em `C.CONQUISTAS`). Só quem ganhou vê o aviso |
 | `caos` | Evento do caos `i`: `act` = `warn` (3 s antes), `go` ou `end`. Abate por granada do céu tem `killer: 'O CÉU'` |
 
 ### HTTP
@@ -274,6 +275,7 @@ No **treino** (sozinho com o bot), `practice = true`: vale sempre "todos contra 
 - **Soma (`juntar`):** números somam; `melhorSequencia`, `melhorOnda` e `ultima` guardam o maior; `desde` e as datas em `conquistas` guardam o menor.
 - **Gravação:** `flush()` relê o arquivo, soma o pendente e grava num `.tmp` renomeado por cima. Duas salas (ou dois processos) não apagam o trabalho da outra. Se falhar, o pendente fica para a próxima partida.
 - **Arquivo quebrado:** vira `estatisticas.json.corrompido-<ms>` e a contagem recomeça.
+- **Conquistas:** `C.CONQUISTAS` (`shared.js`, `{id, n, d}`; só acrescente no fim, o `id` fica gravado). O servidor desbloqueia em `unlock(p, id)`: nunca no treino nem para bots; `p.conq` (lido das estatísticas na primeira vez) impede repetir. Na hora do abate (`killAchievements`), no `splash`, no coro, no roubo do chapéu e no fim (`endAchievements`). Cada uma grava `conquistas: {id: data}` e faz `flush` no fim do passo.
 - Abates por arma: `weaponName` usa o nome da lâmina (`FACA`, `CHICOTE`...), da arma (`G.GUNS[w].name`), `GRANADA` ou `PISTOLA`.
 
 ## 8. Versões com `salas.js`
@@ -305,13 +307,14 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `partida.test.js` | Formato e conectividade de todos os mapas; bases, nascimentos por lado e itens; mapa inicial e retorno ao primeiro mapa; treino no mapa escolhido; votação com todos os outros mapas e o cartão SURPRESA; bandeira e eliminação em cada mapa |
 | `temas.test.js` | Todo mapa tem tema, nomes únicos, cada objeto tem desenho e a pintura cobre o mapa, também com parede quebrada |
 | `skins.test.js` | Eixos e limites; migração do visual antigo; normalização e sorteio |
-| `cliente.test.js` | O cliente inteiro (`public/*.js`, na ordem do `index.html`) num navegador falso (`navegador-falso.js`: DOM, canvas, áudio e WebSocket de mentira) ligado a partidas reais de cada modo, com teclas e mouse; fim de partida e voto; todos os eventos do protocolo; tecla N e "Sons de zoeira"; câmera de abate (abre ao morrer, fecha ao renascer, respeita a preferência); tutorial da Faísca (cada passo pelas teclas, Faísca calma com ele aberto, Enter pula); perfil e Hall da Vergonha na tela inicial (`abrir({ fetch })` troca a resposta do servidor). Falha se o cliente mandar qualquer `err` |
+| `cliente.test.js` | O cliente inteiro (`public/*.js`, na ordem do `index.html`) num navegador falso (`navegador-falso.js`: DOM, canvas, áudio e WebSocket de mentira) ligado a partidas reais de cada modo, com teclas e mouse; fim de partida e voto; todos os eventos do protocolo; tecla N e "Sons de zoeira"; câmera de abate (abre ao morrer, fecha ao renascer, respeita a preferência); tutorial da Faísca (cada passo pelas teclas, Faísca calma com ele aberto, Enter pula); aviso de conquista (também por cima do resultado); perfil, conquistas e Hall da Vergonha na tela inicial (`abrir({ fetch })` troca a resposta do servidor). Falha se o cliente mandar qualquer `err` |
 | `surpresa.test.js` | Cartão SURPRESA vence: outro mapa e surpresa só na próxima partida; filtros por modo; só chinelo (infinito, sem caixas); motosserra e lança-granadas para todos; gelo por cima do caos; caos dobrado |
 | `bexiga.test.js` | Bexiga sem dano empurra o alvo e deixa poça; poça escorrega e seca; quem joga encostado leva o banho; predição com `kx, ky` e poças igual ao servidor |
 | `chapeu.test.js` | Chapéu desligado por padrão e só nos modos certos; aparece em lugar aberto; pegar; +1 a cada 30 s; roubo no abate; queda ao morrer sozinho ou sair; ponto para o time; fim de partida pelos pontos e prêmio REI DO CHAPÉU |
 | `caos.test.js` | Caos desligado por padrão; ciclo aviso/evento/fim com clima só durante o evento; saco com todos os eventos; fim de partida limpa o clima; chuva de granadas em lugar aberto e abate do CÉU; gelo, mola e café no `step`; predição no gelo igual ao servidor |
 | `balanco.test.js` | Tempo para abater de cada arma que machuca e de cada lâmina, medido no servidor (faixas largas); alcance do lança-chamas; pente e usos suficientes |
 | `estatisticas.test.js` | Soma, gravação e leitura, duas instâncias no mesmo arquivo, arquivo quebrado, nomes anônimos, falha de disco, pasta `.dados`, Hall da Vergonha; partida de verdade grava vitória, abates por arma (facada), prêmio e lanterna; empate nos times; treino não grava |
+| `conquistas.test.js` | Lista sem ids repetidos; primeiro sangue, troco e regicida, soneca, imparável, chinelada, tiro no pé, coral, chapeleiro; fim de partida (queijo suíço, pacifista, lanterninha); treino não dá conquista; uma vez por nome com as estatísticas (gravada na hora, lembrada em outra sala) e veterano |
 | `zoeira.test.js` | Vingança e vingança dupla; derrubar o rei; sequência perdida; escudo no `hit`; prêmios do vexame; falas da Faísca; dorminhoco; horda sem vingança nem rei para monstros |
 
 ### Globais do cliente

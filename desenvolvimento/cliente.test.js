@@ -73,9 +73,11 @@ for (const [nome, game, extras] of [
 }
 
 test('cliente sem erros: fim de partida, resultados e voto de mapa', () => {
-  const { b, match, step } = ligar({ mode: 'ffa', mods: ['umtiro'] }, 2);
+  const { b, match, me, step } = ligar({ mode: 'ffa', mods: ['umtiro'] }, 2);
   step(30);
+  Object.assign(me, { idle: false, shots: 0, stabs: 0, throws: 0 });   // PACIFISTA: aviso por cima do resultado
   match.tick(G.MODES[0].time + 1, Date.now());   // acaba o relógio
+  assert.ok(me.conq.has('pacifista'));
   step(60, false);
   b.mouse('mousedown', { clientX: 640, clientY: 500 });
   b.mouse('mouseup', { clientX: 640, clientY: 500 });
@@ -116,6 +118,8 @@ test('cliente sem erros: todos os eventos do protocolo', () => {
   for (let i = 0; i < G.CAOS.length; i++) for (const act of ['warn', 'go', 'end']) ev.push({ t: 'caos', act, i });
   ev.push({ t: 'caos', act: 'go', i: 99 });
   for (const act of ['spawn', 'take', 'steal', 'drop', 'point']) ev.push({ t: 'hat', act, id, from: o, x, y }, { t: 'hat', act, id: o, from: id, x, y }, { t: 'hat', act, id: 999 });
+  for (const c of G.CONQUISTAS) ev.push({ t: 'conquista', id, k: c.id }, { t: 'conquista', id: o, k: c.id });
+  ev.push({ t: 'conquista', id, k: 'nao-existe' });
   ev.push({ t: 'evento-que-ainda-nao-existe', id });
   // em lotes, como chegariam de verdade
   for (let i = 0; i < ev.length; i += 25) {

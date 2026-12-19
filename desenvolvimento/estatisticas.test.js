@@ -125,8 +125,8 @@ test('fim de partida grava partida, vitória, abates por arma, prêmio e lantern
   Object.assign(a, { kills: 5, shots: 40, hits: 20, best: 4 });
   Object.assign(c, { deaths: 2 });
   match.tick(G.MODES[0].time + 1, Date.now());            // acaba pelo tempo
-  assert.equal(stats.flushes, 1);
-  const by = Object.fromEntries(stats.adds.map(([n, d]) => [n, d]));
+  assert.ok(stats.flushes >= 1);
+  const by = Object.fromEntries(stats.adds.filter(([, d]) => 'partidas' in d).map(([n, d]) => [n, d]));
   assert.deepEqual(Object.keys(by).sort(), ['Ana', 'Bia', 'Caio']);
   assert.equal(by.Ana.partidas, 1);
   assert.equal(by.Ana.vitorias, 1);
@@ -147,8 +147,9 @@ test('times: empate não dá vitória a ninguém; treino com a Faísca não grav
   times.join({ name: 'Ana' }, { id: 0 }); times.join({ name: 'Bia' }, { id: 1 });
   times.tick(1 / 60, Date.now());
   times.tick(G.modeOf('times').time + 1, Date.now());
-  assert.equal(stats.adds.length, 2);
-  assert.ok(stats.adds.every(([, d]) => d.vitorias === 0 && d.lanterna === 0));
+  const fim = stats.adds.filter(([, d]) => 'partidas' in d);
+  assert.equal(fim.length, 2);
+  assert.ok(fim.every(([, d]) => d.vitorias === 0 && d.lanterna === 0));
 
   const treino = espiao();
   const solo = createMatch(() => {}, { map: 0, mode: 'ffa' }, { stats: treino });

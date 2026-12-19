@@ -78,6 +78,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     p.kills = p.deaths = p.shots = p.hits = p.streak = p.best = p.gkills = p.kkills = p.shieldsGot = p.bonus = p.hatTime = 0;
     p.practiceKills = p.practiceDeaths = 0; p.nemeses = new Set(); p.revenges = 0;
     p.armas = {};                        // abates por arma nesta partida (estatísticas)
+    p.stabs = p.throws = 0;              // para a conquista PACIFISTA
   }
   // Prêmios do vexame: um por categoria; empate premia todos (até 3 nomes); estatística zerada não premia.
   const AWARDS = [
@@ -117,7 +118,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     return null;
   }
   const chapeu = require('./chapeu').forGame(G)({
-    emit: e => events.push(e), players, openSpot, bonus: (p, n) => rules.bonus(p, n),
+    emit: e => { events.push(e); if (e.act === 'steal') unlock(players.get(e.id), 'chapeleiro'); }, players, openSpot, bonus: (p, n) => rules.bonus(p, n),
   });
   const chapeuOn = () => !horde && rules.mods.includes('chapeu');
   function endMatch(reason) {
@@ -135,6 +136,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     const awards = awardsOf(ranked);
     match.results.awards = awards.map(({ who, ...a }) => a);
     if (stats) record(ranked, win, awards, reason);
+    else endAchievements(ranked, reason);
     bullets = []; grenades = []; caos.reset(); chapeu.reset();
     events.push({ t: 'matchend', winner: win?.n || '?', wc: win?.c || '#fff', reason });
     console.log(`# fim de partida (${reason}) - vencedor: ${win?.n}`);
@@ -142,6 +144,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
   // estatísticas por nome: cada partida que termina (o treino com a Faísca não termina, então não conta)
   function record(ranked, win, awards, reason) {
     const now = Date.now();
+    endAchievements(ranked, reason);
     ranked.forEach((p, i) => {
       const d = { partidas: 0, desde: now, ultima: now };
       if (horde) {
@@ -156,6 +159,47 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
       stats.add(p.name, d);
     });
     stats.flush();
+  }
+  // ---------- conquistas (G.CONQUISTAS): uma vez por nome, nunca no treino ----------
+  const CONQ = new Map(G.CONQUISTAS.map(c => [c.id, c]));
+  let firstBlood = false, conqDirty = false;
+  function knownAchievements(name) {
+    try { return new Set(Object.keys(stats?.get(name)?.conquistas || {})); } catch { return new Set(); }
+  }
+  function unlock(p, id) {
+    if (!p || !p.sock || bot || !CONQ.has(id)) return;
+    p.conq ||= knownAchievements(p.name);
+    if (p.conq.has(id)) return;
+    p.conq.add(id);
+    events.push({ t: 'conquista', id: p.id, k: id });
+    if (stats) { stats.add(p.name, { conquistas: { [id]: Date.now() } }); conqDirty = true; }
+  }
+  function endAchievements(ranked, reason) {
+    ranked.forEach((p, i) => {
+      if ((p.deaths || 0) >= 10) unlock(p, 'queijo');
+      if (!p.idle && !p.shots && !p.stabs && !p.throws) unlock(p, 'pacifista');
+      if (!horde && !rules.teams && ranked.length >= 3 && i === ranked.length - 1) unlock(p, 'lanterna');
+      if (horde && reason === 'victory') unlock(p, 'sobrevivente');
+      let total = 0;
+      try { total = stats?.get(p.name)?.partidas || 0; } catch {}
+      if (!horde && total + 1 >= 10) unlock(p, 'veterano');   // + esta partida (gravada logo depois)
+    });
+  }
+  function killAchievements(k, p, projectile, blast, info) {
+    if (k && k !== p && k.id > 0) {
+      if (!firstBlood) { firstBlood = true; unlock(k, 'primeiro-sangue'); }
+      const gun = !projectile.knife && G.GUNS[projectile.gun || 0]?.name;
+      if (gun === 'CHINELO') unlock(k, 'chinelada');
+      if (gun === 'LANÇA-CHAMAS') unlock(k, 'churrasco');
+      if (info.revenge) unlock(k, 'troco');
+      if (info.king) unlock(k, 'regicida');
+      if ((k.streak || 0) >= 5) unlock(k, 'imparavel');
+    }
+    if (p.id > 0) {
+      if (k === p && blast) unlock(p, 'tiro-no-pe');
+      if (!k && projectile.from === 'O CÉU') unlock(p, 'ceu');
+      if (info.slept && k && k !== p) unlock(p, 'soneca');
+    }
   }
   // nome da arma de um abate (para "abates por arma")
   function weaponName(projectile, blast) {
@@ -178,7 +222,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     G.setClima();
     zoneIndex = 0; buildPickups();
     supplies = new Supplies(); bullets = []; grenades = []; puddles = []; G.setPuddles([]);
-    ghosts.clear(); horde?.reset(); caos.reset(); chapeu.reset();
+    ghosts.clear(); horde?.reset(); caos.reset(); chapeu.reset(); firstBlood = false;
     rules = makeRules();
     rules.start();
     zone = newZone(0);
@@ -294,6 +338,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
           vx: Math.cos(p.a) * range, vy: Math.sin(p.a) * range });
         p.grenade = G.GRENADE_CD;
         p.spawnProt = 0;
+        p.throws = (p.throws || 0) + 1;
         events.push({ t: 'throw', id: p.id, x: p.x, y: p.y });
       }
       if ((p.bits & B.KNIFE) && p.knife <= 0 && rules.canMelee(p)) stab(p);
@@ -306,6 +351,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     const blade = p.blade || 0, { damage: amount, reach, arc, cd } = G.BLADES[blade];
     p.knife = cd;
     p.spawnProt = 0;
+    p.stabs = (p.stabs || 0) + 1;
     let hit = false;
     for (const o of targets()) {
       if (o === p || !o.alive || o.idle || o.jump > 0 || rules.friendly(p, o)) continue;
@@ -372,6 +418,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     events.push({ t: 'kill', killer: k?.name || projectile.from || '?', kc: k ? rules.colorOf(k) : '#fff',
       victim: p.name, vc: rules.colorOf(p), x: p.x, y: p.y, blast, knife, w, bl,
       revenge, king: king && k && k !== p ? true : undefined, lost: lost >= 3 ? lost : undefined, slept: slept || undefined });
+    killAchievements(k, p, projectile, blast, { revenge, king: king && k && k !== p, slept });
     rules.onKill(k, p, { blast, knife: !!knife });
     if (chapeuOn()) chapeu.onKill(p, k);
     return true;
@@ -420,6 +467,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     puddles.push({ x: Math.round(b.x), y: Math.round(b.y), r: S.puddle, life: S.life });
     if (puddles.length > 12) puddles.shift();
     events.push({ t: 'splash', x: Math.round(b.x), y: Math.round(b.y), owner: b.owner, ids: wet.length ? wet : undefined });
+    if (wet.filter(id => id !== b.owner).length >= 3) unlock(players.get(b.owner), 'banho');
     return false;
   }
 
@@ -478,6 +526,10 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
   }
 
   function update(dt) {
+    simulate(dt);
+    if (conqDirty) { conqDirty = false; stats?.flush(); }   // conquista no meio da partida: grava na hora
+  }
+  function simulate(dt) {
     if (!horde) updatePractice(dt);
     if (!players.size) {                 // sala vazia: a próxima turma começa uma partida do zero
       if (match.phase !== 'play' || match.time !== rules.def.time) { match.phase = 'play'; match.time = rules.def.time; match.results = null; }
@@ -689,6 +741,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     if (ids.length < 2 || now - (chorusAt.get(i) ?? -1e9) < 2500) return;
     chorusAt.set(i, now);
     events.push({ t: 'chorus', i, ids });
+    for (const id of ids) unlock(players.get(id), 'coral');
   }
 
   function leave(player) {

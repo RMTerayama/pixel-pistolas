@@ -28,6 +28,27 @@ function createGame() {
     { name: 'ESPADA LONGA', color: '#b8d4ff', damage: 70, reach: 32, arc: 1.55, cd: 0.9, anim: 0.3, uses: 14, tag: 'ESPADA' },
   ];
   C.KNIFE = C.BLADES[0];
+  // conquistas bobas (servidor desbloqueia uma vez por nome; o cliente mostra o aviso e a lista no perfil).
+  // Só acrescente no fim: o id fica gravado em .dados/estatisticas.json.
+  C.CONQUISTAS = [
+    { id: 'primeiro-sangue', n: 'PRIMEIRO SANGUE', d: 'Faça o primeiro abate de uma partida' },
+    { id: 'chinelada', n: 'CHINELADA DA MÃE', d: 'Abata alguém com o chinelo' },
+    { id: 'churrasco', n: 'CHURRASQUEIRO', d: 'Abata alguém com o lança-chamas' },
+    { id: 'banho', n: 'BANHO COLETIVO', d: 'Molhe 3 pessoas com uma bexiga só' },
+    { id: 'troco', n: 'O TROCO', d: 'Abata quem te abateu' },
+    { id: 'regicida', n: 'REGICIDA', d: 'Derrube o rei (quem lidera sozinho)' },
+    { id: 'tiro-no-pe', n: 'TIRO NO PÉ', d: 'Morra com a sua própria explosão' },
+    { id: 'ceu', n: 'CASTIGO DIVINO', d: 'Morra com uma granada do céu' },
+    { id: 'soneca', n: 'SONECA FATAL', d: 'Seja abatido dormindo' },
+    { id: 'chapeleiro', n: 'CHAPELEIRO MALUCO', d: 'Roube o chapéu de alguém' },
+    { id: 'imparavel', n: 'IMPARÁVEL', d: '5 abates seguidos sem morrer' },
+    { id: 'coral', n: 'CORAL DA FIRMA', d: 'Entre num coro de emotes' },
+    { id: 'queijo', n: 'QUEIJO SUÍÇO', d: 'Morra 10 vezes numa partida' },
+    { id: 'pacifista', n: 'PACIFISTA', d: 'Termine uma partida sem atirar, esfaquear nem jogar granada' },
+    { id: 'lanterna', n: 'LANTERNINHA', d: 'Termine em último (3 ou mais jogadores)' },
+    { id: 'sobrevivente', n: 'SOBREVIVENTE', d: 'Vença as 10 ondas da horda' },
+    { id: 'veterano', n: 'VETERANO', d: 'Jogue 10 partidas' },
+  ];
   // emotes (teclas 1–9 ou roda na tecla T). Novos emotes sempre entram no fim.
   // Os três últimos são ícones pixelados (o cliente desenha em vez do texto).
   C.EMOTES = ['GG!', 'KKKKK', 'VEM!', '♪ ♫', 'F', 'VACILOU', 'FOI MAL', 'BORA!', 'CALMA', 'CAVEIRA', 'FOGO', 'CORAÇÃO PARTIDO'];
