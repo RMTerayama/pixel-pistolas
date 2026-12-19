@@ -30,14 +30,21 @@ const Painel = (() => {
     if(!prefs.radar || !me || state.res) return;
     g.save();g.translate(me.x>480 && me.y>245 ? 6 : 514,278);
     const dot=(c,x,y,w)=>{g.fillStyle=c;g.fillRect(Math.round(x*3/16)-w/2,Math.round(y*3/16)-w/2,w,w);};
-    g.fillStyle='#080e21e8';g.fillRect(-2,-2,124,76);
+    if(window.Hud) Hud.panel(g,-2,-2,124,76,{fill:'#0b1124',accent:'#69efff',alpha:.92});
+    else {g.fillStyle='#080e21e8';g.fillRect(-2,-2,124,76);}
     g.fillStyle='#526079';
     G.MAP.forEach((line,j)=>{for(let i=0;i<40;i++) if(line[i]==='#') g.fillRect(i*3,j*3,3,3);});
+    if(window.Hud) {                              // topo das paredes iluminado (mesma luz do jogo)
+      g.fillStyle='#7889a8';
+      G.MAP.forEach((line,j)=>{for(let i=0;i<40;i++) if(line[i]==='#'&&(j===0||G.MAP[j-1][i]!=='#')) g.fillRect(i*3,j*3,3,1);});
+    }
     if(state.zone&&!state.zone[2]) dot('#69efff',...state.zone.slice(0,2),6);
     for(const [x,y] of state.md?.fl||[]) dot('#ffbc63',x,y,5);
     for(const [x,y,,,fall] of state.drops||[]) if(!fall) dot('#e5ad5d',x,y,3);
-    for(const p of state.p) if(p.al&&(p===me||state.horde||(p.tm!==undefined&&p.tm===me.tm)))
+    for(const p of state.p) if(p.al&&(p===me||state.horde||(p.tm!==undefined&&p.tm===me.tm))) {
+      if(p===me&&window.Hud) dot('rgba(255,255,255,.35)',p.x,p.y,6+2*Math.abs(Math.sin(performance.now()/260)));   // você: pulsando
       dot(p===me?'#fff':'#54f4bd',p.x,p.y,4);
+    }
     if(state.hat) dot('#f1c40f',state.hat[0],state.hat[1],5);   // chapéu (no chão ou na cabeça de alguém): todo mundo vê
     g.restore();
   }

@@ -331,6 +331,7 @@ const Cenario = (() => {
     put(ctx, bird(kind, frame, flip), x, y + 1 - lift);   // espelhado no acabamento: a luz continua vindo da esquerda
   }
 
-  return { finish, item, supply, grenadeShadow, rubble, water, drawBird, SUN, sunOf, themeOf };
+  const dust = G => RUBBLE[themeOf(G)] || RUBBLE.west;   // cores do entulho/lascas do lugar
+  return { finish, item, supply, grenadeShadow, rubble, water, drawBird, SUN, sunOf, themeOf, dust };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Cenario;

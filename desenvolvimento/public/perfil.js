@@ -8,6 +8,11 @@
   let timer = 0, data = null, pedido = 0;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = v => (Number.isFinite(v) ? v : 0);
+  // emblema HD-2D (hud.js) como imagem; vazio se não houver canvas de verdade
+  const img = (key, kind, cls = 'badge') => {
+    const src = window.Hud && Hud.badgeUrl ? Hud.badgeUrl(key, kind) : '';
+    return src ? `<img class="${cls}" alt="" src="${src}">` : '';
+  };
 
   async function load(nome) {
     const meu = ++pedido;
@@ -42,7 +47,7 @@
       const armas = favorites(eu.armas);
       if (armas.length) html += `<p><i>ARMAS</i> ${armas.map(([a, n]) => `${esc(a)} <b>${n}</b>`).join(' · ')}</p>`;
       const premios = favorites(eu.premios, 6);
-      if (premios.length) html += `<p><i>VEXAMES</i> ${premios.map(([a, n]) => `${esc(a)} <b>×${n}</b>`).join(' · ')}</p>`;
+      if (premios.length) html += `<p><i>VEXAMES</i> ${premios.map(([a, n]) => `${img(a, 'vexame')}${esc(a)} <b>×${n}</b>`).join(' · ')}</p>`;
       const h = eu.horda;
       if (h?.partidas) html += `<p><i>HORDA</i> ${num(h.partidas)} ${h.partidas === 1 ? 'partida' : 'partidas'} · ${num(h.vitorias)} ${h.vitorias === 1 ? 'vitória' : 'vitórias'} · ${num(h.zumbis)} zumbis · melhor onda <b>${num(h.melhorOnda)}</b></p>`;
     }
@@ -53,7 +58,7 @@
       const n = lista.filter(c => tem[c.id]).length;
       html += `<p><i>CONQUISTAS</i> <b>${num(n)}/${lista.length}</b></p><div class="conqs">` + lista.map(c => {
         const quando = tem[c.id] ? new Date(tem[c.id]).toLocaleDateString('pt-BR') : '';
-        return `<span class="${quando ? 'ok' : ''}" title="${esc(c.d)}${quando ? ' • ' + quando : ''}">${esc(c.n)}</span>`;
+        return `<span class="${quando ? 'ok' : ''}" title="${esc(c.d)}${quando ? ' • ' + quando : ''}">${img(c.id, quando ? 'ouro' : 'apagado', '')}${esc(c.n)}</span>`;
       }).join('') + '</div>';
     }
     html += '<button type="button" class="secondary" id="hallBtn">HALL DA VERGONHA</button>';
@@ -66,7 +71,7 @@
     const list = $('hallList');
     if (!dlg || !list) return;
     const cats = data?.vergonha || [];
-    list.innerHTML = cats.length ? cats.map(c => `<section><h3>${esc(c.t)}</h3><ol>${c.top.map(r =>
+    list.innerHTML = cats.length ? cats.map(c => `<section><h3>${img(c.t, 'vexame')}${esc(c.t)}</h3><ol>${c.top.map(r =>
       `<li><b>${esc(r.n)}</b> <span>${esc(r.d)}</span></li>`).join('')}</ol></section>`).join('')
       : '<p>Ninguém passou vergonha ainda. Jogue umas partidas (o treino não conta).</p>';
     if (!dlg.open) dlg.showModal?.();

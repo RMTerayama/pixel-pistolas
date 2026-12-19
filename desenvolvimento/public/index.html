@@ -113,6 +113,43 @@
   .conqs { display:flex; flex-wrap:wrap; gap:3px; }
   .conqs span { font-size:9px; padding:2px 5px; background:#141a30; color:#4f5d7a; border:1px solid #232c47; cursor:help; }
   .conqs span.ok { color:#1a1408; background:#f1c40f; border-color:#ffe18b; font-weight:bold; }
+  /* ===== HD-2D (Etapa 3): mapa do jogo ao fundo, molduras de pixel art com luz em cima/esquerda,
+     contorno escuro harmonizado (nunca preto puro), botões em três tons e armas desenhadas ===== */
+  #login { background: radial-gradient(ellipse at 50% 40%, #0d0b1640 0, #0a081299 60%, #060410e6 100%); }
+  #homebg { position:fixed; inset:-4%; width:108%; height:108%; object-fit:cover; image-rendering:pixelated; z-index:0;
+    filter:brightness(.42) saturate(.85) contrast(1.05); animation:homepan 60s ease-in-out infinite alternate; pointer-events:none; }
+  @keyframes homepan { from { transform:translate(-1.5%,-1%) scale(1.02); } to { transform:translate(1.5%,1%) scale(1.06); } }
+  @media (prefers-reduced-motion: reduce) { #homebg { animation:none; } }
+  #form { position:relative; z-index:1; background:#151124;
+    box-shadow: 0 0 0 2px #0a0712, inset 0 3px 0 #2c2440, inset 3px 0 0 #221c33, inset 0 -3px 0 #0f0b1a, inset -3px 0 0 #110d1d,
+      0 -6px 0 -2px #69fbd0, 8px 10px 0 #05030ab3; image-rendering:pixelated; }
+  h1 { color:#ffe18b; text-shadow: 0 -1px #fff6c8, 0 2px #c86a2c, 0 4px #7a2f28, 2px 4px #7a2f28, -2px 4px #7a2f28, 3px 7px #0a0712; letter-spacing:3px; }
+  #form .arsenal, #perfil { background:#0f0c1b; box-shadow: 0 0 0 2px #0a0712, inset 0 2px 0 #241d36, inset 0 -2px 0 #08060f; }
+  #form .arsenal { border-top:0; box-shadow: 0 0 0 2px #0a0712, inset 0 3px 0 #b7955a, inset 0 4px 0 #5a4a2a, inset 0 -2px 0 #08060f; padding-top:14px; }
+  #perfil { border-top:0; box-shadow: 0 0 0 2px #0a0712, inset 0 3px 0 #67f1c7, inset 0 4px 0 #24564a, inset 0 -2px 0 #08060f; padding-top:12px; }
+  .arsenal p { display:flex; align-items:center; gap:6px; }
+  .arsenal img.wpn { width:48px; height:20px; image-rendering:pixelated; flex:none; object-fit:contain; object-position:center; }
+  .arsenal p strong { min-width:118px; }
+  #name, dialog input, dialog select { background:#0b0916; border:2px solid #0a0712; box-shadow: inset 0 2px 0 #05040a, 0 0 0 1px #3c3456; }
+  #name:focus, dialog input:focus, dialog select:focus { border-color:#0a0712; box-shadow: inset 0 2px 0 #05040a, 0 0 0 2px #67f1c7; }
+  button[type=submit], .room-actions button, dialog button { background:#5fe3bb; color:#0c1a16; border:0;
+    box-shadow: 0 0 0 2px #0a0712, inset 0 2px 0 #c8fff0, inset 0 -4px 0 #2a9a7e, 0 4px 0 2px #0a0712; }
+  button[type=submit]:hover, .room-actions button:hover, dialog button:hover { background:#86f5d2; }
+  button[type=submit]:active, .room-actions button:active, dialog button:active { transform:translateY(3px);
+    box-shadow: 0 0 0 2px #0a0712, inset 0 2px 0 #2a9a7e, 0 1px 0 2px #0a0712; }
+  button.secondary { color:#cfe9ff; background:#2a3f5c; border:0;
+    box-shadow: 0 0 0 2px #0a0712, inset 0 2px 0 #5a7ea6, inset 0 -3px 0 #18263a, 0 3px 0 2px #0a0712; }
+  button.secondary:hover { background:#365273; }
+  .sound button { box-shadow: 0 0 0 1px #0a0712, inset 0 1px 0 #5a7ea6, inset 0 -2px 0 #18263a; border:0; }
+  dialog { background:#151124; border:0; box-shadow: 0 0 0 2px #0a0712, inset 0 3px 0 #2c2440, inset 0 -3px 0 #0f0b1a, 0 -6px 0 -2px #69fbd0, 8px 10px 0 #05030ab3; }
+  .ctrl b { background:#221b35; color:#f0e8ff; border:0; box-shadow: 0 0 0 1px #0a0712, inset 0 1px 0 #4a3f66, inset 0 -2px 0 #120d1f; padding:1px 6px; }
+  .pgrid span { background:#1a1530; box-shadow: 0 0 0 1px #0a0712, inset 0 1px 0 #2f2748; }
+  .conqs { gap:5px; }
+  .conqs span { display:inline-flex; align-items:center; gap:4px; background:#1a1530; color:#6d6888; border:0; box-shadow: 0 0 0 1px #0a0712, inset 0 1px 0 #2a2340; padding:2px 6px 2px 2px; }
+  .conqs span.ok { color:#1a1408; background:#f1c40f; box-shadow: 0 0 0 1px #0a0712, inset 0 1px 0 #fff1a8, inset 0 -2px 0 #b8860b; }
+  .conqs img, #perfil img.badge, #vergonha img.badge { width:28px; height:28px; image-rendering:pixelated; flex:none; vertical-align:middle; }
+  #perfil img.badge { width:20px; height:20px; margin-right:2px; }
+  #vergonha h3 { display:flex; align-items:center; gap:6px; }
 </style>
 </head>
 <body>
@@ -250,6 +287,9 @@
 <script src="temas.js"></script>
 <script src="ambiente.js"></script>
 <script src="cenario.js"></script>
+<script src="arsenal.js"></script>
+<script src="impacto.js"></script>
+<script src="hud.js"></script>
 <script src="painel.js"></script>
 <script src="visuals.js"></script>
 <script src="skins.js"></script>

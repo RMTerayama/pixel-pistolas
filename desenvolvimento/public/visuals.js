@@ -733,14 +733,19 @@
     const w = 236, h = 34, x = Math.round(W / 2 - w / 2), y = Math.round(H - 70 - (h + 8) * slide);   // acima do "PROTEGIDO"
     ctx.save();
     ctx.globalAlpha = Math.max(0, slide);
-    ctx.fillStyle = '#000'; ctx.fillRect(x + 3, y + 3, w, h);
-    ctx.fillStyle = '#1d1630'; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = '#f1c40f'; ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y + h - 2, w, 2); ctx.fillRect(x, y, 2, h); ctx.fillRect(x + w - 2, y, 2, h);
-    // troféu pixelado
-    const tx = x + 8, ty = y + 7, gold = '#ffd84a', dark = '#b8860b';
-    ctx.fillStyle = gold; ctx.fillRect(tx + 2, ty, 12, 8); ctx.fillRect(tx, ty + 1, 2, 4); ctx.fillRect(tx + 14, ty + 1, 2, 4);
-    ctx.fillStyle = dark; ctx.fillRect(tx + 6, ty + 8, 4, 4); ctx.fillRect(tx + 3, ty + 12, 10, 3);
-    ctx.fillStyle = '#fff6c2'; ctx.fillRect(tx + 4, ty + 1, 2, 4);
+    const tx = x + 8, ty = y + 7;
+    if (window.Hud) {                    // HD-2D: moldura com faixa dourada e o emblema da conquista
+      Hud.panel(ctx, x, y, w, h, { accent: '#f1c40f', fill: '#1d1630', alpha: 1 });
+      Hud.drawBadge(ctx, q.def.id, 'ouro', x + 15, y + h / 2, 1);
+    } else {
+      ctx.fillStyle = '#000'; ctx.fillRect(x + 3, y + 3, w, h);
+      ctx.fillStyle = '#1d1630'; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#f1c40f'; ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y + h - 2, w, 2); ctx.fillRect(x, y, 2, h); ctx.fillRect(x + w - 2, y, 2, h);
+      const gold = '#ffd84a', dark = '#b8860b';    // troféu pixelado
+      ctx.fillStyle = gold; ctx.fillRect(tx + 2, ty, 12, 8); ctx.fillRect(tx, ty + 1, 2, 4); ctx.fillRect(tx + 14, ty + 1, 2, 4);
+      ctx.fillStyle = dark; ctx.fillRect(tx + 6, ty + 8, 4, 4); ctx.fillRect(tx + 3, ty + 12, 10, 3);
+      ctx.fillStyle = '#fff6c2'; ctx.fillRect(tx + 4, ty + 1, 2, 4);
+    }
     if (Math.sin(t * 9) > 0.3) { ctx.fillStyle = '#fff'; ctx.fillRect(tx + 16, ty - 2, 1, 3); ctx.fillRect(tx + 15, ty - 1, 3, 1); }
     ctx.textAlign = 'left';
     ctx.font = 'bold 7px "Courier New", monospace'; ctx.fillStyle = '#f1c40f'; ctx.fillText('CONQUISTA!', x + 30, y + 10);
@@ -931,15 +936,18 @@
     }
     ctx.font = 'bold 8px "Courier New", monospace';
     const w = Math.ceil(ctx.measureText(label).width) + 14;
-    ctx.fillStyle = 'rgba(13,11,20,.78)'; ctx.fillRect(W / 2 - w / 2, 18, w, 13);
-    ctx.fillStyle = phase === 1 ? '#9a93ad' : time <= 30 ? '#ff5a5a' : '#f1c40f'; ctx.fillRect(W / 2 - w / 2, 30, w, 1);
+    const lineCol = phase === 1 ? '#9a93ad' : time <= 30 ? '#ff5a5a' : '#f1c40f';
+    if (window.Hud) Hud.panel(ctx, W / 2 - w / 2, 18, w, 13, { alpha: 0.86 });
+    else { ctx.fillStyle = 'rgba(13,11,20,.78)'; ctx.fillRect(W / 2 - w / 2, 18, w, 13); }
+    ctx.fillStyle = lineCol; ctx.fillRect(W / 2 - w / 2, 30, w, 1);
     text(ctx, label, W / 2, 27, phase === 1 ? '#c9c2db' : time <= 30 && !round ? '#ff8a8a' : '#fff', 8, 1);
     // placar dos times embaixo do painel
     if (phase === 0 && md.ts) {
       const T = G2.TEAMS, bw = 74, y = 33;
       for (const team of [0, 1]) {
         const x = team ? W / 2 + 2 : W / 2 - bw - 2;
-        ctx.fillStyle = 'rgba(13,11,20,.82)'; ctx.fillRect(x, y, bw, 14);
+        if (window.Hud) Hud.panel(ctx, x, y, bw, 14, { alpha: 0.88 });
+        else { ctx.fillStyle = 'rgba(13,11,20,.82)'; ctx.fillRect(x, y, bw, 14); }
         ctx.fillStyle = T[team].color; ctx.fillRect(team ? x : x + bw - 3, y, 3, 14);
         ctx.fillStyle = T[team].color + '55'; ctx.fillRect(x, y + 12, Math.round(bw * Math.min(1, md.ts[team] / limit)), 2);
         text(ctx, `${team ? '' : T[0].name + ' '}${md.ts[team]}${team ? ' ' + T[1].name : ''}`, x + bw / 2, y + 10, T[team].color, 8, 1);
@@ -950,7 +958,8 @@
     const pill = (label, color, frac = 1, show = true) => {
       ctx.font = 'bold 8px "Courier New", monospace';
       const cw = Math.ceil(ctx.measureText(label).width) + 12;
-      ctx.fillStyle = 'rgba(13,11,20,.8)'; ctx.fillRect(W / 2 - cw / 2, pillY, cw, 12);
+      if (window.Hud) Hud.panel(ctx, W / 2 - cw / 2, pillY, cw, 12, { alpha: 0.86 });
+      else { ctx.fillStyle = 'rgba(13,11,20,.8)'; ctx.fillRect(W / 2 - cw / 2, pillY, cw, 12); }
       ctx.fillStyle = color; ctx.fillRect(W / 2 - cw / 2, pillY + 11, Math.round(cw * frac), 1);
       if (show) text(ctx, label, W / 2, pillY + 9, color, 8, 1);
       pillY += 15;
@@ -1046,13 +1055,15 @@
       const fit = Math.floor((240 - top - 14) / 12);
       const pages = Math.ceil(awards.length / fit), page = Math.floor(t / 3) % pages;
       const shown = awards.slice(page * fit, page * fit + fit);
-      ctx.fillStyle = 'rgba(31,26,46,.9)'; ctx.fillRect(tx - 6, top, 336, 16 + shown.length * 12);
+      if (window.Hud) Hud.panel(ctx, tx - 6, top, 336, 16 + shown.length * 12, { accent: '#ff9a3c', fill: '#1f1a2e' });
+      else { ctx.fillStyle = 'rgba(31,26,46,.9)'; ctx.fillRect(tx - 6, top, 336, 16 + shown.length * 12); }
       ctx.font = 'bold 7px "Courier New", monospace'; ctx.textAlign = 'left'; ctx.fillStyle = '#ff9a3c';
       ctx.fillText('PRÊMIOS DO VEXAME' + (pages > 1 ? `  ${page + 1}/${pages}` : ''), tx, top + 10);
       shown.forEach((a, k) => {
         const y = top + 22 + k * 12;
         ctx.font = 'bold 8px "Courier New", monospace'; ctx.textAlign = 'left';
-        ctx.fillStyle = '#ffe18b'; ctx.fillText(a.t, tx, y);
+        if (window.Hud) Hud.drawBadge(ctx, a.t, 'vexame', tx + 4, y - 3, 2 / 3);
+        ctx.fillStyle = '#ffe18b'; ctx.fillText(a.t, tx + (window.Hud ? 11 : 0), y);
         ctx.fillStyle = a.c || '#fff'; ctx.fillText(a.n, tx + 124, y);
         ctx.textAlign = 'right'; ctx.fillStyle = '#9a93ad'; ctx.fillText(a.d, tx + 326, y);
       });
@@ -1156,6 +1167,12 @@
     ctx.save();
     ctx.globalAlpha = 0.78 * grow; ctx.fillStyle = '#0d0a14';
     ctx.beginPath(); ctx.arc(wheel.cx, wheel.cy, R + 20, 0, Math.PI * 2); ctx.fill();
+    // aro HD-2D: contorno escuro, luz em cima à esquerda e anel interno
+    ctx.globalAlpha = grow; ctx.lineWidth = 1;
+    ctx.strokeStyle = '#0a0712'; ctx.beginPath(); ctx.arc(wheel.cx, wheel.cy, R + 20.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,236,200,.35)'; ctx.beginPath(); ctx.arc(wheel.cx, wheel.cy, R + 19.3, Math.PI * 0.95, Math.PI * 1.75); ctx.stroke();
+    ctx.strokeStyle = 'rgba(46,34,78,.9)'; ctx.beginPath(); ctx.arc(wheel.cx, wheel.cy, R + 19.3, -Math.PI * 0.05, Math.PI * 0.75); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.beginPath(); ctx.arc(wheel.cx, wheel.cy, 14, 0, Math.PI * 2); ctx.stroke();
     ctx.globalAlpha = 1;
     // fatia escolhida
     if (sel >= 0) {
@@ -1168,8 +1185,11 @@
       const a = i * Math.PI * 2 / n - Math.PI / 2, x = Math.round(wheel.cx + Math.cos(a) * R), y = Math.round(wheel.cy + Math.sin(a) * R);
       const e = emoteOf(i), on = i === sel, is = on ? 3 : 2;   // escala dos ícones
       const w = emoteW(ctx, e, is) + (on ? 12 : 8), h = e.icon ? 9 * is + 4 : on ? 15 : 12;
-      ctx.fillStyle = on ? e.col : '#120e1a'; ctx.fillRect(x - w / 2 - 1, y - h / 2 - 1, w + 2, h + 2);
-      ctx.fillStyle = on ? '#f4efe4' : '#262033'; ctx.fillRect(x - w / 2, y - h / 2, w, h);
+      if (window.Hud) Hud.panel(ctx, Math.round(x - w / 2), Math.round(y - h / 2), w, h, { accent: on ? e.col : null, fill: on ? '#f4efe4' : '#262033', alpha: 1 });
+      else {
+        ctx.fillStyle = on ? e.col : '#120e1a'; ctx.fillRect(x - w / 2 - 1, y - h / 2 - 1, w + 2, h + 2);
+        ctx.fillStyle = on ? '#f4efe4' : '#262033'; ctx.fillRect(x - w / 2, y - h / 2, w, h);
+      }
       if (e.icon) drawIcon(ctx, e.icon, x, y, is);
       else { ctx.fillStyle = on ? (e.col === '#f1c40f' ? '#b08a00' : e.col) : e.col; ctx.fillText(e.text, x, y + 3); }
       ctx.fillStyle = '#6f6886'; ctx.font = '7px "Courier New", monospace';

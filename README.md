@@ -215,6 +215,8 @@ Nos modos com times, o personagem ganha uma faixa na cor do time no ombro, sem p
 
 O visual segue o estilo **HD-2D** (pixel art moderna): bonecos *chibi* com cabeça grande, contorno escuro colorido, luz vinda de cima e da esquerda com luz de contorno e uma sombra oval no chão que encolhe no pulo. O corpo anima ao respirar, andar, pular (subindo e caindo), no dash (com rastro), olha para onde a mira aponta e faz pose em alguns emotes (GG, risada, dancinha, mão no rosto). Os zumbis da horda seguem o mesmo estilo, com olhos que brilham.
 
+As armas também são HD-2D: cada uma das 14 armas, a faca, as lâminas da caixa e a granada têm desenho próprio, com a peça principal na cor da arma (a mesma do HUD e da caixa). Tiros na parede soltam faíscas, lascas e fumaça; o escudo segurando um golpe mostra um **TONG!**, a chinelada um **PLAFT!**, e as explosões deixam fumaça escura subindo. O HUD da partida tem molduras de pixel art com ícones (vida com rastro do dano, escudo, munição, granada, dash, pulo, sinal), o desenho da arma na mão, o feed de abates com o desenho da arma usada, minimapa e roda de emotes no mesmo estilo. Cada conquista e cada prêmio do vexame tem um emblema próprio (no aviso da partida, na tela de resultado, no perfil e no Hall da Vergonha), e a tela inicial mostra um mapa do jogo ao fundo e as armas desenhadas na lista de suprimentos.
+
 ## Zoeira
 
 - **VINGANÇA!**: quando você abate quem te matou. Se acertar as contas com dois de uma vez, vira **VINGANÇA DUPLA!**.

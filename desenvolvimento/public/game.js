@@ -201,6 +201,11 @@ function syncWalls(rows) {
     mapDirtyCells.add(id);
     const x = (id % G.MAP_W + 0.5) * TILE, y = (Math.floor(id / G.MAP_W) + 0.5) * TILE;
     for (let i = 0; i < 10; i++) particles.push(part(x, y, broken ? '#b39ac8' : '#ffe5aa', broken ? 130 : 45));
+    if (window.Impacto) {                // parede abrindo: lascas na cor do lugar e poeira; voltando: poeira fina
+      const cols = typeof Cenario !== 'undefined' ? Cenario.dust(G) : undefined;
+      if (broken) { Impacto.chips(x, y, { n: 10, cols, speed: 70, up: 60 }); Impacto.smoke(x, y, { n: 5, size: 3.2, col: '150,138,150', spread: 6 }); }
+      else Impacto.smoke(x, y + 4, { n: 3, size: 2.2, col: '200,190,170', rise: 6 });
+    }
   }
   for (const id of openings.keys()) if (!next.has(id)) change(id, false);
   for (const id of next.keys()) if (!openings.has(id)) change(id, true);
@@ -243,19 +248,20 @@ function onState(m) {
   tut('onState', m, myId);
   for (const e of m.e) {
     // partida nova no mesmo mapa (fim do treino): limpa sangue, marcas, partículas e o feed de abates
-    if (e.t === 'matchstart') { particles.length = effects.length = flashes.length = 0; feed.length = 0; poseMem.clear(); fx('mapChanged'); }
+    if (e.t === 'matchstart') { if (window.Impacto) Impacto.clear(); particles.length = effects.length = flashes.length = 0; feed.length = 0; poseMem.clear(); fx('mapChanged'); }
     fx('onEvent', e, myId, latest);
     tut('onEvent', e, myId);
     if (e.t === 'shot') {
       recoil.set(e.id,performance.now());
       flashes.push({ x: e.x, y: e.y, life: 0.06 });
+      if (window.Impacto && !Painel.prefs.lightFx) Impacto.smoke(e.x, e.y, { n: 1, size: 1.1, rise: 8, life: 0.45, spread: 1, col: '190,184,200' });
       sfxShot(e.id === myId ? 1 : 0.45, e.gun);
     } else if (e.t === 'incoming') {
       tone(420, 800, 0.23, 0.06, 'triangle');
     } else if (e.t === 'land' || e.t === 'equip') {
       const gun = G.itemOf(e.gun);
       for (let i = 0; i < 16; i++) particles.push(part(e.x, e.y, gun.color, 95));
-      if (e.t === 'land') noise(0.19, 0.28, 650);
+      if (e.t === 'land') { noise(0.19, 0.28, 650); if (window.Impacto) Impacto.smoke(e.x, e.y + 5, { n: 6, size: 2.6, rise: 4, spread: 8, col: '196,180,150' }); }
       else {
         effects.push({ ...e, label: gun.name, color: gun.color, life: 0.85 });
         if (e.id === myId) tone(440, 990, 0.16, 0.09);
@@ -291,6 +297,12 @@ function onState(m) {
       effects.push({ ...e, life: 0.28 });
       noise(0.5, 0.65, 1300); tone(130, 32, 0.36, 0.24, 'triangle');
       for (let i = 0; i < 48; i++) particles.push(part(e.x, e.y, i % 2 ? '#ff7832' : '#fff490', 260));
+      if (window.Impacto) {                // explosão: fumaça escura subindo, faíscas e lascas do chão
+        Impacto.smoke(e.x, e.y, { n: 10, size: 5, rise: 14, life: 1.3, spread: 12, col: '62,54,62', dark: 1 });
+        Impacto.smoke(e.x, e.y, { n: 4, size: 3.5, rise: 20, life: 0.5, spread: 6, col: '255,150,60' });
+        Impacto.spark(e.x, e.y, { n: 16, speed: 170, col: '255,170,70', life: 0.4 });
+        Impacto.chips(e.x, e.y, { n: 10, cols: typeof Cenario !== 'undefined' ? Cenario.dust(G) : undefined, speed: 90, up: 80 });
+      }
     } else if (e.t === 'pickup') {
       const color = e.boost ? '#ffcd50' : '#62fdb1';
       effects.push({ ...e, color, label: e.boost ? 'TIRO RÁPIDO' : '+' + e.amount, life: 0.85 });
@@ -298,6 +310,11 @@ function onState(m) {
       if (e.id === myId) tone(450, 1300, 0.25, 0.12, 'triangle');
     } else if (e.t === 'spark') {
       for (let i = 0; i < 5; i++) particles.push(part(e.x, e.y, e.slap ? '#ff9cc8' : '#f9d76b', 40));
+      if (window.Impacto && !e.slap) {     // bala na parede: faíscas, lasquinhas e um fio de fumaça
+        Impacto.spark(e.x, e.y, { n: 5, speed: 85 });
+        Impacto.chips(e.x, e.y, { n: 2, cols: typeof Cenario !== 'undefined' ? Cenario.dust(G) : undefined, speed: 35, up: 30 });
+        Impacto.smoke(e.x, e.y, { n: 1, size: 1.4, rise: 9, life: 0.55, spread: 1 });
+      }
       const self = meLatest();
       if (e.slap && self) actionSound(AudioJogo.context, 'tlec', (e.x - self.x) / 90, Math.max(0, 0.9 - Math.hypot(e.x - self.x, e.y - self.y) / 260));
     } else if (e.t === 'splash') {         // bexiga estourou
@@ -313,7 +330,8 @@ function onState(m) {
       for (let i = 0; i < 8; i++) particles.push(part(e.x, e.y, e.w === 11 ? (i % 2 ? '#ff7a1a' : '#ffd84a') : '#c0392b', 60));
       if (e.w === 10) {                     // chinelada
         const self = meLatest();
-        effects.push({ ...e, label: 'PLAFT!', color: '#ff5fa2', life: 0.7 });
+        if (window.Impacto) Impacto.word(e.x, e.y, 'PLAFT!', '#ff5fa2');
+        else effects.push({ ...e, label: 'PLAFT!', color: '#ff5fa2', life: 0.7 });
         if (self) actionSound(AudioJogo.context, 'plaft', (e.x - self.x) / 90, e.id === myId || e.owner === myId ? 1 : Math.max(0, 0.8 - Math.hypot(e.x - self.x, e.y - self.y) / 220));
       }
       if (e.knife && e.bl === 2) {          // motosserra: o motor já faz o barulho; só respinga
@@ -321,6 +339,7 @@ function onState(m) {
       } else if (e.knife) {
         const self = meLatest(), near = e.id === myId || e.owner === myId;
         for (let i = 0; i < 10; i++) particles.push(part(e.x, e.y, i % 3 ? '#e0283c' : '#fff', 110));
+        if (window.Impacto) Impacto.spark(e.x, e.y, { n: 4, speed: 70, col: '235,245,255' });
         if (self) actionSound(AudioJogo.context, 'stab', near ? 0 : (e.x - self.x) / 90,
           near ? 1 : Math.max(0, 0.8 - Math.hypot(e.x - self.x, e.y - self.y) / 200));
         if (e.owner === myId) shake = Math.max(shake, 2);
@@ -328,6 +347,7 @@ function onState(m) {
       if (e.sh) {                          // escudo segurou: TONG!
         const self = meLatest();
         for (let i = 0; i < 6; i++) particles.push(part(e.x, e.y, i % 2 ? '#9df6ff' : '#fff', 90));
+        if (window.Impacto) { Impacto.word(e.x, e.y, 'TONG!', '#9df6ff'); Impacto.spark(e.x, e.y, { n: 8, speed: 110, col: '157,246,255' }); }
         if (self) actionSound(AudioJogo.context, 'tong', (e.x - self.x) / 90, e.id === myId || e.owner === myId ? 0.9 : Math.max(0, 0.6 - Math.hypot(e.x - self.x, e.y - self.y) / 250));
       }
       if (e.id === myId) { shake = 4; sfxHit(); }
@@ -736,7 +756,9 @@ function drawPlayer(p, t) {
     ctx.fillStyle = shade(p.c || '#888888', 0.8); ctx.fillRect(0, -1, 3, 2);
     ctx.fillStyle = hand; ctx.fillRect(3, -1, 3, 2);
   }
-  if (p.kf) {
+  if (window.Arsenal) {                  // arma/faca HD-2D (arsenal.js); a luz continua vindo de cima com a mira para a esquerda
+    if (p.kf) Arsenal.blade(ctx, 'faca', 5, flip); else Arsenal.hand(ctx, p.gun || 0, flip);
+  } else if (p.kf) {
     ctx.fillStyle = '#281d1c'; ctx.fillRect(5, -2, 4, 4);
     ctx.fillStyle = '#805539'; ctx.fillRect(5, -1, 3, 2);
     ctx.fillStyle = '#555865'; ctx.fillRect(8, -3, 1, 5);
@@ -790,9 +812,11 @@ function drawTag(p, px, py, isMe) {
   ctx.font = 'bold 8px "Courier New", monospace'; ctx.textAlign = 'center';
   ctx.fillStyle = '#000'; ctx.fillText(p.n, px + 1, py - 15);
   ctx.fillStyle = isMe ? '#f1c40f' : teamColor(p) || '#fff'; ctx.fillText(p.n, px, py - 16);
-  ctx.fillStyle = '#000'; ctx.fillRect(px - 8, py - 13, 16, 3);
   const hpf = p.hp / (mode().hp || G.MAX_HP);       // fração: com "vida baixa" (50) cheio continua verde
-  ctx.fillStyle = hpf > 0.5 ? '#2ecc71' : hpf > 0.25 ? '#f1c40f' : '#e74c3c';
+  const hpc = hpf > 0.5 ? '#2ecc71' : hpf > 0.25 ? '#f1c40f' : '#e74c3c';
+  if (window.Hud) { Hud.bar(ctx, px - 8, py - 13, 16, 2 + 2 / 3, hpf, hpc); return; }
+  ctx.fillStyle = '#000'; ctx.fillRect(px - 8, py - 13, 16, 3);
+  ctx.fillStyle = hpc;
   ctx.fillRect(px - 7, py - 12, Math.ceil(14 * hpf), 1);
 }
 // Bandeira com tecido ondulando; (x, y) é o pé do mastro.
@@ -843,7 +867,8 @@ function drawSlash(px, py, a, s, p) {
     }
     ctx.save(); ctx.translate(px, py); ctx.rotate(a);
     ctx.fillStyle = skin; ctx.fillRect(3, -1, 3, 2);
-    ctx.fillStyle = '#5a3a22'; ctx.fillRect(5, -1, 4, 2);
+    if (window.Arsenal) Arsenal.blade(ctx, 'chicote', 4);
+    else { ctx.fillStyle = '#5a3a22'; ctx.fillRect(5, -1, 4, 2); }
     ctx.restore();
     return;
   }
@@ -874,6 +899,7 @@ function drawSlash(px, py, a, s, p) {
   ctx.save(); ctx.translate(px, py); ctx.rotate(swing);
   ctx.fillStyle = skin; ctx.fillRect(3, -1, 3, 2);
   if (sword) drawSword(5);
+  else if (window.Arsenal) Arsenal.blade(ctx, 'faca', 6);
   else {
     ctx.fillStyle = '#5a3a22'; ctx.fillRect(6, -1, 3, 2);         // cabo
     ctx.fillStyle = '#2b2b33'; ctx.fillRect(9, -2, 1, 4);         // guarda
@@ -885,6 +911,7 @@ function drawSlash(px, py, a, s, p) {
 }
 // espada longa deitada no eixo x a partir de x0 (cabo, guarda dourada, lâmina comprida)
 function drawSword(x0) {
+  if (window.Arsenal) return Arsenal.blade(ctx, 'espada', x0);
   ctx.fillStyle = '#3b2a4a'; ctx.fillRect(x0, -1, 4, 2);
   ctx.fillStyle = '#e6b84a'; ctx.fillRect(x0 + 4, -3, 2, 6);
   ctx.fillStyle = '#7f93b3'; ctx.fillRect(x0 + 6, -1, 22, 3);
@@ -893,6 +920,7 @@ function drawSword(x0) {
 }
 // motosserra deitada no eixo x a partir de x0 (motor laranja, sabre com corrente correndo)
 function drawSaw(x0) {
+  if (window.Arsenal) return Arsenal.blade(ctx, 'serra', x0);
   ctx.fillStyle = '#2a1a0c'; ctx.fillRect(x0, -3, 8, 6);
   ctx.fillStyle = '#ff8a1e'; ctx.fillRect(x0 + 1, -2, 6, 4);
   ctx.fillStyle = '#ffd08a'; ctx.fillRect(x0 + 1, -2, 6, 1);
@@ -982,6 +1010,7 @@ function frame(now) {
     ctx.fillStyle = q.c; ctx.fillRect(Math.round(q.x), Math.round(q.y), 1, 1);
     if (q.life <= 0) particles.splice(i, 1);
   }
+  if (window.Impacto) Impacto.draw(ctx, dt, Painel.prefs.lightFx);
   fx('over', ctx, dt, t, info);
   kc('world', ctx, dt, view, meLatest());
   drawThreats(dt);
@@ -1064,7 +1093,7 @@ function drawDrops(t) {
     ctx.save();
     ctx.translate(x, y);
     const hd = typeof Cenario !== 'undefined' && !used;
-    if (!hd) { ctx.fillStyle = '#0a071899'; ctx.fillRect(-10, 4, 20, 4); }
+    if (!hd && !(used && window.Arsenal)) { ctx.fillStyle = '#0a071899'; ctx.fillRect(-10, 4, 20, 4); }
     ctx.strokeStyle = gun.color;
     ctx.beginPath(); ctx.arc(0, 0, fall ? 15 + 2 * Math.sin(t * 9) : 12, 0, Math.PI * 2);
     ctx.setLineDash([4, 4]); ctx.lineDashOffset = t * 10; ctx.stroke(); ctx.setLineDash([]);
@@ -1082,7 +1111,10 @@ function drawDrops(t) {
       ctx.fillRect(-14, -21, 28, 6); ctx.fillRect(-11, -24, 22, 4); ctx.fillRect(-6, -26, 12, 3);
       ctx.fillStyle = '#fff5d8'; ctx.fillRect(-4, -25, 8, 10);
     }
-    if (!hd && (life > 3 || Math.sin(t * 15) > 0)) {
+    if (used && window.Arsenal && (life > 3 || Math.sin(t * 15) > 0)) {
+      const aid = id < 0 ? ['faca', 'chicote', 'serra0', 'espada'][-id] || 'faca' : id;
+      Arsenal.ground(ctx, aid, 0, 0, t);
+    } else if (!hd && (life > 3 || Math.sin(t * 15) > 0)) {
       ctx.fillStyle = '#130e23'; ctx.fillRect(-9, -7, 18, 14);
       ctx.fillStyle = gun.color;
       if (used) {
@@ -1174,9 +1206,12 @@ function drawItems(t) {
       ctx.strokeStyle = Math.floor(total * 8) % 2 ? '#ff7a3d' : '#ff493d'; ctx.setLineDash([2, 5]); ctx.stroke(); ctx.setLineDash([]);
       if (typeof Cenario !== 'undefined') Cenario.grenadeShadow(ctx, 0, -4, h * 0.25);
       else { ctx.fillStyle = `rgba(0,0,0,${0.15 + 0.3 * k})`; ctx.fillRect(-2 - Math.round(k * 3), -1, 4 + Math.round(k * 6), 3); }
-      ctx.fillStyle = '#121222'; ctx.fillRect(-3, -h - 3, 6, 6);
-      ctx.fillStyle = '#ed5231'; ctx.fillRect(-2, -h - 2, 4, 4);
-      ctx.fillStyle = '#fff'; ctx.fillRect(-1, -h - 6, 2, 2);
+      if (window.Arsenal) { ctx.save(); ctx.translate(0, -h); ctx.rotate(total * 9); Arsenal.blade(ctx, 'granada', -2); ctx.restore(); }
+      else {
+        ctx.fillStyle = '#121222'; ctx.fillRect(-3, -h - 3, 6, 6);
+        ctx.fillStyle = '#ed5231'; ctx.fillRect(-2, -h - 2, 4, 4);
+        ctx.fillStyle = '#fff'; ctx.fillRect(-1, -h - 6, 2, 2);
+      }
       ctx.restore();
       continue;
     }
@@ -1186,9 +1221,15 @@ function drawItems(t) {
     ctx.fillStyle = fuse < 0.4 ? '#ff451d35' : '#ff451d12'; ctx.fill();
     ctx.strokeStyle = flash ? '#ffa353' : '#ff493d';
     ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = '#121222'; ctx.fillRect(-4, -4, 8, 8);
-    ctx.fillStyle = flash ? '#fff497' : '#ed5231'; ctx.fillRect(-3, -3, 6, 6);
-    ctx.fillStyle = '#fff'; ctx.fillRect(-1, -5, 4, 2);
+    if (window.Arsenal) {                // granada HD-2D com a luz do pavio piscando
+      Arsenal.blade(ctx, 'granada', -2);
+      ctx.fillStyle = flash ? 'rgba(255,244,151,.95)' : 'rgba(255,80,50,.9)'; ctx.fillRect(1, -4, 1, 1);
+      if (flash) { ctx.fillStyle = 'rgba(255,244,151,.35)'; ctx.fillRect(0, -5, 3, 3); }
+    } else {
+      ctx.fillStyle = '#121222'; ctx.fillRect(-4, -4, 8, 8);
+      ctx.fillStyle = flash ? '#fff497' : '#ed5231'; ctx.fillRect(-3, -3, 6, 6);
+      ctx.fillStyle = '#fff'; ctx.fillRect(-1, -5, 4, 2);
+    }
     txt(fuse.toFixed(1), 0, -9, '#fff497', 'center');
     ctx.restore();
   }
@@ -1213,6 +1254,9 @@ function drawEffects(dt) {
   }
 }
 
+let hpGhost = 1, hudT = 0;
+// escala de um sprite em subpixels (1/3 px) no HUD para cada subpixel cair num número inteiro de pixels da tela
+const crisp = s => { const k = VIEW.hk || 1, n = Math.max(1, Math.round(k / 3 * s)); return 3 * n / k; };
 function drawHUD(dt) {
   const m = meLatest();
   let fy = 14;
@@ -1220,14 +1264,21 @@ function drawHUD(dt) {
     if (f.t === 'kill') {
       ctx.font = 'bold 8px "Courier New", monospace';
       const tag = f.blast ? 'G' : f.bl ? G.BLADES[f.bl]?.tag : f.knife ? 'F' : G.GUNS[f.w]?.tag;
-      const mid = tag ? ` [${tag}] ` : '  ▸  ', vw = ctx.measureText(f.victim).width, mw = ctx.measureText(mid).width;
+      // HD-2D: o desenho da arma no meio (granada, lâmina, faca ou a arma do tiro)
+      const art = window.Arsenal && window.Hud ? (f.blast && f.w !== 12 ? 'granada' : f.bl ? ['faca', 'chicote', 'serra0', 'espada'][f.bl] || 'faca' : f.knife ? 'faca' : (f.w || 0)) : null;
+      const artS = crisp(1), artW = art !== null ? Arsenal.widthOf(art, artS) : 0;
+      const mid = art !== null ? '' : tag ? ` [${tag}] ` : '  ▸  ', vw = ctx.measureText(f.victim).width;
+      const mw = art !== null ? artW + 8 : ctx.measureText(mid).width;
       const total = ctx.measureText(f.killer).width + mw + vw;
-      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(W - total - 12, fy - 8, total + 8, 11);
+      const mine = f.kid === myId || f.vid === myId;
+      if (window.Hud) Hud.panel(ctx, W - total - 12, fy - 9, total + 8, 12, { accent: mine ? '#f1c40f' : null, alpha: 0.82 });
+      else { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(W - total - 12, fy - 8, total + 8, 11); }
       txt(f.victim, W - 8, fy, f.vc, 'right');
-      txt(mid, W - 8 - vw, fy, '#ccc', 'right');
+      if (art !== null) Arsenal.drawIcon(ctx, art, W - 8 - vw - mw / 2, fy - 3, artS);
+      else txt(mid, W - 8 - vw, fy, '#ccc', 'right');
       txt(f.killer, W - 8 - vw - mw, fy, f.kc, 'right');
     } else txt(f.text, W - 8, fy, f.color || '#9a93ad', 'right');
-    fy += 13;
+    fy += 14;
   }
 
   pingShown += (ping - pingShown) * 0.1;
@@ -1236,7 +1287,16 @@ function drawHUD(dt) {
     const hpf = m.hp / (mode().hp || G.MAX_HP);
     const hpColor = hpf > 0.5 ? '#58e9ab' : hpf > 0.25 ? '#ffce62' : '#ff6175';
     const clock = n => (Math.ceil(n * 10) / 10).toFixed(1) + 's';
-    function slot(x, width, label, value, color, progress) {
+    function slot(x, width, label, value, color, progress, ic, ghost = null) {
+      if (window.Hud) {                  // HD-2D: moldura, ícone, barra em três tons (com rastro do dano na vida)
+        Hud.panel(ctx, x + 1, H - 15, width - 2, 15);
+        const lx = ic ? x + 14 : x + 4;
+        if (ic) Hud.icon(ctx, ic, x + 8, H - 8, 1);
+        Hud.bar(ctx, lx, H - 5, x + width - 4 - lx, 3, progress, color, { ghost, t: hudT });
+        txt(label, lx, H - 7, color);
+        txt(value, x + width - 4, H - 7, '#f3f7ff', 'right');
+        return;
+      }
       ctx.fillStyle = '#0a1020f5'; ctx.fillRect(x, H - 16, width, 16);
       ctx.fillStyle = '#283450'; ctx.fillRect(x + 4, H - 4, width - 8, 2);
       ctx.fillStyle = color; ctx.fillRect(x + 4, H - 4, Math.round((width - 8) * progress), 2);
@@ -1244,25 +1304,41 @@ function drawHUD(dt) {
       txt(value, x + width - 4, H - 6, '#f3f7ff', 'right');
     }
     const reload = !m.gun && m.rl, md = mode();
-    if (m.kf) slot(0, 113, 'FACA', '∞', '#c9d3df', 1);
-    else if (md.id === 'corrida') slot(0, 113, gun.name, '∞', gun.color, 1);
+    hudT += dt;
+    // rastro do dano: a parte perdida da vida fica clara e encolhe devagar
+    hpGhost = hpf >= hpGhost ? hpf : Math.max(hpf, hpGhost - dt * 0.6);
+    if (m.kf) slot(0, 113, 'FACA', '∞', '#c9d3df', 1, 'faca');
+    else if (md.id === 'corrida') slot(0, 113, gun.name, '∞', gun.color, 1, 'bala');
     else slot(0, 113, reload ? 'RECARGA' : gun.name, reload ? clock(m.reloadLeft) : rounds + '/' + gun.ammo,
-      gun.color, reload ? 1 - m.reloadLeft / G.RELOAD_TIME : rounds / gun.ammo);
-    slot(114, 79, '+ VIDA', m.hp, hpColor, m.hp / (md.hp || G.MAX_HP));
-    slot(194, 72, 'ESCUDO', m.shield, '#73dafa', m.shield / G.SHIELD);
-    slot(267, 111, '[G] GRANADA', m.gc ? clock(m.gc) : 'PRONTA', '#ffad69', 1 - m.gc / G.GRENADE_CD);
-    slot(379, 101, '[SHIFT]', m.dc ? clock(m.dc) : 'DASH', '#85f7e2', 1 - m.dc / G.DASH_CD);
-    slot(481, 80, 'PULO', m.jc ? clock(m.jc) : 'OK', '#caa0ff', 1 - m.jc / G.JUMP_COOLDOWN);
-    slot(562, 78, 'PING', Math.round(pingShown) + 'ms', pingShown < 90 ? '#a0b9da' : '#ff887a', 1);
+      gun.color, reload ? 1 - m.reloadLeft / G.RELOAD_TIME : rounds / gun.ammo, 'bala');
+    slot(114, 79, '+ VIDA', m.hp, hpColor, m.hp / (md.hp || G.MAX_HP), 'vida', hpGhost);
+    slot(194, 72, 'ESCUDO', m.shield, '#73dafa', m.shield / G.SHIELD, 'escudo');
+    slot(267, 111, '[G] GRANADA', m.gc ? clock(m.gc) : 'PRONTA', '#ffad69', 1 - m.gc / G.GRENADE_CD, 'granada');
+    slot(379, 101, '[SHIFT]', m.dc ? clock(m.dc) : 'DASH', '#85f7e2', 1 - m.dc / G.DASH_CD, 'dash');
+    slot(481, 80, 'PULO', m.jc ? clock(m.jc) : 'OK', '#caa0ff', 1 - m.jc / G.JUMP_COOLDOWN, 'pulo');
+    slot(562, 78, 'PING', Math.round(pingShown) + 'ms', pingShown < 90 ? '#a0b9da' : '#ff887a', 1, 'sinal');
+    // cartão da arma na mão (sprite HD-2D) acima do primeiro espaço
+    if (window.Hud && window.Arsenal && m.al) {
+      const art = m.kf ? 'faca' : (m.gun || 0), sc = crisp(1.5), aw = Arsenal.widthOf(art, sc), cw = Math.max(30, Math.ceil(aw) + 10), ch = 17;
+      Hud.panel(ctx, 1, H - 19 - ch, cw, ch, { accent: m.kf ? '#c9d3df' : gun.color, alpha: 0.88 });
+      Arsenal.drawIcon(ctx, art, 1 + cw / 2, H - 19 - ch / 2 + 0.5, sc);
+    }
+    // ícone à esquerda de um texto alinhado à direita
+    const tagIcon = (s, y, ic) => { if (!window.Hud) return; ctx.font = 'bold 8px "Courier New", monospace'; Hud.icon(ctx, ic, W - 8 - ctx.measureText(s).width - 7, y - 3, 1); };
     if (m.al) {
       const blade = G.BLADES[m.bl || 0];
-      txt(`[F] ${blade.name}${m.bl ? ' ' + m.bu : ''} ` + (m.kn > 0.15 ? clock(m.kn) : 'OK'), W - 8, H - 20,
-        m.kn > 0.15 ? '#7d8aa3' : m.bl ? blade.color : '#e6eefc', 'right');
+      const s = `[F] ${blade.name}${m.bl ? ' ' + m.bu : ''} ` + (m.kn > 0.15 ? clock(m.kn) : 'OK');
+      tagIcon(s, H - 20, 'faca');
+      txt(s, W - 8, H - 20, m.kn > 0.15 ? '#7d8aa3' : m.bl ? blade.color : '#e6eefc', 'right');
     }
-    if (m.al) txt('[T] EMOTES', W - 8, H - 32, '#9a93ad', 'right');
-    if (Painel.prefs.mute) txt('SEM SOM (N)', W - 8, H - 44, '#ff887a', 'right');
-    if (m.special) txt('[Q] ' + G.GUNS[m.gun ? 0 : m.special].name, 8, H - 20, '#fff');
-    ctx.fillStyle = '#0a1020ef'; ctx.fillRect(78, 0, 370, 15);
+    if (m.al) { tagIcon('[T] EMOTES', H - 32, 'emote'); txt('[T] EMOTES', W - 8, H - 32, '#9a93ad', 'right'); }
+    if (Painel.prefs.mute) { tagIcon('SEM SOM (N)', H - 44, 'som'); txt('SEM SOM (N)', W - 8, H - 44, '#ff887a', 'right'); }
+    if (m.special) {
+      const art = window.Arsenal && window.Hud && m.al ? Math.max(30, Math.ceil(Arsenal.widthOf(m.kf ? 'faca' : (m.gun || 0), crisp(1.5))) + 10) + 6 : 8;
+      txt('[Q] ' + G.GUNS[m.gun ? 0 : m.special].name, art, H - 21, '#fff');
+    }
+    if (window.Hud) Hud.panel(ctx, 78, -1, 370, 15);
+    else { ctx.fillStyle = '#0a1020ef'; ctx.fillRect(78, 0, 370, 15); }
     txt('ABATES ' + m.k + '    MORTES ' + m.d, 86, 10, '#ffdf88');
     txt((latest.practice ? 'TREINO' : latest.p.length + ' NA SALA') + '   [TAB] PLACAR', 202, 10, '#d2ddf8');
     const noBoxes = md.id === 'corrida' || (md.mods || []).some(id => id === 'faca' || id === 'semcaixas');
@@ -1272,7 +1348,8 @@ function drawHUD(dt) {
     else if (!noBoxes) txt('CAIXA EM ' + latest.nextDrop + 's', 360, 10, '#ffbd80');
     if (m.al && !m.ip && (m.sp || m.boost)) {
       const label = m.sp ? 'PROTEÇÃO  ' + clock(m.sp) : 'TIRO RÁPIDO  ' + m.boost + 's';
-      ctx.fillStyle = '#0a1020dc'; ctx.fillRect(W / 2 - 51, H - 34, 102, 14);
+      if (window.Hud) Hud.panel(ctx, W / 2 - 51, H - 34, 102, 14, { accent: m.sp ? '#9df6ff' : '#ffcd50' });
+      else { ctx.fillStyle = '#0a1020dc'; ctx.fillRect(W / 2 - 51, H - 34, 102, 14); }
       txt(label, W / 2, H - 24, m.sp ? '#9df6ff' : '#ffcd50', 'center');
     }
     if (!m.al && !latest.res) {
@@ -1301,8 +1378,11 @@ function drawHUD(dt) {
       (b.sc || 0) - (a.sc || 0) || b.k - a.k || a.d - b.d);
     const groups = teams ? [0, 1].filter(t => rows.some(p => p.tm === t)).length : 0;
     const bw = 300, bh = 40 + rows.length * 14 + groups * 16, bx = (W - bw) / 2, by = 50;
-    ctx.fillStyle = 'rgba(13,11,20,.92)'; ctx.fillRect(bx, by, bw, bh);
-    ctx.strokeStyle = '#e8e3d3'; ctx.lineWidth = 2; ctx.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
+    if (window.Hud) Hud.panel(ctx, bx, by, bw, bh, { accent: '#f1c40f', alpha: 0.95 });
+    else {
+      ctx.fillStyle = 'rgba(13,11,20,.92)'; ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = '#e8e3d3'; ctx.lineWidth = 2; ctx.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
+    }
     txt('PLACAR' + (md.id && md.id !== 'ffa' ? ' • ' + G.modeOf(md.id).short : ''), W / 2, by + 16, '#f1c40f', 'center', 10);
     const unit = md.id === 'corrida' ? 'ARMA' : 'PONTOS';
     txt((scored ? unit + '  ' : '') + 'ABATES  MORTES', bx + bw - 12, by + 30, '#9a93ad', 'right');
