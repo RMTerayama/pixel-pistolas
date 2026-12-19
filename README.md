@@ -56,6 +56,8 @@ Visão geral (detalhes no `AGENTS.md`):
 
 ## Controles
 
+O jogo precisa de **teclado e mouse**. No celular ou tablet sem mouse, a tela inicial avisa isso; lá ainda dá para montar o personagem e ver o perfil e o Hall da Vergonha.
+
 | Ação | Tecla |
 |---|---|
 | Andar | **W A S D** ou setas |

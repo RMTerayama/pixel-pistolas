@@ -22,6 +22,10 @@ const Painel = (() => {
     fire.textContent=prefs.reverse?'Botão esquerdo':'Botão direito';
   }
   mouseText();
+  // celular/tablet sem mouse: o jogo precisa de teclado e mouse, então avisa na tela inicial
+  const warn=document.getElementById('touchWarn');
+  const touchOnly=()=>typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches;
+  if(warn) warn.hidden=!touchOnly();
   document.getElementById('reverse').addEventListener('input',mouseText);
   function toggleMute() {
     const el=document.getElementById('mute'); el.checked=!el.checked; el.oninput();
