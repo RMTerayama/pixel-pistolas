@@ -126,7 +126,7 @@
     }
     // mapas temáticos: as luzes vêm dos objetos do lugar (velas, janelas, carrossel...)
     const def = G.MAPS[G.mapIndex];
-    if (window.Temas && Temas.kinds(def.theme)) { lamps.length = 0; lamps.push(...Temas.lights(def)); }
+    if (typeof Temas !== 'undefined' && Temas.kinds(def.theme)) { lamps.length = 0; lamps.push(...Temas.lights(def)); }
   }
 
   // ---------- eventos do servidor ----------
@@ -147,7 +147,7 @@
 
   // som de zoeira posicionado em relação a mim (action.js)
   // sons de zoeira: desligáveis nas preferências (Painel.prefs.zoeira)
-  const zoeiraOn = () => !window.Painel || Painel.prefs.zoeira !== false;
+  const zoeiraOn = () => typeof Painel === 'undefined' || Painel.prefs.zoeira !== false;   // const global: não fica em window
   function jeer(cue, x, latest, myId, volume = 0.9) {
     if (typeof actionSound !== 'function' || !zoeiraOn()) return;
     const me = findP(latest, myId);
@@ -566,7 +566,7 @@
     // ---------- iluminação ----------
     lg.globalCompositeOperation = 'source-over';
     lg.clearRect(0, 0, light.width, light.height);
-    const look = (window.Temas && G && Temas.look(G.MAPS[G.mapIndex].theme)) || { dark: 'rgba(10,8,28,0.30)', light: '255,190,90', mote: '200,255,170' };
+    const look = (typeof Temas !== 'undefined' && G && Temas.look(G.MAPS[G.mapIndex].theme)) || { dark: 'rgba(10,8,28,0.30)', light: '255,190,90', mote: '200,255,170' };
     lg.fillStyle = look.dark; lg.fillRect(0, 0, light.width, light.height);
     // queda de energia: escurece quase tudo; só sobra a luz em volta de cada um e dos tiros
     blackout += ((caosOn('apagao') ? 1 : 0) - blackout) * Math.min(1, dt * 3);
@@ -718,7 +718,7 @@
       text(ctx, 'aperte qualquer tecla ou botão para entrar na luta', W / 2, H - 34, '#e8e3d3', 8, 2);
       ctx.globalAlpha = 1;
     }
-    if (meP && !meP.al && killedBy && !info.latest.res) text(ctx, `abatido por ${killedBy.name}`, W / 2, H / 2 + 30, killedBy.c || '#fff', 10, 2);
+    if (meP && !meP.al && killedBy && !info.latest.res && !(window.Killcam && Killcam.active)) text(ctx, `abatido por ${killedBy.name}`, W / 2, H / 2 + 30, killedBy.c || '#fff', 10, 2);
     drawRain(ctx, dt);
     drawWheel(ctx, dt);
   }
@@ -1140,5 +1140,5 @@
     banners.length=0; streak.clear();multi.clear();lastKillAt.clear(); killedBy=null;
   }
 
-  window.FX = { decorateMap, onEvent, under, over, screen, mapChanged, bobOf, drawBucket, flashOf: id => hitFlash.get(id) || 0 };
+  window.FX = { decorateMap, onEvent, under, over, screen, mapChanged, bobOf, drawBucket, zoeiraOn, flashOf: id => hitFlash.get(id) || 0 };
 })();

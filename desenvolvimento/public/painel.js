@@ -2,7 +2,7 @@ const Painel = (() => {
   const prefs={}, outputs=new Map();
   // mute: silencia tudo (tecla N); zoeira: sons de deboche, coro e falas (os de combate continuam)
   const gain=()=>prefs.mute?0:prefs.volume/100;
-  for (const [id,initial] of Object.entries({volume:75,mute:false,zoeira:true,radar:false,reverse:false,lightFx:false,numbers:true})) {
+  for (const [id,initial] of Object.entries({volume:75,mute:false,zoeira:true,killcam:true,radar:false,reverse:false,lightFx:false,numbers:true})) {
     const el=document.getElementById(id), saved=localStorage.getItem('pp_'+id);
     prefs[id]=saved===null?initial:id==='volume'?Number(saved):saved==='true';
     const field=id==='volume'?'value':'checked';

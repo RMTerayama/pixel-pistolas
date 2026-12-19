@@ -216,7 +216,10 @@ Nos modos com times, o personagem ganha uma faixa na cor do time no ombro, sem p
 - **Coro**: se duas pessoas mandam o mesmo emote em até 1 segundo, a sala canta junto e chovem balões. No treino, a Faísca às vezes repete o seu emote e faz coro com você.
 - **Dorminhoco**: quem passa 3 segundos sem fazer nada (nem mexer a mira) solta "zzz". Se morrer assim, o feed avisa que dormiu no ponto.
 - **Faísca falante**: no treino, o bot provoca quando abate, reclama quando morre e chama quem fica parado.
-- **Prêmios do vexame**: na tela de resultado, aparecem Peneira de Chumbo (mais mortes), Mão de Alface (pior pontaria, com 10 tiros ou mais), Tatu do Escudo (mais escudos), Coveiro (mais abates de granada) e Faca de Pau (mais facadas).
+- **Prêmios do vexame**: na tela de resultado, aparecem Peneira de Chumbo (mais mortes), Mão de Alface (pior pontaria, com 10 tiros ou mais), Tatu do Escudo (mais escudos), Coveiro (mais abates de granada), Faca de Pau (mais facadas) e, com o chapéu, Rei do Chapéu (mais tempo com ele).
+- **Câmera de abate**: quando você morre, a tela escurece com um holofote em quem te abateu, um cartão mostra a arma e quanta vida sobrou para ele, e uma janelinha repete os 2 segundos antes da morte. Dá para desligar no menu (Esc).
+
+No menu da partida (**Esc**) também dá para desligar os **sons de zoeira** (vaia, trombone, coro e falas da Faísca) sem tirar os sons do jogo, e o som inteiro com **N**.
 
 ## Problemas comuns
 

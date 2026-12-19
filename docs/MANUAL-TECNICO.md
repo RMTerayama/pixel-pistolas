@@ -44,6 +44,7 @@ Não há dependências externas: o servidor HTTP e o WebSocket (RFC 6455) são i
 | `visuals.js` | Efeitos (partículas, marcas no chão, anúncios), painel da partida, tela de resultado, votação de mapa e emotes. Exposto em `window.FX`; um erro nele não derruba o jogo. |
 | `skins.js` | Personagens e zumbis: opções, normalização e migração do visual, desenho dos sprites com cache (mesma grade de meio pixel, contorno e animação para os dois) e editor da tela inicial. Exposto em `window.SKINS` (`draw`, `zombie`, `tone`). |
 | `painel.js` | Preferências, radar e a lista de zumbis da horda para desenhar (`Painel.enemies` devolve `{y, draw}`; o `game.js` ordena zumbis e jogadores pela altura na tela). |
+| `killcam.js` | Câmera de abate: holofote em quem te abateu, cartão (arma, vida que sobrou) e replay de 2 s com os estados guardados em `snaps`. Exposto em `window.Killcam` (`start`, `world`, `hud`, `stop`, `active`); o `game.js` chama por `kc()`, que não deixa um erro derrubar o jogo. |
 | `action.js` | Sons posicionais de ação (recarga, granada, passos, faca) via WebAudio. |
 | `temas.js` | Pintura dos mapas temáticos (Velho Oeste, Estação, Praia, Cemitério, Porto, Parque): chão, parede e cada objeto. Também o clima de cada lugar (`look`: escuridão, cor da luz e das partículas) e os pontos de luz dos objetos (`lights`), usados pela iluminação de `visuals.js`. Exposto em `Temas`; carregado antes de `ambiente.js`. |
 | `ambiente.js` | Camada de cenário: chama `Temas.paint` (ou pinta Fazenda e Cidade), miniaturas dos mapas e os bichos que fogem dos jogadores. |
@@ -255,7 +256,7 @@ No **treino** (sozinho com o bot), `practice = true`: vale sempre "todos contra 
 | `pp_token` (sessão) | Identifica a aba, para trocar uma conexão velha pela nova |
 | `pp_build`, `pp_autojoin`, `pp_room` (sessão) | Recarga automática ao detectar versão nova; `pp_room` guarda `{name, game}` da sala |
 | `pp_browse` (sessão) | Abrir a lista de salas depois de sair de uma |
-| `pp_volume`, `pp_mute`, `pp_zoeira`, `pp_radar`, `pp_reverse`, `pp_lightFx`, `pp_numbers` | Preferências do painel (`painel.js`). `pp_mute` (tecla **N**) zera o volume; `pp_zoeira=false` cala vaia, trombone, coro e o bipe das falas da Faísca, mas mantém os sons do jogo |
+| `pp_volume`, `pp_mute`, `pp_zoeira`, `pp_killcam`, `pp_radar`, `pp_reverse`, `pp_lightFx`, `pp_numbers` | Preferências do painel (`painel.js`). `pp_mute` (tecla **N**) zera o volume; `pp_zoeira=false` cala vaia, trombone, coro e o bipe das falas da Faísca, mas mantém os sons do jogo; `pp_killcam=false` desliga a câmera de abate |
 
 ## 8. Versões com `salas.js`
 
@@ -286,13 +287,17 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `partida.test.js` | Formato e conectividade de todos os mapas; bases, nascimentos por lado e itens; mapa inicial e retorno ao primeiro mapa; treino no mapa escolhido; votação com todos os outros mapas e o cartão SURPRESA; bandeira e eliminação em cada mapa |
 | `temas.test.js` | Todo mapa tem tema, nomes únicos, cada objeto tem desenho e a pintura cobre o mapa, também com parede quebrada |
 | `skins.test.js` | Eixos e limites; migração do visual antigo; normalização e sorteio |
-| `cliente.test.js` | O cliente inteiro (`public/*.js`, na ordem do `index.html`) num navegador falso (`navegador-falso.js`: DOM, canvas, áudio e WebSocket de mentira) ligado a partidas reais de cada modo, com teclas e mouse; fim de partida e voto; todos os eventos do protocolo; tecla N. Falha se o cliente mandar qualquer `err` |
+| `cliente.test.js` | O cliente inteiro (`public/*.js`, na ordem do `index.html`) num navegador falso (`navegador-falso.js`: DOM, canvas, áudio e WebSocket de mentira) ligado a partidas reais de cada modo, com teclas e mouse; fim de partida e voto; todos os eventos do protocolo; tecla N e "Sons de zoeira"; câmera de abate (abre ao morrer, fecha ao renascer, respeita a preferência). Falha se o cliente mandar qualquer `err` |
 | `surpresa.test.js` | Cartão SURPRESA vence: outro mapa e surpresa só na próxima partida; filtros por modo; só chinelo (infinito, sem caixas); motosserra e lança-granadas para todos; gelo por cima do caos; caos dobrado |
 | `bexiga.test.js` | Bexiga sem dano empurra o alvo e deixa poça; poça escorrega e seca; quem joga encostado leva o banho; predição com `kx, ky` e poças igual ao servidor |
 | `chapeu.test.js` | Chapéu desligado por padrão e só nos modos certos; aparece em lugar aberto; pegar; +1 a cada 30 s; roubo no abate; queda ao morrer sozinho ou sair; ponto para o time; fim de partida pelos pontos e prêmio REI DO CHAPÉU |
 | `caos.test.js` | Caos desligado por padrão; ciclo aviso/evento/fim com clima só durante o evento; saco com todos os eventos; fim de partida limpa o clima; chuva de granadas em lugar aberto e abate do CÉU; gelo, mola e café no `step`; predição no gelo igual ao servidor |
 | `balanco.test.js` | Tempo para abater de cada arma que machuca e de cada lâmina, medido no servidor (faixas largas); alcance do lança-chamas; pente e usos suficientes |
 | `zoeira.test.js` | Vingança e vingança dupla; derrubar o rei; sequência perdida; escudo no `hit`; prêmios do vexame; falas da Faísca; dorminhoco; horda sem vingança nem rei para monstros |
+
+### Globais do cliente
+
+Os scripts são clássicos (sem módulos). `const Painel`, `const Temas` etc. no topo de um arquivo ficam visíveis pelo nome nos outros arquivos, mas **não** viram `window.Painel`. Para testar se existem, use `typeof Painel !== 'undefined'`. O que precisa estar em `window` é atribuído de propósito (`window.FX`, `window.GAME`, `window.SKINS`, `window.Killcam`, `window.NET`).
 
 ### Navegador falso
 

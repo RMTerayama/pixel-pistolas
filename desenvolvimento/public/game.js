@@ -213,7 +213,9 @@ function onState(m) {
   const pm = new Map(); for (const p of m.p) pm.set(p.id, p);
   const bm = new Map(); for (const b of m.b) bm.set(b[0], b);
   snaps.push({ ts: m.ts, p: pm, b: bm });
-  while (snaps.length > 40) snaps.shift();
+  // guarda ~2,6 s de estados: a interpolação usa os últimos; a câmera de abate repete os 2 s antes da morte
+  while (snaps.length > 2 && snaps[0].ts < m.ts - 2600) snaps.shift();
+  while (snaps.length > 240) snaps.shift();
   hearMovement(AudioJogo.context, latest, m, myId);
   latest = m;
 
@@ -319,6 +321,8 @@ function onState(m) {
       if (e.id === myId) { shake = 4; sfxHit(); }
     } else if (e.t === 'kill') {
       for (let i = 0; i < 24; i++) particles.push(part(e.x, e.y, i % 2 ? '#c0392b' : e.vc, 90));
+      const self = meLatest();
+      if (self && e.victim === self.n) kc('start', e, latest, snaps, mapLayer, myId, G);
       feed.push({ ...e, life: 5 });
       if (e.slept) feed.push({ t: 'msg', text: `${e.victim} dormiu no ponto  zzz`, life: 5, color: '#bfd4ff' });
       if(feed.length>6) feed.splice(0,feed.length-6);
@@ -496,6 +500,11 @@ function myRenderPos() {
 }
 function meLatest() { return latest.p.find(p => p.id === myId); }
 // ganchos da camada visual (visuals.js) — um erro lá nunca derruba o jogo
+// câmera de abate (killcam.js): um erro nela também não derruba o jogo
+function kc(fn, ...args) {
+  try { if (window.Killcam) window.Killcam[fn](...args); }
+  catch (err) { if (!kc.err) { kc.err = 1; reportError('Killcam.' + fn + ': ' + (err && err.stack || err)); } }
+}
 function fx(fn, ...args) {
   try { if (window.FX && window.FX[fn]) window.FX[fn](...args); }
   catch (err) { if (!fx.err) { fx.err = 1; reportError('FX.' + fn + ': ' + (err && err.stack || err)); } }
@@ -872,11 +881,13 @@ function frame(now) {
     if (q.life <= 0) particles.splice(i, 1);
   }
   fx('over', ctx, dt, t, info);
+  kc('world', ctx, dt, view, meLatest());
   drawThreats(dt);
   ctx.restore();
 
   ctx.setTransform(VIEW.hk, 0, 0, VIEW.hk, VIEW.hx, VIEW.hy);      // HUD sempre inteiro na tela
   if(!latest.res || !connected) drawHUD(dt);
+  if (!latest.res) kc('hud', ctx, dt, t); else kc('stop');
   if(!showBoard) Painel.radar(ctx,G,latest,meLatest());
   if(latest.paused) txt('Aguardando reconexão • até 15 s',320,192,'#ffe18b','center',13);
   fx('screen', ctx, dt, t, info);

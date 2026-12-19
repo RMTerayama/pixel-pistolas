@@ -158,6 +158,33 @@ test('cliente sem erros: chapéu no chão, na minha cabeça e na de outro', () =
   semErros(b);
 });
 
+test('câmera de abate: abre com replay quando você morre e fecha ao renascer', () => {
+  const { b, me, others: [o], step, match } = ligar({ mode: 'ffa', mods: ['umtiro'] }, 1);
+  step(60, false);
+  // o outro encosta e dá uma facada
+  for (const p of [me, o]) Object.assign(p, { spawnProt: 0, idle: false, jump: 0 });
+  Object.assign(me, { x: 100, y: 40 }); Object.assign(o, { x: 88, y: 40, knife: 0, budget: 1 });
+  match.receive(o, { t: 'in', c: [[o.ack + 1, G.B.KNIFE, 0]] });
+  step(1, false);
+  assert.equal(me.alive, false);
+  assert.equal(b.eval('Killcam.active'), true, 'abriu');
+  step(150, false);                          // replay inteiro + cartão
+  semErros(b);
+  step(60 * G.RESPAWN_TIME, false);
+  assert.ok(me.alive);
+  step(2, false);
+  assert.equal(b.eval('Killcam.active'), false, 'fechou ao renascer');
+  // desligada nas preferências: não abre
+  b.eval('Painel.prefs.killcam = false');
+  for (const p of [me, o]) Object.assign(p, { spawnProt: 0, idle: false, jump: 0 });
+  Object.assign(me, { x: 100, y: 40 }); Object.assign(o, { x: 88, y: 40, knife: 0, budget: 1 });
+  match.receive(o, { t: 'in', c: [[o.ack + 1, G.B.KNIFE, 0]] });
+  step(2, false);
+  assert.equal(me.alive, false);
+  assert.equal(b.eval('Killcam.active'), false);
+  semErros(b);
+});
+
 test('tecla N liga e desliga o som e grava a preferência', () => {
   const { b, step } = ligar({ mode: 'ffa' }, 0);
   step(2);
@@ -169,5 +196,11 @@ test('tecla N liga e desliga o som e grava a preferência', () => {
   step(2);
   b.key('KeyN');
   assert.equal(P.prefs.mute, false);
+  // "Sons de zoeira": a caixa do menu desliga vaia, trombone, coro e falas
+  assert.equal(b.eval('FX.zoeiraOn()'), true);
+  const box = b.document.getElementById('zoeira');
+  box.checked = false; box.oninput();
+  assert.equal(b.eval('FX.zoeiraOn()'), false);
+  assert.equal(b.window.localStorage.getItem('pp_zoeira'), 'false');
   semErros(b);
 });
