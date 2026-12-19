@@ -30,6 +30,9 @@ const Ambiente = (() => {
         if(n>.94) for(let k=0;k<4;k++) r('#252d3e',x+4,y+4+k*2,8,1);
       }
       if(city && road) {
+        // asfalto gasto: rachaduras finas e, de vez em quando, um bueiro
+        if(n>.8) { let cx=x+3+Math.floor(noise(i,j+5)*6), cy=y+2; for(let k=0;k<8;k++){ r('#1e2433',cx,cy,1,1); cx+=noise(i+k,j)>.5?1:0; cy+=1; } }
+        if(n<.06) { r('#232a38',x+4,y+4,8,8); r('#3a4356',x+5,y+5,6,6); for(let k=6;k<11;k+=2) r('#232a38',x+k,y+5,1,6); }
         if(j===11) r('#e2ba64',x+3,y+15,10,2);
         if(i===19) r('#e2ba64',x+15,y+4,2,9);
         if([16,23].includes(i)&&[11,12].includes(j)) for(let k=1;k<16;k+=4) r('#a2a6a5',x+2,y+k,12,2);
@@ -109,6 +112,14 @@ const Ambiente = (() => {
       }
       const hen=b.kind==='galinha', cat=b.kind==='gato', rat=b.kind==='rato';
       const wing=Math.sin(t*22+i)>0;
+      // aves no estilo HD-2D (cenario.js): sombra oval, voo quando alguém chega perto, bicadas parado
+      if(typeof Cenario!=='undefined' && ['galinha','gaivota','pombo','corvo','pardal'].includes(b.kind)) {
+        const fly=near&&!hen, peck=!walk&&Math.sin(t*3+i)>.7;
+        const frame=fly?4:walk?(Math.sin(t*14+i)>0?1:2):peck?3:0;
+        const kind=hen&&i%2?'galinha2':b.kind;
+        Cenario.drawBird(g,kind,frame,Math.round(b.x*3)/3,Math.round(b.y*3)/3,Math.cos(b.a)<0,fly?5+Math.sin(t*20+i):hen&&walk&&wing?0.7:0);
+        continue;
+      }
       g.save();g.translate(Math.round(b.x),Math.round(b.y));g.scale(Math.cos(b.a)<0?-1:1,1);
       r('#08152c55',-4,0,9,2);
       if(b.kind==='borboleta') {

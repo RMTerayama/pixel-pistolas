@@ -26,7 +26,7 @@
   // ---------- camadas ----------
   const decal = document.createElement('canvas'); decal.width = W; decal.height = H;
   const dg = decal.getContext('2d');
-  const LS = 2;                                  // luz em meia resolução -> bordas "pixeladas"
+  const LS = 1;                                  // luz na resolução do mundo: degradê suave (HD-2D) e ainda em pixels
   const light = document.createElement('canvas'); light.width = W / LS; light.height = H / LS;
   const lg = light.getContext('2d');
   const vignette = document.createElement('canvas'); vignette.width = W; vignette.height = H;
@@ -582,9 +582,21 @@
       lg.fillStyle = gr; lg.fillRect((x - r) / LS, (y - r) / LS, 2 * r / LS, 2 * r / LS);
     };
     if (blackout < 0.9) for (const l of lamps) hole(l.x, l.y + 6, (l.r || 62) + Math.sin(t * 7 + l.ph) * 3 + (rnd(Math.floor(t * 12), l.ph) > 0.95 ? -10 : 0), 0.95 * (1 - blackout));
+    // lanterna na queda de energia: cone para onde a mira aponta (além de um círculo pequeno em volta)
+    const cone = (x, y, a, len, spread, al) => {
+      lg.save(); lg.beginPath(); lg.moveTo(x / LS, y / LS); lg.arc(x / LS, y / LS, len / LS, a - spread, a + spread); lg.closePath(); lg.clip();
+      const gr = lg.createRadialGradient(x / LS, y / LS, 4 / LS, x / LS, y / LS, len / LS);
+      gr.addColorStop(0, `rgba(0,0,0,${al})`); gr.addColorStop(0.7, `rgba(0,0,0,${al * 0.6})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      lg.fillStyle = gr; lg.fillRect((x - len) / LS, (y - len) / LS, 2 * len / LS, 2 * len / LS);
+      lg.restore();
+    };
     for (const p of info.view.players) if (p.al) {
-      const me = p.id === info.myId;
-      hole(me ? info.me.x : p.x, me ? info.me.y : p.y, (me ? 70 : 48) - blackout * (me ? 22 : 20), me ? 0.9 : 0.75);
+      const me = p.id === info.myId, x = me ? info.me.x : p.x, y = me ? info.me.y : p.y;
+      hole(x, y, (me ? 70 : 48) - blackout * (me ? 44 : 30), me ? 0.9 : 0.75);
+      if (blackout > 0.05) {
+        const a = me && info.mouse ? Math.atan2(info.mouse.y - y, info.mouse.x - x) : p.a;
+        cone(x, y - 2, a, me ? 120 : 90, 0.42, 0.95 * blackout);
+      }
     }
     for (const it of info.latest.items || []) if (!it[3]) hole(it[0], it[1], 28, 0.6);
     for (const z of info.latest.horde?.list || []) hole(z[1], z[2] - 4, z[3] === 2 ? 26 : 18, 0.35);   // vulto dos zumbis no escuro
@@ -596,6 +608,12 @@
     ctx.drawImage(light, 0, 0, W, H);
     // brilho colorido aditivo
     ctx.globalCompositeOperation = 'lighter';
+    // luz do sol vinda de cima/esquerda (mesma direção das sombras projetadas do cenario.js); some no apagão
+    if (blackout < 0.95) {
+      const sun = ctx.createLinearGradient(0, 0, W * 0.75, H * 0.9);
+      sun.addColorStop(0, `rgba(${look.sun || look.light},${(look.sun ? 0.1 : 0.05) * (1 - blackout)})`); sun.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = sun; ctx.fillRect(0, 0, W, H);
+    }
     const aura = (x, y, color, r) => {
       const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
       grad.addColorStop(0, color + '42'); grad.addColorStop(1, color + '00');
@@ -631,11 +649,29 @@
       gr.addColorStop(0, `rgba(${f.col},${0.45 * f.life / f.max})`); gr.addColorStop(1, `rgba(${f.col},0)`);
       ctx.fillStyle = gr; ctx.fillRect(f.x - f.r, f.y - f.r, 2 * f.r, 2 * f.r);
     }
-    for (const l of lamps) {
-      const r = Math.round((l.r || 62) * 0.65);
+    // poças de luz quente das lâmpadas, velas e janelas: halo largo + miolo forte que tremula (some no apagão)
+    if (blackout < 0.95) for (const l of lamps) {
+      const fl = 1 + Math.sin(t * 9 + l.ph) * 0.06 + (rnd(Math.floor(t * 14), l.ph) > 0.93 ? -0.12 : 0);
+      const k = (1 - blackout) * fl, r = Math.round((l.r || 62) * 0.7);
       const gr = ctx.createRadialGradient(l.x, l.y + 4, 0, l.x, l.y + 4, r);
-      gr.addColorStop(0, `rgba(${look.light},.13)`); gr.addColorStop(1, `rgba(${look.light},0)`);
+      gr.addColorStop(0, `rgba(${look.light},${0.17 * k})`); gr.addColorStop(1, `rgba(${look.light},0)`);
       ctx.fillStyle = gr; ctx.fillRect(l.x - r, l.y + 4 - r, 2 * r, 2 * r);
+      const rc = Math.max(4, Math.round(r * 0.28));
+      const core = ctx.createRadialGradient(l.x, l.y + 2, 0, l.x, l.y + 2, rc);
+      core.addColorStop(0, `rgba(255,236,190,${0.3 * k})`); core.addColorStop(1, 'rgba(255,236,190,0)');
+      ctx.fillStyle = core; ctx.fillRect(l.x - rc, l.y + 2 - rc, 2 * rc, 2 * rc);
+    }
+    // apagão: luzes de emergência vermelhas piscando nas lâmpadas
+    if (blackout > 0.4) {
+      const on = Math.sin(t * 5) > 0.2;
+      for (const [n, l] of lamps.entries()) if (n % 3 === 0 && on) aura(l.x, l.y, '#ff2a2a', 26 * blackout);
+    }
+    // brilho especular dos tiros (cor da arma; plasma brilha mais)
+    for (const [bx, by, gun] of cur) {
+      const def = G && G.GUNS[gun];
+      if (!def) continue;
+      aura(bx, by, def.color, def.name === 'PLASMA' ? 18 : 9);
+      if (def.name === 'PLASMA') aura(bx, by, '#ffffff', 6);
     }
     // vaga-lumes / poeira no ar
     for (const m of motes) {
