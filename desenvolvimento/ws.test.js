@@ -2,12 +2,13 @@
 // rejeição de erro de protocolo e proteções de controle.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createParser, frame, MAX_MESSAGE, MAX_CONTROL } = require('./ws');
+const { createParser, frame, textFrame, negotiate, inflate, MAX_MESSAGE, MAX_CONTROL, DEFLATE_MIN } = require('./ws');
+const zlib = require('zlib');
 
 // Monta um quadro de cliente (mascarado por padrão), com controle de FIN/opcode/tamanho.
-function quadro(payload, { op = 0x1, fin = true, mask = true } = {}) {
+function quadro(payload, { op = 0x1, fin = true, mask = true, rsv = 0 } = {}) {
   payload = Buffer.from(payload);
-  const len = payload.length, b0 = (fin ? 0x80 : 0) | op, m = mask ? 0x80 : 0;
+  const len = payload.length, b0 = (fin ? 0x80 : 0) | rsv | op, m = mask ? 0x80 : 0;
   let header;
   if (len < 126) header = Buffer.from([b0, m | len]);
   else if (len < 65536) { header = Buffer.alloc(4); header[0] = b0; header[1] = m | 126; header.writeUInt16BE(len, 2); }
@@ -123,4 +124,54 @@ test('acumula pedaços sem Buffer.concat a cada pedaço', () => {
   assert.equal(ev[0].data.length, 4000);
   // frame() do servidor continua montando quadros com FIN e máscara própria do servidor
   assert.equal(frame(Buffer.from('abc'), 0xA)[0], 0x8A);
+});
+
+// ---------- compressão permessage-deflate (RFC 7692) ----------
+const comprimir = str => { const z = zlib.deflateRawSync(Buffer.from(str), { finishFlush: zlib.constants.Z_SYNC_FLUSH }); return z.subarray(0, z.length - 4); };
+// lê um quadro do servidor (sem máscara): devolve RSV1 e o texto (descomprimido se preciso)
+function lerServidor(buf) {
+  let len = buf[1] & 0x7f, off = 2;
+  if (len === 126) { len = buf.readUInt16BE(2); off = 4; } else if (len === 127) { len = Number(buf.readBigUInt64BE(2)); off = 10; }
+  const data = buf.subarray(off, off + len), rsv1 = (buf[0] & 0x40) !== 0;
+  return { rsv1, text: (rsv1 ? inflate(data) : data).toString('utf8') };
+}
+
+test('negociação: aceita permessage-deflate oferecido pelo navegador, sem guardar contexto; recusa o resto', () => {
+  const r = negotiate('permessage-deflate; client_max_window_bits');
+  assert.match(r, /^permessage-deflate; server_no_context_takeover; client_no_context_takeover$/);
+  assert.ok(negotiate('x-webkit-deflate-frame, permessage-deflate'));
+  assert.equal(negotiate(undefined), null);
+  assert.equal(negotiate('x-webkit-deflate-frame'), null);
+});
+
+test('envio: estado grande sai comprimido (RSV1) e volta igual; mensagem pequena ou sem negociação vai crua', () => {
+  const estado = JSON.stringify({ t: 'state', p: Array.from({ length: 16 }, (_, i) => ({ id: i, n: 'Jogador' + i, x: 100 + i, y: 50, hp: 100, al: 1 })) });
+  const z = lerServidor(textFrame(estado, true));
+  assert.ok(z.rsv1); assert.equal(z.text, estado);
+  assert.ok(textFrame(estado, true).length < Buffer.byteLength(estado) / 3, 'pelo menos 3x menor');
+  const pequeno = JSON.stringify({ t: 'pong', ts: 1 });
+  assert.ok(pequeno.length < DEFLATE_MIN && !lerServidor(textFrame(pequeno, true)).rsv1);
+  const cru = lerServidor(textFrame(estado, false));
+  assert.ok(!cru.rsv1); assert.equal(cru.text, estado);
+});
+
+test('recebimento: mensagem comprimida (também fragmentada) descomprime; sem negociação, RSV inválido ou bomba são rejeitados', () => {
+  const msg = JSON.stringify({ t: 'in', c: [[1, 8, 0.5]] }).repeat(20);
+  let ev = createParser({ deflate: true }).feed(quadro(comprimir(msg), { rsv: 0x40 }));
+  assert.equal(ev[0].type, 'message'); assert.equal(ev[0].data.toString(), msg);
+  // fragmentada: RSV1 só no primeiro quadro
+  const z = comprimir(msg), p = createParser({ deflate: true });
+  ev = [...p.feed(quadro(z.subarray(0, 10), { rsv: 0x40, fin: false })), ...p.feed(quadro(z.subarray(10), { op: 0x0 }))];
+  assert.equal(ev.at(-1).data.toString(), msg);
+  // não comprimida continua valendo com a compressão negociada
+  assert.equal(createParser({ deflate: true }).feed(quadro('oi'))[0].data.toString(), 'oi');
+  const erro = (opts, buf) => createParser(opts).feed(buf).map(e => e.type);
+  assert.deepEqual(erro({}, quadro(comprimir(msg), { rsv: 0x40 })), ['error'], 'RSV1 sem negociação');
+  assert.deepEqual(erro({ deflate: true }, quadro('x', { rsv: 0x20 })), ['error'], 'RSV2');
+  assert.deepEqual(erro({ deflate: true }, quadro('', { op: 0x9, rsv: 0x40 })), ['error'], 'controle comprimido');
+  assert.deepEqual(erro({ deflate: true }, quadro(Buffer.from([1, 2, 3, 4, 5]), { rsv: 0x40 })), ['error'], 'lixo no lugar do deflate');
+  const bomba = comprimir('a'.repeat(MAX_MESSAGE + 1));
+  assert.ok(bomba.length < 1024, 'bomba pequena');
+  const e = createParser({ deflate: true }).feed(quadro(bomba, { rsv: 0x40 }));
+  assert.deepEqual(e.map(x => x.type), ['error']); assert.match(e[0].reason, /64 KB/);
 });

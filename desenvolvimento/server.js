@@ -15,7 +15,7 @@ const IDLE_TIMEOUT = 8000;            // sem notícias do cliente por 8s = conex
 // Nunca deixar um erro inesperado derrubar a partida de todo mundo
 process.on('uncaughtException', err => console.error('[erro ignorado]', err && err.stack || err));
 const Lobby = require('./lobby');
-const { createParser, frame } = require('./ws');
+const { createParser, frame, textFrame, negotiate } = require('./ws');
 // estatísticas por nome em .dados/ na raiz (fora das versões); a sala de teste usa outro arquivo
 const { createStats, pastaDados } = require('./estatisticas');
 const stats = createStats(path.join(pastaDados(), TEST ? 'estatisticas-teste.json' : 'estatisticas.json'));
@@ -88,8 +88,10 @@ server.on('upgrade', (req, sock) => {
   const origin = req.headers.origin;
   if (origin) { let host = ''; try { host = new URL(origin).host; } catch {} if (host !== req.headers.host) return sock.destroy(); }
   const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  const ext = negotiate(req.headers['sec-websocket-extensions']);   // compressão (o navegador oferece sozinho)
   sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
-    `Sec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    `Sec-WebSocket-Accept: ${accept}\r\n` + (ext ? `Sec-WebSocket-Extensions: ${ext}\r\n` : '') + '\r\n');
+  sock.deflate = !!ext;
   sock.setNoDelay(true);          // sem algoritmo de Nagle: pacotes saem na hora
   sock.setKeepAlive(true, 5000);
 
@@ -100,7 +102,7 @@ server.on('upgrade', (req, sock) => {
   }
   if (ip) conexoesPorIp.set(ip, (conexoesPorIp.get(ip) || 0) + 1);
 
-  const parser = createParser();
+  const parser = createParser({ deflate: sock.deflate });
   let session = null;
   // conexão que não entra numa sala em 10 s cai (as que entraram têm o IDLE_TIMEOUT)
   const joinTimer = setTimeout(() => { if (!session) sock.destroy(); }, 10000);
@@ -157,7 +159,7 @@ function wsSend(sock, str) {
   if (sock.destroyed || !sock.writable) return;
   // cliente travado/lento: não acumula fila infinita de estados velhos
   if (sock.writableLength > 256 * 1024) return;
-  sock.write(frame(Buffer.from(str, 'utf8')));
+  sock.write(textFrame(str, sock.deflate));
 }
 
 server.on('error', err => { console.error(err.message); process.exit(1); });

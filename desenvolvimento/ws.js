@@ -1,19 +1,48 @@
 // WebSocket mínimo (RFC 6455): parser puro, sem sockets, e montagem de quadro.
 // O servidor entrega os pedaços que chegam de 'data' e executa os eventos devolvidos
 // (message, ping, pong, close; error quando o cliente quebra o protocolo).
+// Compressão permessage-deflate (RFC 7692) com zlib do próprio Node, sem guardar contexto entre mensagens:
+// o estado da partida (5-7 KB, 30 vezes por segundo) fica ~5x menor; o navegador descomprime sozinho.
+const zlib = require('zlib');
 const MAX_MESSAGE = 64 * 1024;      // limite total de uma mensagem, somando os fragmentos
 const MAX_CONTROL = 125;            // quadros de controle (close/ping/pong) não podem passar disso
 
-function frame(payload, op = 0x1) {
-  const len = payload.length;
+const DEFLATE_MIN = 128;            // mensagens menores vão sem compressão (não compensa)
+const TAIL = Buffer.from([0x00, 0x00, 0xff, 0xff]);
+
+// compressed: liga o bit RSV1 (mensagem comprimida); só em quadros de dados
+function frame(payload, op = 0x1, compressed = false) {
+  const len = payload.length, b0 = 0x80 | (compressed ? 0x40 : 0) | op;
   let header;
-  if (len < 126) { header = Buffer.from([0x80 | op, len]); }
-  else if (len < 65536) { header = Buffer.alloc(4); header[0] = 0x80 | op; header[1] = 126; header.writeUInt16BE(len, 2); }
-  else { header = Buffer.alloc(10); header[0] = 0x80 | op; header[1] = 127; header.writeBigUInt64BE(BigInt(len), 2); }
+  if (len < 126) { header = Buffer.from([b0, len]); }
+  else if (len < 65536) { header = Buffer.alloc(4); header[0] = b0; header[1] = 126; header.writeUInt16BE(len, 2); }
+  else { header = Buffer.alloc(10); header[0] = b0; header[1] = 127; header.writeBigUInt64BE(BigInt(len), 2); }
   return Buffer.concat([header, payload]);
 }
 
-function createParser() {
+// Sec-WebSocket-Extensions do cliente -> valor da resposta (ou null). Sem contexto entre mensagens nos dois
+// sentidos: cada mensagem comprime/descomprime sozinha (menos memória por conexão e nada a sincronizar).
+function negotiate(header) {
+  if (typeof header !== 'string') return null;
+  const offers = header.split(',').map(o => o.trim().split(';')[0].trim().toLowerCase());
+  return offers.includes('permessage-deflate') ? 'permessage-deflate; server_no_context_takeover; client_no_context_takeover' : null;
+}
+
+// quadro de texto pronto para enviar: comprime quando a conexão negociou e a mensagem é grande
+function textFrame(str, deflate = false) {
+  const buf = Buffer.from(str, 'utf8');
+  if (!deflate || buf.length < DEFLATE_MIN) return frame(buf);
+  const z = zlib.deflateRawSync(buf, { finishFlush: zlib.constants.Z_SYNC_FLUSH });
+  return frame(z.subarray(0, z.length - 4), 0x1, true);   // RFC 7692: tira o 00 00 ff ff do fim
+}
+
+function inflate(data) {
+  return zlib.inflateRawSync(Buffer.concat([data, TAIL]), { maxOutputLength: MAX_MESSAGE, finishFlush: zlib.constants.Z_SYNC_FLUSH });
+}
+
+// opts.deflate: a conexão negociou permessage-deflate (aceita mensagens com RSV1)
+function createParser(opts = {}) {
+  const deflate = !!opts.deflate;
   let chunks = [];            // pedaços recebidos ainda não consumidos (sem concat a cada pedaço)
   let total = 0;
   let dead = false;
@@ -63,6 +92,9 @@ function createParser() {
       const b0 = byteAt(0), b1 = byteAt(1);
       const fin = (b0 & 0x80) !== 0;
       const op = b0 & 0x0f;
+      const rsv1 = (b0 & 0x40) !== 0;
+      if (b0 & 0x30) return fail(events, 'bits reservados');
+      if (rsv1 && (!deflate || op === 0x0 || (op & 0x8))) return fail(events, 'compressão não negociada');
       const masked = (b1 & 0x80) !== 0;
       if (!masked) return fail(events, 'frame sem máscara');
       const controle = (op & 0x8) !== 0;
@@ -86,6 +118,7 @@ function createParser() {
         if (fragments.size + len > MAX_MESSAGE) return fail(events, 'mensagem maior que 64 KB');
       } else if (op === 0x1 || op === 0x2) {
         if (fragments) return fail(events, 'nova mensagem no meio de uma fragmentada');
+        // (comprimida: o limite de 64 KB vale para o texto descomprimido, conferido no inflate)
         if (len > MAX_MESSAGE) return fail(events, 'mensagem maior que 64 KB');
       } else if (op === 0x8 || op === 0x9 || op === 0xA) {
         if (len > MAX_CONTROL) return fail(events, 'controle maior que 125 bytes');
@@ -107,20 +140,29 @@ function createParser() {
         if (fin) {
           const parts = fragments.parts;
           const mensagem = parts.length === 1 ? parts[0] : Buffer.concat(parts, fragments.size);
-          const opcode = fragments.op;
+          const opcode = fragments.op, z = fragments.z;
           fragments = null;
-          events.push({ type: 'message', opcode, data: mensagem });
+          if (!pushMessage(events, opcode, mensagem, z)) return events;
         }
       } else if (fin) {
-        events.push({ type: 'message', opcode: op, data });
+        if (!pushMessage(events, op, data, rsv1)) return events;
       } else {
-        fragments = { op, parts: [data], size: len };
+        fragments = { op, parts: [data], size: len, z: rsv1 };
       }
     }
     return events;
   }
 
+  function pushMessage(events, opcode, data, z) {
+    if (z) {
+      try { data = inflate(data); }
+      catch (err) { fail(events, err && err.code === 'ERR_BUFFER_TOO_LARGE' ? 'mensagem maior que 64 KB' : 'compressão inválida'); return false; }
+    }
+    events.push({ type: 'message', opcode, data });
+    return true;
+  }
+
   return { feed, get dead() { return dead; } };
 }
 
-module.exports = { createParser, frame, MAX_MESSAGE, MAX_CONTROL };
+module.exports = { createParser, frame, textFrame, negotiate, inflate, MAX_MESSAGE, MAX_CONTROL, DEFLATE_MIN };
