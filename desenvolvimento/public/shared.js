@@ -87,6 +87,21 @@ function createGame() {
     { id: 'caos', name: 'Eventos do caos' },
     { id: 'chapeu', name: 'Chapéu roubável' },
   ];
+  // Cartão SURPRESA da votação (escolha -1): mapa sorteado e uma regra só para a próxima partida.
+  //   gun: arma inicial de todos; infinite: essa arma nunca acaba; blade: lâmina ao nascer;
+  //   clima: física da partida inteira; mods: modificadores somados aos da sala; caos: ritmo dos eventos.
+  //   not: modos em que não sai; armas não saem com o modificador "Só faca". Novas sempre no fim.
+  C.SURPRESAS = [
+    { id: 'chinelo', name: 'SÓ CHINELO', desc: 'chinelo infinito para todos, sem caixas', color: '#ff5fa2', gun: 10, infinite: true, mods: ['semcaixas'], not: ['corrida'] },
+    { id: 'motosserra', name: 'MOTOSSERRA PARA TODOS', desc: 'todo mundo nasce com motosserra', color: '#ff8a1e', blade: 2, not: ['corrida'] },
+    { id: 'gelo', name: 'GELO', desc: 'o mapa inteiro escorrega', color: '#8fe3ff', clima: { slip: 3 } },
+    { id: 'granadas', name: 'LANÇA-GRANADAS PARA TODOS', desc: 'todo mundo nasce com lança-granadas', color: '#9bd34a', gun: 12, not: ['corrida'] },
+    { id: 'caos2', name: 'CAOS DOBRADO', desc: 'eventos do caos duas vezes mais rápidos', color: '#ff5fe0', mods: ['caos'], caos: 2 },
+  ];
+  C.surprisesFor = game => C.SURPRESAS.map((s, i) => i).filter(i => {
+    const s = C.SURPRESAS[i];
+    return !(s.not || []).includes(game.mode) && !(s.gun && (game.mods || []).includes('faca'));
+  });
   // chapéu roubável: aparece em first s; +1 ponto a cada every s com ele; reach = distância para pegar
   C.HAT = { first: 8, every: 30, reach: 11 };
   C.HAT_MODES = ['ffa', 'times', 'dominio', 'dominio-times'];   // modos que contam pontos ou abates
@@ -281,7 +296,8 @@ function createGame() {
   C.setPuddles = list => { C.puddles = list || []; };
   C.inPuddle = (x, y) => C.puddles.some(([px, py, r]) => (x - px) ** 2 + (y - py) ** 2 < r * r);
   C.clima = { ...C.CLIMA };
-  C.setClima = cl => Object.assign(C.clima, C.CLIMA, cl || {});
+  C.climaBase = {};                     // clima da partida inteira (surpresa "gelo"); os eventos somam por cima
+  C.setClima = cl => Object.assign(C.clima, C.CLIMA, C.climaBase, cl || {});
   C.climaNormal = () => C.clima.slip === 0 && C.clima.jump === 1 && C.clima.speed === 1;
 
   // Aplica um comando a um estado {x, y, jump, jcd, dc, vx, vy, kx, ky} (kx, ky = empurrão da bexiga).

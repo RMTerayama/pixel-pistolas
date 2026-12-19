@@ -91,7 +91,7 @@ test('horda cooperativa sem treino nem fogo amigo, derrota e votação',()=>{
   for(let i=0;i<3000 && !state.res;i++) m.tick(1/60,i,i%10===0);
   assert.equal(state.practice,false);
   assert.equal(state.res.reason,'defeat');
-  assert.equal(state.res.choices.length,7);
+  assert.equal(state.res.choices.filter(i=>i>=0).length,7);   // mais o cartão SURPRESA (-1)
 });
 
 test('dez ondas, retorno de aliado, corredores, chefes e vitória',()=>{

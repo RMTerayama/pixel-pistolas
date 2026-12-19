@@ -111,14 +111,14 @@ test('treino solo respeita o mapa escolhido', () => {
   assert.equal(state.md.hp, 50);
 });
 
-test('fim de partida oferece todos os outros mapas na votação', () => {
+test('fim de partida oferece todos os outros mapas e o cartão SURPRESA na votação', () => {
   let state;
   const match = createMatch((sock, s) => { if (sock.id === 0) state = JSON.parse(s); }, { map: 2 });
   match.join({ name: 'A' }, { id: 0 }); match.join({ name: 'B' }, { id: 1 });
   match.tick(1 / 60, Date.now());
   match.tick(G.MODES[0].time + 1, Date.now());
   assert.equal(state.match[0], 2);
-  assert.deepEqual(state.res.choices, G.MAPS.map((_, i) => i).filter(i => i !== 2));
+  assert.deepEqual(state.res.choices, [...G.MAPS.map((_, i) => i).filter(i => i !== 2), -1]);
 });
 
 test('bandeira e eliminação em cada mapa: bandeiras nas bases e cada time do seu lado', () => {

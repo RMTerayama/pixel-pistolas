@@ -145,6 +145,20 @@ O modo e os modificadores ficam fixos na sala. Se você estiver sozinho, treina 
 
 Na Corrida armamentista só valem **Um tiro mata** e **Vida baixa**, porque o modo já define as armas e não tem caixas.
 
+### Cartão SURPRESA
+
+Na votação do próximo mapa aparece também o cartão **SURPRESA**. Se ele vencer, o mapa é sorteado e a próxima partida (só ela) ganha uma destas regras:
+
+| Surpresa | O que muda |
+|---|---|
+| Só chinelo | Todo mundo nasce com chinelo infinito e não caem caixas. |
+| Motosserra para todos | Todo mundo nasce com motosserra no lugar da faca. |
+| Gelo | O mapa inteiro escorrega a partida toda. |
+| Lança-granadas para todos | Todo mundo nasce com lança-granadas. |
+| Caos dobrado | Eventos do caos ligados e duas vezes mais frequentes. |
+
+Na Corrida armamentista só saem Gelo e Caos dobrado. Com "Só faca", não saem as surpresas de arma.
+
 ### Eventos do caos
 
 Os eventos saem em ordem embaralhada, sem repetir até todos terem saído.

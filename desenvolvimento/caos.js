@@ -7,7 +7,7 @@ module.exports.forGame = G => function createCaos({ emit, alive, addGrenade, rat
 
   function reset() {
     if (cur && cur.on) emit({ t: 'caos', act: 'end', i: cur.i });
-    cur = null; wait = gap() * 0.6; rain = 0;          // o primeiro vem um pouco antes
+    cur = null; rain = 0; wait = gap() * 0.6;          // o primeiro vem um pouco antes
     G.setClima();
   }
   // saco embaralhado: todos os eventos saem antes de repetir, e nunca o mesmo duas vezes seguidas

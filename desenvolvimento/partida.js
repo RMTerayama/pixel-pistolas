@@ -24,7 +24,11 @@ module.exports = function createMatch(wsSend, game) {
     players, emit: e => events.push(e), spawn: p => spawn(p),
     clear: () => { bullets = []; grenades = []; },
   };
-  const makeRules = () => createRules(game, ctx, !!bot);
+  // surpresa da votação (só nesta partida): o jogo "efetivo" soma os modificadores dela aos da sala
+  let surprise = null;                 // índice em G.SURPRESAS ou null
+  const sur = () => (surprise === null ? null : G.SURPRESAS[surprise]);
+  const effective = () => sur() ? { ...game, mods: [...new Set([...game.mods, ...(sur().mods || [])])] } : game;
+  const makeRules = () => createRules(effective(), ctx, !!bot);
   let rules = makeRules();
   rules.start();
   let zoneIndex = 0;
@@ -96,6 +100,7 @@ module.exports = function createMatch(wsSend, game) {
   const caos = require('./caos').forGame(G)({
     emit: e => events.push(e), addGrenade: g => grenades.push(g),
     alive: () => [...players.values()].filter(p => p.alive && !p.idle),
+    rate: () => sur()?.caos || 1,
   });
   const caosOn = () => rules.mods.includes('caos');
   // chapéu roubável (modificador da sala)
@@ -118,6 +123,7 @@ module.exports = function createMatch(wsSend, game) {
       ? {n:'A EQUIPE',c:'#67f1c7'} : {n:'A HORDA',c:'#ff7587'};
     match.phase = 'results'; match.next = RESULTS_TIME;
     match.choices = G.MAPS.map((_, i) => i).filter(i => i !== G.mapIndex);
+    if (G.surprisesFor(game).length) match.choices.push(-1);    // cartão SURPRESA
     match.votes.clear();
     match.results = { reason, map: G.mapName, mode: rules.def.name, why: horde ? 'Onda ' + horde.state().wave + ' de 10' : rules.why(reason), win, ts: rules.teamScores(),
       unit: rules.def.unit, rows: ranked.map(p => ({
@@ -134,9 +140,12 @@ module.exports = function createMatch(wsSend, game) {
     const top = [...tally].filter(([, n]) => n === max).map(([i]) => i);
     return top.length ? top[Math.floor(Math.random() * top.length)] : G.mapIndex;
   }
-  function startMatch(mapIndex) {
+  function startMatch(mapIndex, surpriseIndex = null) {
     walls.reset();                       // devolve as paredes quebradas ANTES de trocar o mapa
     G.loadMap(mapIndex);
+    surprise = surpriseIndex;
+    G.climaBase = sur()?.clima || {};
+    G.setClima();
     zoneIndex = 0; buildPickups();
     supplies = new Supplies(); bullets = []; grenades = []; puddles = []; G.setPuddles([]);
     ghosts.clear(); horde?.reset(); caos.reset(); chapeu.reset();
@@ -145,13 +154,19 @@ module.exports = function createMatch(wsSend, game) {
     zone = newZone(0);
     match.phase = 'play'; match.time = rules.def.time; match.results = null; match.votes.clear();
     for (const p of players.values()) { resetStats(p); spawn(p); }
-    events.push({ t: 'matchstart', map: G.mapName, mode: rules.practice ? undefined : rules.def.name });
+    events.push({ t: 'matchstart', map: G.mapName, mode: rules.practice ? undefined : rules.def.name, su: surprise ?? undefined });
     console.log(`# nova partida no mapa ${G.mapName}`);
   }
   function updateMatch(dt) {
     if (match.phase === 'results') {
       match.next -= dt;
-      if (match.next <= 0) startMatch(chooseMap());
+      if (match.next <= 0) {
+        const pick = chooseMap();
+        if (pick === -1) {                 // surpresa: mapa sorteado (outro) e uma regra sorteada
+          const maps = G.MAPS.map((_, i) => i).filter(i => i !== G.mapIndex), list = G.surprisesFor(game);
+          startMatch(maps[Math.floor(Math.random() * maps.length)] ?? G.mapIndex, list[Math.floor(Math.random() * list.length)]);
+        } else startMatch(pick);
+      }
       return;
     }
     if (horde) {
@@ -182,10 +197,12 @@ module.exports = function createMatch(wsSend, game) {
     p.idle = !horde && !!p.sock && !players.has(p.id);
     p.sleepT = 0;
     rules.spawned(p);
-    if (game.gun) {
-      p.special=p.gun=game.gun;
+    const startGun = sur()?.gun ?? game.gun;
+    if (startGun) {
+      p.special=p.gun=startGun;
       p.rounds=G.GUNS[p.gun].ammo;
     }
+    if (sur()?.blade) { p.blade = sur().blade; p.bladeUses = G.BLADES[p.blade].uses; }
   }
 
   function addPlayer(name, sock, token) {
@@ -485,6 +502,7 @@ module.exports = function createMatch(wsSend, game) {
         p.ammo = G.MAG_SIZE; p.reload = 0;
         if (p.gun) p.rounds = G.GUNS[p.gun].ammo;
       }
+      if (sur()?.infinite && p.gun === sur().gun) p.rounds = G.GUNS[p.gun].ammo;   // surpresa: chinelo infinito
       if (p.reload > 0) {
         p.reload -= dt;
         if (p.reload <= 0) { p.reload = 0; p.ammo = G.MAG_SIZE; }
@@ -556,6 +574,7 @@ module.exports = function createMatch(wsSend, game) {
       walls: walls.snapshot(),
       g: grenades.map(g => g.sky ? [r2(g.x), r2(g.y), r2(g.fuse), 1] : [r2(g.x), r2(g.y), r2(g.fuse)]),   // 4º = caindo do céu
       cx: caosOn() ? caos.state() : undefined,
+      su: surprise ?? undefined,
       pd: puddles.length ? puddles.map(d => [d.x, d.y, d.r, Math.ceil(d.life * 10) / 10]) : undefined,
       hat: chapeuOn() ? chapeu.state() : undefined,
       practice: !!bot, zone: [zone.x, zone.y, Math.ceil(zone.delay), Math.ceil(zone.time), r2(zone.progress / G.CAPTURE),
@@ -656,6 +675,7 @@ module.exports = function createMatch(wsSend, game) {
     join, leave, receive, realPlayers,
     game,
     _caos: caos, _chapeu: chapeu,        // para os testes forçarem um evento ou mexerem no chapéu
+    _startMatch: (map, su) => startMatch(map, su),
     info: () => ({ count: realPlayers().length, map: G.mapName, mapIndex: G.mapIndex, results: match.phase === 'results',
       mode: G.modeOf(game.mode).name, mods: game.mods }),
     tick(dt, now, send = true) { update(dt); if (send) broadcast(now); }

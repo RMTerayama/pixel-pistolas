@@ -177,7 +177,8 @@
       banner(`CLIMA: ${def.name}`, def.color, true, 'caos');
       tone(700, 950, 0.25, 0.05, 'square'); tone(700, 950, 0.25, 0.05, 'square', 0.35);
     } else if (e.act === 'go') {
-      banner(`${def.name}! ${def.desc}`, def.color, true, 'caos');
+      banner(`${def.name}!`, def.color, true, 'caos');
+      banner(def.desc, def.color, false, 'caos-desc');
       (CAOS_SOM[def.id] || (() => {}))();
     } else if (e.act === 'end') banner(`fim: ${def.name.toLowerCase()}`, '#c9c2db', false, 'caos');
   }
@@ -315,6 +316,12 @@
         streak.clear(); multi.clear(); lastKillAt.clear(); banners.length = 0; lastLeader = null;
         banner(e.mode ? `${e.mode.toUpperCase()} • ${e.map}` : `NOVA PARTIDA • ${e.map}`, '#9fe8ff');
         fanfare(3);
+        if (window.GAME.SURPRESAS[e.su]) {
+          const su = window.GAME.SURPRESAS[e.su];
+          banner(`SURPRESA: ${su.name}!`, su.color, true, 'surpresa');
+          banner(su.desc, su.color, false, 'surpresa-desc');
+          [0, 0.1, 0.2, 0.3, 0.45].forEach((d, i) => tone(400 + i * 180, 420 + i * 180, 0.1, 0.06, 'square', d + 0.35));
+        }
         break;
       case 'matchend':
         banners.length = 0;
@@ -814,6 +821,17 @@
   }
   const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   const cards = [];                    // retângulos clicáveis dos votos
+  // cartão SURPRESA: faixas coloridas correndo e um "?" grande pulando
+  function surpriseCard(ctx, x, y, w, h, t) {
+    const cores = window.GAME.SURPRESAS.map(s => s.color);
+    for (let i = 0; i < w; i += 4) {
+      ctx.fillStyle = cores[Math.floor(i / 4 + t * 6) % cores.length] + '55';
+      ctx.fillRect(x + i, y, 4, h);
+    }
+    ctx.fillStyle = 'rgba(13,11,20,.55)'; ctx.fillRect(x, y, w, h);
+    const s = h > 40 ? 40 : 22, jump = Math.round(Math.abs(Math.sin(t * 4)) * (h > 40 ? 5 : 3));
+    text(ctx, '?', x + w / 2, y + h / 2 + s / 3 - jump, '#ffe18b', s, 3);
+  }
 
   function drawMatchHud(ctx, dt, t, info) {
     const m = info.latest.match, G2 = window.GAME;
@@ -854,28 +872,27 @@
         text(ctx, `${team ? '' : T[0].name + ' '}${md.ts[team]}${team ? ' ' + T[1].name : ''}`, x + bw / 2, y + 10, T[team].color, 8, 1);
       }
     }
-    // evento do caos: aviso piscando e contagem
-    const cz = caosOf(info.latest);
-    if (cz && phase !== 2) {
-      const y = phase === 0 && md.ts ? 50 : 35;
-      const label = cz.on ? `${cz.def.name}  ${cz.left}s` : `CLIMA EM ${cz.left}: ${cz.def.name}`;
+    // pílulas embaixo do painel: surpresa da partida, evento do caos, chapéu (uma embaixo da outra)
+    let pillY = phase === 0 && md.ts ? 50 : 35;
+    const pill = (label, color, frac = 1, show = true) => {
       ctx.font = 'bold 8px "Courier New", monospace';
       const cw = Math.ceil(ctx.measureText(label).width) + 12;
-      ctx.fillStyle = 'rgba(13,11,20,.8)'; ctx.fillRect(W / 2 - cw / 2, y, cw, 12);
-      ctx.fillStyle = cz.def.color; ctx.fillRect(W / 2 - cw / 2, y + 11, Math.round(cw * (cz.on ? cz.left / G2.CAOS_TIME : 1)), 1);
-      if (cz.on || Math.floor(t * 4) % 2) text(ctx, label, W / 2, y + 9, cz.def.color, 8, 1);
-    }
-    // chapéu: quanto falta para o próximo ponto (e quem está com ele)
+      ctx.fillStyle = 'rgba(13,11,20,.8)'; ctx.fillRect(W / 2 - cw / 2, pillY, cw, 12);
+      ctx.fillStyle = color; ctx.fillRect(W / 2 - cw / 2, pillY + 11, Math.round(cw * frac), 1);
+      if (show) text(ctx, label, W / 2, pillY + 9, color, 8, 1);
+      pillY += 15;
+    };
+    const su = G2.SURPRESAS[info.latest.su];
+    if (su && phase !== 2) pill(`SURPRESA: ${su.name}`, su.color);
+    const cz = caosOf(info.latest);
+    if (cz && phase !== 2)
+      pill(cz.on ? `${cz.def.name}  ${cz.left}s` : `CLIMA EM ${cz.left}: ${cz.def.name}`, cz.def.color,
+        cz.on ? cz.left / G2.CAOS_TIME : 1, cz.on || Math.floor(t * 4) % 2);
     const hat = info.latest.hat;
     if (hat && hat[2] && phase !== 2) {
       const holder = ps.find(p => p.id === hat[2]);
-      const y = (phase === 0 && md.ts ? 50 : 35) + (cz ? 15 : 0);
-      const label = hat[2] === info.myId ? `SEU CHAPÉU: +1 PONTO EM ${hat[3]}s` : `CHAPÉU: ${holder ? holder.n : '?'} (+1 em ${hat[3]}s)`;
-      ctx.font = 'bold 8px "Courier New", monospace';
-      const cw = Math.ceil(ctx.measureText(label).width) + 12;
-      ctx.fillStyle = 'rgba(13,11,20,.8)'; ctx.fillRect(W / 2 - cw / 2, y, cw, 12);
-      ctx.fillStyle = '#f1c40f'; ctx.fillRect(W / 2 - cw / 2, y + 11, Math.round(cw * (1 - hat[3] / G2.HAT.every)), 1);
-      text(ctx, label, W / 2, y + 9, '#f1c40f', 8, 1);
+      pill(hat[2] === info.myId ? `SEU CHAPÉU: +1 PONTO EM ${hat[3]}s` : `CHAPÉU: ${holder ? holder.n : '?'} (+1 em ${hat[3]}s)`,
+        '#f1c40f', 1 - hat[3] / G2.HAT.every);
     }
     // contagem final
     if (phase === 0 && !round && def.time && time <= 10 && time > 0) {
@@ -984,10 +1001,11 @@
       ctx.strokeStyle = chosen ? '#f1c40f' : hover ? '#c9c2db' : '#4a4063'; ctx.lineWidth = chosen ? 2 : 1;
       ctx.strokeRect(x + 0.5, y + 0.5, cw - 1, ch - 1);
       const prev = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
-      if (big) ctx.drawImage(thumb(mi), x + 15, y + 8, 120, 72);
+      if (mi < 0) surpriseCard(ctx, big ? x + 15 : x + 6, big ? y + 8 : y + 7, big ? 120 : 60, big ? 72 : 36, t);
+      else if (big) ctx.drawImage(thumb(mi), x + 15, y + 8, 120, 72);
       else ctx.drawImage(thumb(mi), x + 6, y + 7, 60, 36);
       ctx.imageSmoothingEnabled = prev;
-      const label = `[${k + 1}] ${window.GAME.MAPS[mi].name}`, color = chosen ? '#f1c40f' : '#fff';
+      const label = `[${k + 1}] ${mi < 0 ? 'SURPRESA!' : window.GAME.MAPS[mi].name}`, color = chosen ? '#f1c40f' : '#fff';
       if (big) text(ctx, label, x + cw / 2, y + 91, color, 8, 1);
       else text(ctx, label, x + 108, y + 22, color, label.length > 17 ? 7 : 8, 1);
       // votos (quadradinhos amarelos)

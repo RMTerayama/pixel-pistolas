@@ -109,6 +109,7 @@ test('cliente sem erros: todos os eventos do protocolo', () => {
   for (let i = 0; i < G.EMOTES.length; i++) ev.push({ t: 'emote', id, i }, { t: 'emote', id: o, i }, { t: 'chorus', i, ids: [id, o] });
   ev.push({ t: 'say', id: o, text: 'OI!' }, { t: 'msg', text: 'mensagem' });
   ev.push({ t: 'matchstart', map: 'Mapa', mode: 'Times' }, { t: 'matchstart', map: 'Mapa' });
+  for (let su = 0; su <= G.SURPRESAS.length; su++) ev.push({ t: 'matchstart', map: 'Mapa', su });
   for (const act of ['drop', 'capture', 'return', 'take']) ev.push({ t: 'flag', act, team: 1, by: 0, name: me.name, x, y });
   for (const act of ['go', 'end', 'prep']) ev.push({ t: 'round', act, n: 2, team: 1, timeUp: act === 'end' });
   ev.push({ t: 'matchend', winner: me.name, wc: '#fff', reason: 'limit' });
