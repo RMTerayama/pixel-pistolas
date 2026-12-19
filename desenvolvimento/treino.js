@@ -37,8 +37,8 @@ function forGame(G) {
       bot.bits = B.FIRE;
       bot.shotWait = 0.48;
     }
-    // colado no alvo: tenta a facada
-    if (visible && distance < G.KNIFE.reach && target.spawnProt <= 0 && !target.idle) bot.bits |= B.KNIFE;
+    // ao alcance da lâmina (faca, ou a que pegou na caixa): golpeia
+    if (visible && distance < G.BLADES[bot.blade || 0].reach && target.spawnProt <= 0 && !target.idle) bot.bits |= B.KNIFE;
     bot.acc = (bot.acc || 0) + dt;
     while (bot.acc >= G.STEP) {
       bot.acc -= G.STEP;

@@ -153,6 +153,7 @@ module.exports = function createMatch(wsSend, game) {
     p.grenade = p.boost = p.bits = 0;
     p.dc = p.shield = 0;
     p.gun = p.special = p.rounds = 0;
+    p.blade = p.bladeUses = 0;
     p.dest = null;
     p.ammo = G.MAG_SIZE; p.reload = 0; p.cool = 0; p.knife = 0; p.spawnProt = G.PROTECTION; p.jump = 0; p.jcd = 0;
     // Só quem acaba de entrar pode ficar esperando sem participar da partida.
@@ -229,10 +230,10 @@ module.exports = function createMatch(wsSend, game) {
     }
   }
 
-  // Facada: acerta quem estiver ao alcance, dentro do arco da mira e sem parede no meio.
-  // Colado no alvo (corpos se tocando) acerta mesmo de lado.
+  // Golpe com a lâmina atual (faca, chicote, motosserra ou espada): acerta quem estiver ao alcance,
+  // dentro do arco da mira e sem parede no meio. Colado no alvo (corpos se tocando) acerta mesmo de lado.
   function stab(p) {
-    const { damage: amount, reach, arc, cd } = G.KNIFE;
+    const blade = p.blade || 0, { damage: amount, reach, arc, cd } = G.BLADES[blade];
     p.knife = cd;
     p.spawnProt = 0;
     let hit = false;
@@ -244,16 +245,22 @@ module.exports = function createMatch(wsSend, game) {
       if (off > Math.PI) off = 2 * Math.PI - off;
       if (d > G.RADIUS * 2 && off > arc) continue;
       let blocked = false;
-      for (let i = 1; i < 6 && !blocked; i++) blocked = G.isWall(p.x + dx * i / 6, p.y + dy * i / 6);
+      const steps = Math.max(6, Math.ceil(d / 4));
+      for (let i = 1; i < steps && !blocked; i++) blocked = G.isWall(p.x + dx * i / steps, p.y + dy * i / steps);
       if (blocked) continue;
-      if (damage(o, { owner: p.id, x: o.x, y: o.y, vx: dx, vy: dy, knife: true }, amount)) hit = true;
+      if (damage(o, { owner: p.id, x: o.x, y: o.y, vx: dx, vy: dy, knife: true, bl: blade || undefined }, amount)) hit = true;
     }
-    events.push({ t: 'slash', id: p.id, x: Math.round(p.x), y: Math.round(p.y), a: r2(p.a), hit });
+    events.push({ t: 'slash', id: p.id, x: Math.round(p.x), y: Math.round(p.y), a: r2(p.a), hit, w: blade || undefined });
+    // lâmina da caixa gasta 1 uso por golpe; acabou, volta a faca
+    if (blade && --p.bladeUses <= 0) {
+      p.blade = p.bladeUses = 0;
+      events.push({ t: 'broke', id: p.id, x: Math.round(p.x), y: Math.round(p.y), bl: blade });
+    }
   }
 
   function damage(p, projectile, amount, blast = false) {
     if (p.spawnProt > 0 || p.idle || match.phase !== 'play') return false;
-    const { owner, knife } = projectile;
+    const { owner, knife } = projectile, w = projectile.gun || undefined, bl = projectile.bl;
     const shooter = players.get(owner) || horde?.mobs.get(owner);
     if (rules.friendly(shooter, p)) return false;         // sem fogo amigo
     if (rules.lethal && !blast) amount = p.hp + p.shield;  // modificador "um tiro mata"
@@ -265,7 +272,7 @@ module.exports = function createMatch(wsSend, game) {
     p.shield -= absorbed;
     p.hp = Math.max(0, p.hp - amount + absorbed);
     events.push({ t: 'hit', id: p.id, owner, amount, x: blast ? p.x : projectile.x,
-      y: blast ? p.y : projectile.y, angle: bearing(projectile, p, blast), blast, knife, sh: absorbed || undefined });
+      y: blast ? p.y : projectile.y, angle: bearing(projectile, p, blast), blast, knife, sh: absorbed || undefined, w, bl });
     if (p.hp) return true;
     const king = p.id > 0 && isKing(p), lost = p.streak || 0, slept = p.sleepT >= G.SLEEP;   // antes de mexer no placar (monstros têm id negativo)
     p.alive = false; p.respawn = G.RESPAWN_TIME;
@@ -292,7 +299,7 @@ module.exports = function createMatch(wsSend, game) {
     }
     if (p === bot) say(bot, ['VOLTO JÁ', 'FOI SORTE!', 'LAG!', 'AI AI AI', 'ME ESPERA...'], true);
     events.push({ t: 'kill', killer: k?.name || '?', kc: k ? rules.colorOf(k) : '#fff',
-      victim: p.name, vc: rules.colorOf(p), x: p.x, y: p.y, blast, knife,
+      victim: p.name, vc: rules.colorOf(p), x: p.x, y: p.y, blast, knife, w, bl,
       revenge, king: king && k && k !== p ? true : undefined, lost: lost >= 3 ? lost : undefined, slept: slept || undefined });
     rules.onKill(k, p, { blast, knife: !!knife });
     return true;
@@ -321,7 +328,7 @@ module.exports = function createMatch(wsSend, game) {
       for (let i = 1; i < steps; i++) {
         if (G.isWall(g.x + dx * i / steps, g.y + dy * i / steps)) { blocked = true; break; }
       }
-      if (!blocked) damage(p, g, Math.round(100 - 80 * d / G.BLAST), true);
+      if (!blocked) damage(p, g, Math.round((100 - 80 * d / G.BLAST) * (g.power || 1)), true);
     }
     walls.blast(g.x, g.y);
   }
@@ -448,12 +455,15 @@ module.exports = function createMatch(wsSend, game) {
       const travel = Math.min(dt, b.life);
       const steps = Math.ceil(gun.speed * travel / 3);
       const shooter = players.get(b.owner);
+      // lança-granadas: explode na parede, em quem tocar ou no fim do alcance
+      const boom = () => { explode({ owner: b.owner, x: b.x, y: b.y, power: gun.power }); return false; };
       for (let i = 0; i < steps; i++) {
-        if (!advance(b, travel / steps, events)) return false;
+        if (!advance(b, travel / steps, events)) return gun.explode ? boom() : false;
         for (const p of victims) {
           if (!p.alive || b.struck?.has(p.id) || p.id === b.owner || p.jump > 0 || p.idle) continue;   // bala atravessa quem está protegido
           if (rules.friendly(shooter, p)) continue;                             // e os aliados
           if (Math.hypot(p.x - b.x, p.y - b.y) < G.RADIUS + 2) {
+            if (gun.explode) return boom();
             if (!damage(p, b, gun.damage)) continue;
             if (gun.pierce) {
               (b.struck ??= new Set()).add(p.id);
@@ -464,7 +474,7 @@ module.exports = function createMatch(wsSend, game) {
         }
       }
       b.life -= dt;
-      return b.life > 0;
+      return b.life > 0 || (gun.explode ? boom() : false);
     });
     grenades = grenades.filter(g => moveGrenade(g, dt));
   }
@@ -481,7 +491,7 @@ module.exports = function createMatch(wsSend, game) {
         m: (p.bits & B.AIM) ? 1 : 0, j: r2(p.jump), jc: r2(p.jcd), sp: r2(Math.max(0, p.spawnProt)), ip: p.idle && p.alive ? 1 : 0, zz: p.alive && p.sleepT >= G.SLEEP ? 1 : 0,
         reloadLeft: r2(p.reload),
         gc: Math.ceil(p.grenade * 10) / 10, boost: Math.ceil(p.boost), kn: r2(p.knife),
-        gun: p.gun, special: p.special, rounds: p.rounds,
+        gun: p.gun, special: p.special, rounds: p.rounds, bl: p.blade || undefined, bu: p.blade ? p.bladeUses : undefined,
         tm: p.team, sc: rules.score(p), kf: rules.knifeHand(p) ? 1 : undefined, hv: p.hv || undefined,
       })),
       // balas: id, posição e velocidade -> o cliente as move suavemente entre pacotes

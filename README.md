@@ -60,7 +60,7 @@ Visão geral (detalhes no `AGENTS.md`):
 | Andar | **W A S D** ou setas |
 | Mirar (tiro preciso, anda mais devagar) | **Botão esquerdo** (segurar) |
 | Atirar | **Botão direito** |
-| Faca (golpe de perto) | **F** ou **botão do meio** |
+| Faca ou lâmina da caixa (golpe de perto; a motosserra corta enquanto segura) | **F** ou **botão do meio** |
 | Pular (esquiva das balas) | **Espaço** |
 | Arrancada (dash) | **Shift** em movimento |
 | Granada (abre passagens nas paredes por 15 s) | **G** |
@@ -71,6 +71,34 @@ Visão geral (detalhes no `AGENTS.md`):
 | Emotes: GG, risada, provocar, dancinha, F, vacilou, foi mal, bora, calma e os ícones caveira, fogo e coração partido | **T** (segure, aponte com o mouse e solte; clique esquerdo também escolhe e o direito cancela) ou **1** a **9** (os ícones só pela roda) |
 | Votar no próximo mapa (tela de resultado) | **1 a 9** ou clique |
 | Sair da sala | **Esc** |
+
+## Armas
+
+Todo mundo começa com a **pistola** (8 balas, recarga sem limite), a **faca** e a **granada**. As outras armas caem nas **caixas de suprimento**: você carrega uma arma especial por vez (**E** pega, **Q** troca com a pistola) e volta para a pistola quando a munição acaba.
+
+| Arma | Pente | Dano | Como é |
+|---|---|---|---|
+| Escopeta | 6 | 19 × 6 | Espalha muito, de perto |
+| SMG | 32 | 15 | A mais rápida |
+| Precisão | 5 | 82 | Bala muito veloz, de longe |
+| Ricochete | 12 | 38 | Quica 2 vezes na parede |
+| Fuzil | 24 | 25 | Rápido e preciso |
+| Revólver | 6 | 58 | Forte e certeiro |
+| Besta | 7 | 74 | Atravessa 2 alvos |
+| Gêmeas | 16 | 22 × 2 | Dois tiros por vez |
+| Plasma | 10 | 34 | Quica 3 vezes e atravessa 1 alvo |
+| **Chinelo** | 5 | 40 | O chinelo da mãe: gira no ar, quica 3 vezes ("tlec") e acerta com "PLAFT!" |
+| **Lança-chamas** | 60 | 6 por chama | Jato curto de fogo que atravessa até 3 alvos |
+| **Lança-granadas** | 4 | explosão | Granada que explode ao bater em alguém, na parede ou no fim do alcance (75% do dano da granada de mão) |
+
+As caixas também trazem **lâminas**, que **substituem a faca** (tecla **F**) sem mexer na arma de fogo. Cada golpe gasta um uso. Quando acabam, a lâmina quebra e a faca volta. Quem morre deixa cair a arma especial e a lâmina, com o que sobrou.
+
+| Lâmina | Usos | Dano | Como é |
+|---|---|---|---|
+| Faca | ∞ | 50 | A de sempre: perto e à frente |
+| **Chicote** | 18 | 34 | Alcance longo (mais que o dobro da faca), mas estreito; estala na ponta |
+| **Motosserra** | 90 | 8 por corte | Segure **F**: corta sem parar enquanto o motor ronca |
+| **Espada longa** | 14 | 70 | Golpe lento e largo, que pega até quem está do lado |
 
 ## Criar uma sala
 
