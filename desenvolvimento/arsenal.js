@@ -86,8 +86,8 @@ function forGame(G) {
     const x = p.x + Math.cos(p.a) * 9, y = p.y + Math.sin(p.a) * 9;
     events.push({ t: 'shot', id: p.id, x: Math.round(x), y: Math.round(y), gun: id });
     if (G.isWall(x, y)) {
-      // cano dentro da parede: bala some, mas a granada explode ali mesmo (sai do corpo e bate na parede)
-      if (gun.explode) emit({ owner: p.id, gun: id, x: p.x, y: p.y, vx: Math.cos(p.a) * gun.speed, vy: Math.sin(p.a) * gun.speed, life: 0.1, bounces: 0 });
+      // cano dentro da parede: bala some, mas a granada explode (e a bexiga estoura) ali mesmo
+      if (gun.explode || gun.splash) emit({ owner: p.id, gun: id, x: p.x, y: p.y, vx: Math.cos(p.a) * gun.speed, vy: Math.sin(p.a) * gun.speed, life: 0.1, bounces: 0 });
       return;
     }
     for (let i = 0; i < (gun.pellets || 1); i++) {
@@ -103,7 +103,7 @@ function forGame(G) {
     const x = b.x + b.vx * dt, y = b.y + b.vy * dt;
     if (!G.isWall(x, y)) { b.x = x; b.y = y; return true; }
     const gun = G.GUNS[b.gun] || G.GUNS[0];
-    if (!gun.flame) events.push({ t: 'spark', x: Math.round(x), y: Math.round(y), slap: gun.slap ? 1 : undefined });
+    if (!gun.flame && !gun.splash) events.push({ t: 'spark', x: Math.round(x), y: Math.round(y), slap: gun.slap ? 1 : undefined });
     if (!b.bounces) return false;
     b.bounces--;
     const wallX = G.isWall(x, b.y), wallY = G.isWall(b.x, y);

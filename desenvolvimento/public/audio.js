@@ -42,6 +42,7 @@ function sfxShot(v, gun = 0) {
   if (gun === 10) { noise(0.08, 0.3 * v, 1800); tone(900, 300, 0.12, 0.07 * v, 'triangle'); return; }      // chinelo voando
   if (gun === 11) { noise(0.09, 0.16 * v, 520 + Math.random() * 200); return; }                               // fwoosh
   if (gun === 12) { actionSound(ac, 'bloop', 0, v); return; }
+  if (gun === 13) { tone(260, 520, 0.14, 0.06 * v, 'sine'); noise(0.06, 0.1 * v, 900); return; }               // bexiga: fwup
   const [duration, freq, pitch] = [[0.12,2500,300],[0.31,1200,160],[0.07,3200,380],[0.33,4100,550],[0.12,1800,920],[.1,2500,210],[.23,1650,180],[.14,4900,710],[.115,3440,460],[.24,780,1240]][gun] || [0.12,2500,300];
   noise(duration, 0.35 * v, freq);
   tone(pitch, gun === 4 ? 230 : 60, duration * 0.8, 0.12 * v, gun === 4 || gun === 9 ? 'sine' : 'square');

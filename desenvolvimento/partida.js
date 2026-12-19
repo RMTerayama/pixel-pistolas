@@ -17,6 +17,7 @@ module.exports = function createMatch(wsSend, game) {
   const ghosts = new Map();    // token da aba -> placar de quem caiu (para reconectar sem perder pontos)
   let bullets = [];
   let grenades = [];
+  let puddles = [];                     // poças da bexiga: {x, y, r, life}
   let bot = null;
   // regras do modo (modos.js); no treino com o bot vale sempre "todos contra todos"
   const ctx = {
@@ -137,7 +138,7 @@ module.exports = function createMatch(wsSend, game) {
     walls.reset();                       // devolve as paredes quebradas ANTES de trocar o mapa
     G.loadMap(mapIndex);
     zoneIndex = 0; buildPickups();
-    supplies = new Supplies(); bullets = []; grenades = [];
+    supplies = new Supplies(); bullets = []; grenades = []; puddles = []; G.setPuddles([]);
     ghosts.clear(); horde?.reset(); caos.reset(); chapeu.reset();
     rules = makeRules();
     rules.start();
@@ -176,7 +177,7 @@ module.exports = function createMatch(wsSend, game) {
     p.gun = p.special = p.rounds = 0;
     p.blade = p.bladeUses = 0;
     p.dest = null;
-    p.ammo = G.MAG_SIZE; p.reload = 0; p.cool = 0; p.knife = 0; p.spawnProt = G.PROTECTION; p.jump = 0; p.jcd = 0; p.vx = p.vy = 0;
+    p.ammo = G.MAG_SIZE; p.reload = 0; p.cool = 0; p.knife = 0; p.spawnProt = G.PROTECTION; p.jump = 0; p.jcd = 0; p.vx = p.vy = p.kx = p.ky = 0;
     // Só quem acaba de entrar pode ficar esperando sem participar da partida.
     p.idle = !horde && !!p.sock && !players.has(p.id);
     p.sleepT = 0;
@@ -238,7 +239,8 @@ module.exports = function createMatch(wsSend, game) {
       if (G.step(p, p.bits, G.STEP)) events.push({ t: 'jump', id: p.id });
       if (p.bits & B.TAKE) { if (rules.supplies) supplies.take(p, events); }
       else if ((p.bits & B.SWAP) && rules.canSwap(p)) p.gun = p.gun ? 0 : p.special;
-      if (Math.hypot(p.x - x, p.y - y) > 3) events.push({ t: 'dash', id: p.id, x, y, endX: p.x, endY: p.y });
+      // arrancada: o step acabou de armar a recarga (empurrão da bexiga também anda mais de 3 px, mas não é dash)
+      if (p.dc === G.DASH_CD && Math.hypot(p.x - x, p.y - y) > 3) events.push({ t: 'dash', id: p.id, x, y, endX: p.x, endY: p.y });
       if ((p.bits & B.THROW) && !p.grenade && Number.isFinite(c[3]) && rules.canThrow(p)) {
         const range = Math.max(0, Math.min(G.RANGE, c[3]));
         grenades.push({ owner: p.id, x: p.x, y: p.y, fuse: G.FUSE,
@@ -355,6 +357,24 @@ module.exports = function createMatch(wsSend, game) {
     walls.blast(g.x, g.y);
   }
 
+  // bexiga estourou: empurra quem estiver perto (inclusive quem jogou) e deixa uma poça
+  function splash(b) {
+    const S = G.SPLASH, len = Math.hypot(b.vx, b.vy) || 1, wet = [];
+    for (const p of players.values()) {
+      if (!p.alive || p.idle) continue;
+      const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy);
+      if (d >= S.r) continue;
+      const f = S.push * (1 - 0.5 * d / S.r);
+      const [ux, uy] = d > 1 ? [dx / d, dy / d] : [b.vx / len, b.vy / len];
+      p.kx = (p.kx || 0) + ux * f; p.ky = (p.ky || 0) + uy * f;
+      wet.push(p.id);
+    }
+    puddles.push({ x: Math.round(b.x), y: Math.round(b.y), r: S.puddle, life: S.life });
+    if (puddles.length > 12) puddles.shift();
+    events.push({ t: 'splash', x: Math.round(b.x), y: Math.round(b.y), owner: b.owner, ids: wet.length ? wet : undefined });
+    return false;
+  }
+
   function moveGrenade(g, dt) {
     // A velocidade cai linearmente até parar sobre a mira em 0,75 s.
     const remaining = Math.max(0, g.fuse - (G.FUSE - 0.75));
@@ -420,6 +440,11 @@ module.exports = function createMatch(wsSend, game) {
     updateMatch(dt);
     if (match.phase === 'results') return;
     if (caosOn()) caos.tick(dt);
+    if (puddles.length) {                // poças secando (o step de todos usa G.puddles)
+      for (const d of puddles) d.life -= dt;
+      puddles = puddles.filter(d => d.life > 0);
+    }
+    G.setPuddles(puddles.map(d => [d.x, d.y, d.r]));
     if (chapeuOn()) chapeu.tick(dt);
     walls.update(dt, horde ? [...targets()] : players, grenades, supplies.items);
     updateZone(dt);
@@ -483,13 +508,15 @@ module.exports = function createMatch(wsSend, game) {
       const shooter = players.get(b.owner);
       // lança-granadas: explode na parede, em quem tocar ou no fim do alcance
       const boom = () => { explode({ owner: b.owner, x: b.x, y: b.y, power: gun.power }); return false; };
+      const end = () => (gun.explode ? boom() : gun.splash ? splash(b) : false);
       for (let i = 0; i < steps; i++) {
-        if (!advance(b, travel / steps, events)) return gun.explode ? boom() : false;
+        if (!advance(b, travel / steps, events)) return end();
         for (const p of victims) {
           if (!p.alive || b.struck?.has(p.id) || p.id === b.owner || p.jump > 0 || p.idle) continue;   // bala atravessa quem está protegido
           if (rules.friendly(shooter, p)) continue;                             // e os aliados
           if (Math.hypot(p.x - b.x, p.y - b.y) < G.RADIUS + 2) {
             if (gun.explode) return boom();
+            if (gun.splash) return splash(b);
             if (!damage(p, b, gun.damage)) continue;
             if (gun.pierce) {
               (b.struck ??= new Set()).add(p.id);
@@ -500,7 +527,7 @@ module.exports = function createMatch(wsSend, game) {
         }
       }
       b.life -= dt;
-      return b.life > 0 || (gun.explode ? boom() : false);
+      return b.life > 0 || end();
     });
     grenades = grenades.filter(g => moveGrenade(g, dt));
   }
@@ -519,7 +546,8 @@ module.exports = function createMatch(wsSend, game) {
         gc: Math.ceil(p.grenade * 10) / 10, boost: Math.ceil(p.boost), kn: r2(p.knife),
         gun: p.gun, special: p.special, rounds: p.rounds, bl: p.blade || undefined, bu: p.blade ? p.bladeUses : undefined,
         tm: p.team, sc: rules.score(p), kf: rules.knifeHand(p) ? 1 : undefined, hv: p.hv || undefined,
-        vx: G.clima.slip ? r2(p.vx || 0) : undefined, vy: G.clima.slip ? r2(p.vy || 0) : undefined,
+        vx: G.clima.slip || puddles.length ? r2(p.vx || 0) : undefined, vy: G.clima.slip || puddles.length ? r2(p.vy || 0) : undefined,
+        kx: p.kx ? r2(p.kx) : undefined, ky: p.ky ? r2(p.ky) : undefined,
       })),
       // balas: id, posição e velocidade -> o cliente as move suavemente entre pacotes
       b: bullets.map(b => [b.id, Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy), b.gun]),
@@ -528,6 +556,7 @@ module.exports = function createMatch(wsSend, game) {
       walls: walls.snapshot(),
       g: grenades.map(g => g.sky ? [r2(g.x), r2(g.y), r2(g.fuse), 1] : [r2(g.x), r2(g.y), r2(g.fuse)]),   // 4º = caindo do céu
       cx: caosOn() ? caos.state() : undefined,
+      pd: puddles.length ? puddles.map(d => [d.x, d.y, d.r, Math.ceil(d.life * 10) / 10]) : undefined,
       hat: chapeuOn() ? chapeu.state() : undefined,
       practice: !!bot, zone: [zone.x, zone.y, Math.ceil(zone.delay), Math.ceil(zone.time), r2(zone.progress / G.CAPTURE),
         zone.holder || 0, rules.zonePoints ? 1 : 0],

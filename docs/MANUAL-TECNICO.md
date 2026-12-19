@@ -104,13 +104,14 @@ Todas as mensagens são JSON com o campo `t`.
 |---|---|
 | `q` | Último comando deste jogador aplicado pelo servidor |
 | `ts` | Relógio do servidor (ms) |
-| `p` | Jogadores: `id, n` (nome), `c` (cor), `sk` (visual), `x, y, a` (ângulo), `hp, al` (vivo), `k, d` (abates e mortes; no treino, os do treino), `dc` (recarga do dash), `shield, am` (munição da pistola), `rl` (recarregando), `reloadLeft, rs` (segundos para renascer), `m` (mirando), `j, jc` (pulo e recarga), `sp` (proteção de nascimento), `ip` (protegido por inatividade), `zz` (dorminhoco: `C.SLEEP` s sem tecla, botão nem giro da mira), `gc` (recarga da granada), `boost, kn` (recarga da faca ou lâmina), `gun, special, rounds`, `bl, bu` (lâmina da caixa e usos restantes; ausentes com a faca), `tm` (time 0/1), `sc` (pontuação do modo), `kf` (só faca na mão), `hv` (carregando bandeira), `vx, vy` (velocidade; só quando o clima escorrega) |
+| `p` | Jogadores: `id, n` (nome), `c` (cor), `sk` (visual), `x, y, a` (ângulo), `hp, al` (vivo), `k, d` (abates e mortes; no treino, os do treino), `dc` (recarga do dash), `shield, am` (munição da pistola), `rl` (recarregando), `reloadLeft, rs` (segundos para renascer), `m` (mirando), `j, jc` (pulo e recarga), `sp` (proteção de nascimento), `ip` (protegido por inatividade), `zz` (dorminhoco: `C.SLEEP` s sem tecla, botão nem giro da mira), `gc` (recarga da granada), `boost, kn` (recarga da faca ou lâmina), `gun, special, rounds`, `bl, bu` (lâmina da caixa e usos restantes; ausentes com a faca), `tm` (time 0/1), `sc` (pontuação do modo), `kf` (só faca na mão), `hv` (carregando bandeira), `vx, vy` (velocidade; só quando escorrega: clima ou poça no mapa), `kx, ky` (empurrão da bexiga, enquanto dura) |
 | `b` | Balas: `[id, x, y, vx, vy, arma]` |
 | `drops` | Armas e caixas no chão: `[x, y, item, munição ou usos, queda, vida, usada]`. `item` ≥ 0 é arma (`C.GUNS`); negativo é lâmina (`C.BLADES[-item]`). Use `C.itemOf(item)` |
 | `nextDrop` | Segundos até a próxima caixa |
 | `walls` | Paredes abertas: `[id do tile, décimos de segundo até reconstruir]` |
 | `g` | Granadas: `[x, y, pavio]`; `[x, y, pavio, 1]` = granada caindo do céu (os primeiros `C.SKY` s são a queda) |
 | `cl` | Clima da física, quando não é o normal: `{slip, jump, speed}` (ver `C.CLIMA`). O cliente aplica com `G.setClima` antes de prever |
+| `pd` | Poças da bexiga: `[x, y, raio, segundos]`. O cliente aplica com `G.setPuddles` antes de prever (dentro da poça o `step` escorrega) |
 | `hat` | Chapéu: `[x, y, id do dono (0 = no chão), segundos para o próximo ponto]`. Ausente sem o modificador ou antes de aparecer |
 | `cx` | Evento do caos: `[índice em C.CAOS, 0 aviso / 1 valendo, segundos]`. Ausente sem o modificador ou sem evento |
 | `practice` | Treino com o bot |
@@ -126,7 +127,8 @@ Todas as mensagens são JSON com o campo `t`.
 
 | `t` | Significado |
 |---|---|
-| `shot`, `spark` | Disparo; bala batendo na parede (`slap` no chinelo; o lança-chamas não solta faísca) |
+| `shot`, `spark` | Disparo; bala batendo na parede (`slap` no chinelo; o lança-chamas e a bexiga não soltam faísca) |
+| `splash` | Bexiga estourou em `x, y` (`owner`); `ids` = quem foi empurrado |
 | `hit` | Dano: `id` (vítima), `owner`, `amount`, `angle`, `blast`, `knife` (golpe de lâmina), `sh` (dano que o escudo segurou; o cliente toca o "TONG!"), `w` (arma de fogo que acertou), `bl` (lâmina da caixa) |
 | `kill` | Abate: `killer, kc, victim, vc` (cores do time nos modos com times), `blast`, `knife`, `revenge` (1 vingança, 2+ vingança dupla; só entre jogadores, nunca com monstros da horda), `king` (a vítima era a única líder em abates), `lost` (sequência perdida, quando ≥ 3), `slept` (a vítima estava dormindo), `w`, `bl` (arma ou lâmina do abate; o feed mostra a `tag`) |
 | `slash` | Golpe de faca ou lâmina (`hit` se acertou alguém; `w` = lâmina da caixa) |
@@ -216,7 +218,8 @@ No **treino** (sozinho com o bot), `practice = true`: vale sempre "todos contra 
 
 ### Armas e lâminas
 
-- **Armas de fogo** ficam em `C.GUNS` (`shared.js`). **Armas novas entram no fim**, porque a arma inicial da sala, as caixas e o estado guardam o índice. Campos opcionais: `pellets`, `bounces`, `pierce`, `aimSpread` (espalha mesmo mirando), `slap` (faísca com "tlec"), `flame` (sem faísca na parede), `explode` + `power` (o projétil vira explosão em `partida.js`) e `tag` (rótulo no feed).
+- **Armas de fogo** ficam em `C.GUNS` (`shared.js`). **Armas novas entram no fim**, porque a arma inicial da sala, as caixas e o estado guardam o índice. Campos opcionais: `pellets`, `bounces`, `pierce`, `aimSpread` (espalha mesmo mirando), `slap` (faísca com "tlec"), `flame` (sem faísca na parede), `explode` + `power` (o projétil vira explosão em `partida.js`), `splash` (bexiga: sem dano; `splash()` em `partida.js` empurra com `kx, ky` e cria poça, ver `C.SPLASH`) e `tag` (rótulo no feed). Arma com o cano dentro da parede não solta bala, mas `explode`/`splash` estouram ali mesmo.
+- **Empurrão e poças** ficam no `C.step` (como o clima): `kx, ky` somam ao movimento e caem rápido; dentro de `C.puddles` a aceleração escorrega. A arrancada é reconhecida pela recarga armada no passo (`dc === DASH_CD`), não pela distância.
 - **Lâminas** ficam em `C.BLADES`, e a faca é o índice 0 (`C.KNIFE`). Cada uma tem `damage, reach, arc, cd, anim`; as da caixa têm também `uses`, e a motosserra tem `hold`, para o cliente mandar `KNIFE` enquanto F estiver apertado. O jogador guarda `blade`/`bladeUses`; `stab()` usa a lâmina atual e gasta 1 uso por golpe.
 - **Caixas** (`arsenal.js`): o saco sorteia todas as armas especiais e as lâminas antes de repetir. Lâmina usa índice negativo no item, e `C.itemOf` resolve os dois casos. Pegar lâmina troca só a faca; morrer derruba a arma especial e a lâmina.
 - **Cliente** (`game.js`): desenho na mão (`drawPlayer`), projétil (`drawBullet`), golpe (`drawSlash`), lâmina nas costas (`drawBackBlade`), som do tiro (`audio.js → sfxShot`) e sons de ação (`action.js`).
@@ -276,9 +279,10 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `temas.test.js` | Todo mapa tem tema, nomes únicos, cada objeto tem desenho e a pintura cobre o mapa, também com parede quebrada |
 | `skins.test.js` | Eixos e limites; migração do visual antigo; normalização e sorteio |
 | `cliente.test.js` | O cliente inteiro (`public/*.js`, na ordem do `index.html`) num navegador falso (`navegador-falso.js`: DOM, canvas, áudio e WebSocket de mentira) ligado a partidas reais de cada modo, com teclas e mouse; fim de partida e voto; todos os eventos do protocolo; tecla N. Falha se o cliente mandar qualquer `err` |
+| `bexiga.test.js` | Bexiga sem dano empurra o alvo e deixa poça; poça escorrega e seca; quem joga encostado leva o banho; predição com `kx, ky` e poças igual ao servidor |
 | `chapeu.test.js` | Chapéu desligado por padrão e só nos modos certos; aparece em lugar aberto; pegar; +1 a cada 30 s; roubo no abate; queda ao morrer sozinho ou sair; ponto para o time; fim de partida pelos pontos e prêmio REI DO CHAPÉU |
 | `caos.test.js` | Caos desligado por padrão; ciclo aviso/evento/fim com clima só durante o evento; saco com todos os eventos; fim de partida limpa o clima; chuva de granadas em lugar aberto e abate do CÉU; gelo, mola e café no `step`; predição no gelo igual ao servidor |
-| `balanco.test.js` | Tempo para abater de cada arma e lâmina, medido no servidor (faixas largas); alcance do lança-chamas; pente e usos suficientes |
+| `balanco.test.js` | Tempo para abater de cada arma que machuca e de cada lâmina, medido no servidor (faixas largas); alcance do lança-chamas; pente e usos suficientes |
 | `zoeira.test.js` | Vingança e vingança dupla; derrubar o rei; sequência perdida; escudo no `hit`; prêmios do vexame; falas da Faísca; dorminhoco; horda sem vingança nem rei para monstros |
 
 ### Navegador falso

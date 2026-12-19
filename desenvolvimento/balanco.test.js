@@ -6,6 +6,9 @@ const assert = require('node:assert/strict');
 const createMatch = require('./partida');
 const G = require('./public/shared');
 
+// armas que não machucam de propósito (bexiga d'água) ficam fora das faixas
+const letais = G.GUNS.map((gun, i) => ({ gun, i })).filter(({ gun }) => !gun.splash);
+
 // arma: { gun } ou { blade }; devolve segundos do primeiro disparo até o abate (Infinity = não matou em 6 s)
 function ttk(arma, dist) {
   const events = [];
@@ -31,7 +34,7 @@ function ttk(arma, dist) {
 }
 
 test('armas de fogo: TTK de perto entre 0,4 e 1,6 s (só a escopeta mata num tiro encostado)', () => {
-  G.GUNS.forEach((gun, i) => {
+  letais.forEach(({ gun, i }) => {
     const s = ttk({ gun: i }, 24);
     if (gun.pellets >= 6) assert.ok(s < 0.1, `${gun.name}: ${s}`);
     else assert.ok(s >= 0.4 && s <= 1.6, `${gun.name}: TTK ${s.toFixed(2)} s fora da faixa`);
@@ -39,7 +42,7 @@ test('armas de fogo: TTK de perto entre 0,4 e 1,6 s (só a escopeta mata num tir
 });
 
 test('meia distância: todas ainda matam; escopeta já não mata num tiro', () => {
-  G.GUNS.forEach((gun, i) => {
+  letais.forEach(({ gun, i }) => {
     const s = ttk({ gun: i }, 60);
     assert.ok(s >= 0.3 && s <= 1.8, `${gun.name}: TTK ${s.toFixed(2)} s a 60 px`);
   });
@@ -58,7 +61,7 @@ test('lâminas: todas matam em até 1,6 s; a faca em até 0,7 s', () => {
 });
 
 test('um pente cheio abate alguém; lâmina especial abate pelo menos dois antes de quebrar', () => {
-  for (const gun of G.GUNS) {
+  for (const { gun } of letais) {
     const perShot = gun.explode ? 100 * gun.power : gun.damage * (gun.pellets || 1);
     assert.ok(gun.ammo * perShot >= G.MAX_HP, `${gun.name}: pente só tira ${gun.ammo * perShot}`);
   }

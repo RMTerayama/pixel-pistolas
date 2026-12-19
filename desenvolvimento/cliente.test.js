@@ -63,6 +63,7 @@ for (const [nome, game, extras] of [
   ['arma inicial: lança-chamas', { mode: 'ffa', gun: 11 }, 2],
   ['chapéu e caos juntos', { mode: 'ffa', mods: ['chapeu', 'caos'] }, 2],
   ['chapéu nos times', { mode: 'times', mods: ['chapeu'] }, 3],
+  ['arma inicial: bexiga', { mode: 'ffa', gun: G.GUNS.findIndex(g => g.splash) }, 2],
 ]) {
   test(`cliente sem erros: ${nome}`, () => {
     const { b, step } = ligar(game, extras);
@@ -92,6 +93,7 @@ test('cliente sem erros: todos os eventos do protocolo', () => {
   const ev = [];
   for (let gun = 0; gun < G.GUNS.length; gun++) ev.push({ t: 'shot', id, x, y, gun }, { t: 'shot', id: o, x, y, gun });
   ev.push({ t: 'spark', x, y }, { t: 'spark', x, y, slap: 1 });
+  ev.push({ t: 'splash', x, y, owner: o, ids: [id, o] }, { t: 'splash', x, y, owner: id });
   for (const w of [undefined, 0, 10, 11, 12]) for (const extra of [{}, { knife: 1 }, { blast: 1 }, { sh: 20 }, { bl: 1 }, { bl: 2 }, { bl: 3 }])
     ev.push({ t: 'hit', id, owner: o, amount: 20, x, y, angle: 1, w, ...extra }, { t: 'hit', id: o, owner: id, amount: 20, x, y, angle: 1, w, ...extra });
   const nomes = [me.name, others[0].name, '?'];

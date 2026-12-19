@@ -201,7 +201,8 @@ function syncWalls(rows) {
 
 function onState(m) {
   applyMap(m.map);
-  G.setClima(m.cl);                 // física do clima (caos) igual à do servidor antes de prever
+  G.setClima(m.cl);                 // física do clima (caos) e poças da bexiga iguais às do servidor antes de prever
+  G.setPuddles((m.pd || []).map(d => [d[0], d[1], d[2]]));
   syncWalls(m.walls || []);
   const now = performance.now();
   // estimativa do relógio do servidor (o pacote mais rápido é o mais confiável)
@@ -219,7 +220,7 @@ function onState(m) {
   // reconciliação: parte da posição oficial e reaplica os comandos ainda não confirmados
   const sp = pm.get(myId);
   if (sp && sp.al) {
-    const base = { x: sp.x, y: sp.y, jump: sp.j, jcd: sp.jc, dc: sp.dc, hv: sp.hv || 0, vx: sp.vx || 0, vy: sp.vy || 0 };
+    const base = { x: sp.x, y: sp.y, jump: sp.j, jcd: sp.jc, dc: sp.dc, hv: sp.hv || 0, vx: sp.vx || 0, vy: sp.vy || 0, kx: sp.kx || 0, ky: sp.ky || 0 };
     pending = pending.filter(c => c[0] > m.q);
     for (const c of pending) G.step(base, c[1], STEP);
     if (pred) {
@@ -285,6 +286,12 @@ function onState(m) {
       for (let i = 0; i < 5; i++) particles.push(part(e.x, e.y, e.slap ? '#ff9cc8' : '#f9d76b', 40));
       const self = meLatest();
       if (e.slap && self) actionSound(AudioJogo.context, 'tlec', (e.x - self.x) / 90, Math.max(0, 0.9 - Math.hypot(e.x - self.x, e.y - self.y) / 260));
+    } else if (e.t === 'splash') {         // bexiga estourou
+      for (let i = 0; i < 18; i++) particles.push(part(e.x, e.y, i % 3 ? '#7fd8ff' : '#e2f7ff', 90));
+      const self = meLatest(), d = self ? Math.hypot(e.x - self.x, e.y - self.y) : 0;
+      const vol = Math.max(0.15, 1 - d / 300);
+      noise(0.22, 0.3 * vol, 700); tone(700, 140, 0.16, 0.06 * vol, 'sine');
+      if (e.ids && e.ids.includes(myId)) shake = Math.max(shake, 3);
     } else if (e.t === 'hit') {
       if (e.id === myId && Number.isFinite(e.angle))
         threats.set(e.owner, { angle: e.angle, blast: e.blast, life: 1.05 });
@@ -637,7 +644,7 @@ function drawPlayer(p, t) {
     ctx.fillStyle = '#edf5fa'; ctx.fillRect(9, -2, 4, 1);
     ctx.fillStyle = '#d1dce5'; ctx.fillRect(14, -2, 1, 2);
   } else {
-    const gun = p.gun || 0, len = [6,8,6,11,7,10,6,9,7,8,5,9,8][gun] || 6;
+    const gun = p.gun || 0, len = [6,8,6,11,7,10,6,9,7,8,5,9,8,4][gun] || 6;
     const metal = gun && G.GUNS[gun] ? G.GUNS[gun].color : '#777777';
     ctx.fillStyle = '#181922'; ctx.fillRect(4, -3, len, 4); ctx.fillRect(5, 0, 3, 3);
     ctx.fillStyle = metal; ctx.fillRect(4, -2, len, 2);
@@ -662,6 +669,11 @@ function drawPlayer(p, t) {
     if (gun === 12) {                     // cano grosso + tambor
       ctx.fillStyle = '#272630'; ctx.fillRect(4, -4, 8, 6); ctx.fillStyle = metal; ctx.fillRect(5, -3, 6, 4);
       ctx.fillStyle = '#1d2a12'; ctx.fillRect(6, 1, 4, 3);
+    }
+    if (gun === 13) {                     // bexiga d'água na mão
+      ctx.fillStyle = '#1d5a7a'; ctx.fillRect(6, -4, 7, 7); ctx.fillRect(4, -1, 2, 1);
+      ctx.fillStyle = '#4fc3ff'; ctx.fillRect(7, -3, 5, 5);
+      ctx.fillStyle = '#c8efff'; ctx.fillRect(8, -2, 2, 1);
     }
   }
   ctx.restore();
@@ -886,6 +898,11 @@ function drawBullet(x, y, gun, id, t) {
     ctx.fillStyle = k > 0.5 ? '#ff5a1a' : '#ff9a2a'; ctx.fillRect(x - s, y - s, s * 2, s * 2);
     ctx.fillStyle = '#ffe36a'; ctx.fillRect(x - 1, y - 1, 2, 2);
     ctx.globalAlpha = 1;
+  } else if (gun === 13) {                // bexiga balançando
+    const w = Math.round(Math.sin(t * 25 + id) * 0.6);
+    ctx.fillStyle = '#1d5a7a'; ctx.fillRect(x - 3, y - 3 + w, 6, 6);
+    ctx.fillStyle = '#4fc3ff'; ctx.fillRect(x - 2, y - 2 + w, 4, 4);
+    ctx.fillStyle = '#c8efff'; ctx.fillRect(x - 1, y - 2 + w, 1, 1);
   } else if (gun === 12) {                // granada do lança-granadas
     ctx.fillStyle = '#1d2a12'; ctx.fillRect(x - 2, y - 2, 4, 4);
     ctx.fillStyle = '#9bd34a'; ctx.fillRect(x - 1, y - 1, 3, 3);

@@ -91,6 +91,7 @@ Todo mundo começa com a **pistola** (8 balas, recarga sem limite), a **faca** e
 | **Chinelo** | 5 | 40 | O chinelo da mãe: gira no ar, quica 3 vezes ("tlec") e acerta com "PLAFT!" |
 | **Lança-chamas** | 60 | 6 por chama | Jato curto de fogo que atravessa até 3 alvos |
 | **Lança-granadas** | 4 | explosão | Granada que explode ao bater em alguém, na parede ou no fim do alcance (75% do dano da granada de mão) |
+| **Bexiga d'água** | 6 | nenhum | Estoura empurrando quem estiver perto (inclusive você) e deixa uma poça que escorrega por 8 s |
 
 As caixas também trazem **lâminas**, que **substituem a faca** (tecla **F**) sem mexer na arma de fogo. Cada golpe gasta um uso. Quando acabam, a lâmina quebra e a faca volta. Quem morre deixa cair a arma especial e a lâmina, com o que sobrou.
 

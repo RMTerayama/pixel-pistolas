@@ -53,6 +53,8 @@ function createGame() {
     { name: 'CHINELO', color: '#ff5fa2', ammo: 5, damage: 40, delay: 0.55, speed: 300, life: 1.6, spread: 0.08, bounces: 3, slap: true, tag: 'CHINELO' },
     { name: 'LANÇA-CHAMAS', color: '#ff7a1a', ammo: 60, damage: 6, delay: 0.06, speed: 190, life: 0.34, spread: 0.45, aimSpread: 0.6, pierce: 3, flame: true, tag: 'FOGO' },
     { name: 'LANÇA-GRANADAS', color: '#9bd34a', ammo: 4, damage: 0, delay: 0.9, speed: 250, life: 0.85, spread: 0.06, explode: true, power: 0.75 },
+    //   splash: bexiga d'água, não machuca; estoura empurrando quem estiver perto e deixa uma poça que escorrega (C.SPLASH)
+    { name: 'BEXIGA', color: '#4fc3ff', ammo: 6, damage: 0, delay: 0.6, speed: 240, life: 0.85, spread: 0.05, splash: true, tag: 'BEXIGA' },
   ];
   // item de caixa: índice >= 0 é arma de fogo; negativo é lâmina (-1 chicote, -2 motosserra, -3 espada)
   C.itemOf = id => (id < 0 ? C.BLADES[-id] : C.GUNS[id]) || C.GUNS[0];
@@ -273,11 +275,16 @@ function createGame() {
   //   jump: pulo de mola (multiplica duração e altura); speed: hora do café (multiplica a velocidade)
   // O servidor manda o clima em state.cl e o cliente aplica antes de prever, para a predição bater.
   C.CLIMA = { slip: 0, jump: 1, speed: 1 };
+  // bexiga: raio do estouro, empurrão (px/s no centro), raio e duração da poça, escorregão dentro dela
+  C.SPLASH = { r: 34, push: 230, puddle: 20, life: 8, slip: 3 };
+  C.puddles = [];                       // [[x, y, raio], ...]: o servidor manda em state.pd
+  C.setPuddles = list => { C.puddles = list || []; };
+  C.inPuddle = (x, y) => C.puddles.some(([px, py, r]) => (x - px) ** 2 + (y - py) ** 2 < r * r);
   C.clima = { ...C.CLIMA };
   C.setClima = cl => Object.assign(C.clima, C.CLIMA, cl || {});
   C.climaNormal = () => C.clima.slip === 0 && C.clima.jump === 1 && C.clima.speed === 1;
 
-  // Aplica um comando a um estado {x, y, jump, jcd, dc, vx, vy}.
+  // Aplica um comando a um estado {x, y, jump, jcd, dc, vx, vy, kx, ky} (kx, ky = empurrão da bexiga).
   // Retorna true se começou um pulo neste passo.
   C.step = function (s, bits, dt) {
     const B = C.B;
@@ -308,13 +315,22 @@ function createGame() {
       mx = mx / len * sp; my = my / len * sp;
     }
     // velocidade: sem escorregar ela vira a velocidade-alvo na hora (igual a antes); no gelo, aos poucos
-    const k = C.clima.slip ? 1 - Math.exp(-C.clima.slip * dt) : 1;
+    const slip = C.clima.slip || (C.puddles.length && C.inPuddle(s.x, s.y) ? C.SPLASH.slip : 0);
+    const k = slip ? 1 - Math.exp(-slip * dt) : 1;
     s.vx = (s.vx || 0) + (mx - (s.vx || 0)) * k;
     s.vy = (s.vy || 0) + (my - (s.vy || 0)) * k;
     if (Math.abs(s.vx) < 0.5 && !mx) s.vx = 0;
     if (Math.abs(s.vy) < 0.5 && !my) s.vy = 0;
     if (s.vx) { if (!C.boxHitsWall(s.x + s.vx * dt, s.y, C.RADIUS)) s.x += s.vx * dt; else s.vx = 0; }
     if (s.vy) { if (!C.boxHitsWall(s.x, s.y + s.vy * dt, C.RADIUS)) s.y += s.vy * dt; else s.vy = 0; }
+    // empurrão: soma ao movimento e some rápido
+    if (s.kx || s.ky) {
+      if (!C.boxHitsWall(s.x + s.kx * dt, s.y, C.RADIUS)) s.x += s.kx * dt; else s.kx = 0;
+      if (!C.boxHitsWall(s.x, s.y + s.ky * dt, C.RADIUS)) s.y += s.ky * dt; else s.ky = 0;
+      const f = Math.exp(-7 * dt);
+      s.kx *= f; s.ky *= f;
+      if (Math.hypot(s.kx, s.ky) < 4) s.kx = s.ky = 0;
+    }
     return jumped;
   };
   C.jumpHeight = j => {

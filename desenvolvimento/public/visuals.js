@@ -214,6 +214,7 @@
     }
   }
   const hatPop = [];                             // "+1" subindo da cabeça de quem pontuou
+  const wet = new Map();                         // id -> segundos pingando depois da bexiga
 
   function onEvent(e, myId, latest) {
     if (!G) G = window.GAME;
@@ -321,6 +322,7 @@
         break;
       case 'caos': onCaos(e); break;
       case 'hat': onHat(e, myId, latest); break;
+      case 'splash': for (const id of e.ids || []) wet.set(id, 2); break;
       case 'jump': if (caosOn('mola')) tone(140, 760, 0.28, 0.06, 'sine'); break;
       case 'round': {
         const T = window.GAME.TEAMS;
@@ -362,6 +364,15 @@
     }
     ctx.drawImage(decal, 0, 0);
     caosNow = caosOf(info.latest);
+    // poças da bexiga (somem nos últimos 2 s)
+    for (const [x, y, r, life] of info.latest.pd || []) {
+      const a = Math.min(1, life / 2);
+      ctx.fillStyle = `rgba(70,170,255,${0.35 * a})`;
+      ctx.beginPath(); ctx.ellipse(x, y + 2, r, r * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = `rgba(200,240,255,${0.35 * a})`;
+      ctx.beginPath(); ctx.ellipse(x - r * 0.25, y, r * 0.45, r * 0.18, 0, 0, Math.PI * 2); ctx.fill();
+      if ((t * 3 + x) % 1 < 0.3) { ctx.fillStyle = `rgba(255,255,255,${0.7 * a})`; ctx.fillRect(Math.round(x + r * 0.3), Math.round(y - 2), 2, 1); }
+    }
     if (caosOn('gelo')) {                   // piso escorregadio: brilho de gelo no chão
       ctx.fillStyle = 'rgba(150,215,255,0.32)'; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = 'rgba(255,255,255,0.08)';            // reflexos diagonais
@@ -476,6 +487,18 @@
         const a = t * 7 + k * 2.09, sx = Math.round(x + Math.cos(a) * 7), sy = Math.round(y + Math.sin(a) * 2.5);
         ctx.fillStyle = k === 1 ? '#fff6a8' : '#f1c40f';
         ctx.fillRect(sx, sy - 1, 1, 3); ctx.fillRect(sx - 1, sy, 3, 1);
+      }
+    }
+    // molhados pela bexiga: pingos caindo
+    for (const [id, left] of wet) {
+      const vp = info.view.players.find(p => p.id === id);
+      if (!vp || !vp.al || left - dt <= 0) { wet.delete(id); continue; }
+      wet.set(id, left - dt);
+      const me = id === info.myId, x = me ? info.me.x : vp.x, y = (me ? info.me.y - info.myJz : vp.y - vp.jz);
+      for (let i = 0; i < 3; i++) {
+        const k = (t * 2.2 + i / 3 + id * 0.31) % 1;
+        ctx.fillStyle = `rgba(120,210,255,${0.9 * (1 - k)})`;
+        ctx.fillRect(Math.round(x - 4 + i * 4), Math.round(y - 8 + k * 12), 1, 2);
       }
     }
     // dorminhoco: z subindo e balançando
