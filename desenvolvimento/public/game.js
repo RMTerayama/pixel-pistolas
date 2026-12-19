@@ -694,7 +694,7 @@ function drawPlayer(p, t) {
   const emote = window.FX && FX.activeEmote ? FX.activeEmote(p.id) : undefined;
   if (!p.al) {
     ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(px - 6, py + 2, 12, 3);
-    ctx.fillStyle = shade(p.c, 0.5); ctx.fillRect(px - 6, py - 1, 12, 4);
+    ctx.fillStyle = shade(teamColor(p) || p.c, 0.5); ctx.fillRect(px - 6, py - 1, 12, 4);
     return;
   }
   if (p.ip) ctx.globalAlpha = 0.65 + 0.1 * Math.sin(t * 4);
@@ -768,7 +768,7 @@ function drawPlayer(p, t) {
   }
   // Braço: manga na cor da roupa e mão no tom de pele do personagem (skins.js, em subpixels com luz)
   const hand = window.SKINS && SKINS.tone ? SKINS.tone(p) : '#d5a47d';
-  if (window.SKINS && SKINS.arm) SKINS.arm(ctx, p.c || '#888888', hand, flip);
+  if (window.SKINS && SKINS.arm) SKINS.arm(ctx, teamColor(p) || p.c || '#888888', hand, flip);
   else {
     ctx.fillStyle = '#352c31'; ctx.fillRect(-1, -2, 7, 4);
     ctx.fillStyle = shade(p.c || '#888888', 0.8); ctx.fillRect(0, -1, 3, 2);
@@ -831,7 +831,7 @@ function drawTag(p, px, py, isMe) {
   ctx.fillStyle = '#000'; ctx.fillText(p.n, px + 1, py - 15);
   ctx.fillStyle = isMe ? '#f1c40f' : teamColor(p) || '#fff'; ctx.fillText(p.n, px, py - 16);
   const hpf = p.hp / (mode().hp || G.MAX_HP);       // fração: com "vida baixa" (50) cheio continua verde
-  const hpc = hpf > 0.5 ? '#2ecc71' : hpf > 0.25 ? '#f1c40f' : '#e74c3c';
+  const hpc = window.Hud ? Hud.hpColor(hpf, performance.now() / 1000) : hpf > 0.5 ? '#36d3c0' : hpf > 0.25 ? '#fff35a' : '#f2661c';
   if (window.Hud) { Hud.bar(ctx, px - 8, py - 13, 16, 2 + 2 / 3, hpf, hpc); return; }
   ctx.fillStyle = '#000'; ctx.fillRect(px - 8, py - 13, 16, 3);
   ctx.fillStyle = hpc;
@@ -996,7 +996,7 @@ function frame(now) {
   if (typeof Cenario !== 'undefined') {             // água animada e reflexo de quem pisa nela (Praia)
     const me = myRenderPos();
     const onMap = view.players.map(p => p.id === myId && pred ? { ...p, x: me.x, y: me.y } : p);
-    Cenario.water(ctx, G, t, onMap, p => window.SKINS && SKINS.draw(ctx, p, Math.round(p.x), Math.round(p.y), { moving: p.mv, t, jz: 0, flip: Math.cos(p.a) < 0 }));
+    Cenario.water(ctx, G, t, onMap, p => window.SKINS && SKINS.draw(ctx, p, Math.round(p.x), Math.round(p.y), { moving: p.mv, t, jz: 0, flip: Math.cos(p.a) < 0, team: teamColor(p) }));
   }
   Ambiente.fauna(ctx,G,view.players,t,dt);
   drawRubble(t);
@@ -1303,7 +1303,7 @@ function drawHUD(dt) {
   if (m) {
     const gun = G.GUNS[m.gun || 0], rounds = m.gun ? m.rounds : m.am;
     const hpf = m.hp / (mode().hp || G.MAX_HP);
-    const hpColor = hpf > 0.5 ? '#58e9ab' : hpf > 0.25 ? '#ffce62' : '#ff6175';
+    const hpColor = window.Hud ? Hud.hpColor(hpf, hudT) : hpf > 0.5 ? '#36d3c0' : hpf > 0.25 ? '#fff35a' : '#f2661c';
     const clock = n => (Math.ceil(n * 10) / 10).toFixed(1) + 's';
     function slot(x, width, label, value, color, progress, ic, ghost = null) {
       if (window.Hud) {                  // HD-2D: moldura, ícone, barra em três tons (com rastro do dano na vida)

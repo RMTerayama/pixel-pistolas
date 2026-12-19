@@ -459,13 +459,14 @@
   // o: {moving, t, jz, flip, flash, team, rising, dash, look, emote}
   function draw(ctx, p, x, y, o) {
     const sk = norm(p.sk, p.id), pose = poseOf(o);
-    const c = sprite(sk, p.c || '#888', pose, o.flip, false, o.team || '');
+    const shirt = o.team || p.c || '#888';   // nos modos de time a roupa é da cor do time
+    const c = sprite(sk, shirt, pose, o.flip, false, o.team || '');
     const [dx, dy] = place(c, x, y), w = c.width / SUB, h = c.height / SUB;
     const prev = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
     ctx.drawImage(c, dx, dy, w, h);
     if (o.flash > 0) {
       const ga = ctx.globalAlpha; ctx.globalAlpha = ga * Math.min(1, o.flash * 8);
-      ctx.drawImage(sprite(sk, p.c || '#888', pose, o.flip, true, o.team || ''), dx, dy, w, h);
+      ctx.drawImage(sprite(sk, shirt, pose, o.flip, true, o.team || ''), dx, dy, w, h);
       ctx.globalAlpha = ga;
     }
     ctx.imageSmoothingEnabled = prev;
@@ -523,6 +524,7 @@
   try { mySkin = JSON.parse(localStorage.getItem('pp_skin')); } catch {}
   mySkin = norm(mySkin, Math.floor(Math.random() * 9999) + 1);
   myColor = localStorage.getItem('pp_color');
+  if (G0.OLD_COLORS && G0.OLD_COLORS.includes(myColor)) myColor = COLORS[G0.OLD_COLORS.indexOf(myColor)];   // paleta antiga: mesmo nome, tom novo
   if (!COLORS.includes(myColor)) myColor = COLORS[Math.floor(Math.random() * COLORS.length)];
   const save = () => { localStorage.setItem('pp_skin', JSON.stringify(mySkin)); localStorage.setItem('pp_color', myColor); };
   save();

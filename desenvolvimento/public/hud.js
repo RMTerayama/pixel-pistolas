@@ -216,7 +216,16 @@ const Hud = (() => {
     else setTimeout(home, 0);
   }
 
-  const api = { panel, bar, icon, iconGrid, badge, badgeGrid, drawBadge, badgeUrl, home, ICONS, MOTIF, BY_TITLE, keyOf, OUT };
+  // cores da vida escolhidas para daltonismo: verde-azulado, amarelo-limão e laranja diferem também no claro/escuro.
+  // Com pouca vida (<= 25%) a cor pulsa devagar (1,5 vez por segundo, sem piscar forte): aviso que não depende de cor.
+  const HP_COLORS = ['#36d3c0', '#fff35a', '#f2661c'];
+  function hpColor(frac, t = 0) {
+    if (frac > 0.5) return HP_COLORS[0];
+    if (frac > 0.25) return HP_COLORS[1];
+    const k = frac > 0 ? 0.5 + 0.5 * Math.sin(t * Math.PI * 3) : 0;
+    return '#' + HD.mix(HD.hex2rgb(HP_COLORS[2]), HD.hex2rgb('#ffe2cf'), 0.55 * k).map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+  }
+  const api = { hpColor, HP_COLORS, panel, bar, icon, iconGrid, badge, badgeGrid, drawBadge, badgeUrl, home, ICONS, MOTIF, BY_TITLE, keyOf, OUT };
   if (typeof window !== 'undefined') window.Hud = api;
   return api;
 })();

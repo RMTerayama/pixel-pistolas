@@ -133,7 +133,8 @@
         ctx.beginPath(); ctx.ellipse(x, Math.round(p.y) + 6, 7, 3, 0, 0, Math.PI * 2); ctx.stroke();
       }
       if (!p.al) { ctx.fillStyle = '#c0392b'; ctx.fillRect(x - 4, y + 2, 8, 3); continue; }
-      if (window.SKINS) SKINS.draw(ctx, p, x, y, { moving: p.mv, t, jz, flip: Math.cos(p.a) < 0 });
+      const team = (p.tm === 0 || p.tm === 1) && G.TEAMS ? G.TEAMS[p.tm].color : '';
+      if (window.SKINS) SKINS.draw(ctx, p, x, y, { moving: p.mv, t, jz, flip: Math.cos(p.a) < 0, team });
       else { ctx.fillStyle = p.c || '#fff'; ctx.fillRect(x - 3, y - 6, 6, 10); }
     }
     ctx.restore();

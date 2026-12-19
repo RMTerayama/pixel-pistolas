@@ -53,7 +53,10 @@ function createGame() {
   // Os três últimos são ícones pixelados (o cliente desenha em vez do texto).
   C.EMOTES = ['GG!', 'KKKKK', 'VEM!', '♪ ♫', 'F', 'VACILOU', 'FOI MAL', 'BORA!', 'CALMA', 'CAVEIRA', 'FOGO', 'CORAÇÃO PARTIDO'];
   // Cores da roupa: fonte única para cliente (skins.js) e servidor (partida.js). Cores novas entram no fim.
-  C.COLORS = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c', '#ff6fb5', '#ecf0f1', '#95a5a6'];
+  // paleta escolhida para continuar distinguível com daltonismo (protanopia, deuteranopia e, quase sempre, tritanopia)
+  // e legível como texto no feed (contraste >= 4,5 sobre o fundo escuro). OLD_COLORS: a de antes, para migrar escolhas salvas.
+  C.COLORS = ['#ce5943', '#7aafff', '#3ae191', '#efee24', '#a068b6', '#e4951a', '#26a97d', '#db9cb9', '#ecf0f1', '#698283'];
+  C.OLD_COLORS = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c', '#ff6fb5', '#ecf0f1', '#95a5a6'];
   C.COLOR_NAMES = ['Vermelho', 'Azul', 'Verde', 'Amarelo', 'Roxo', 'Laranja', 'Turquesa', 'Rosa', 'Branco', 'Cinza'];
   // cor nova, fora da lista, para quando a sala passa de 10 jogadores: ângulo áureo no matiz, sem repetir
   C.corDistinta = function (usadas) {

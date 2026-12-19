@@ -75,7 +75,7 @@ const Painel = (() => {
         if(hp<100||big) {
           const top=py+7-h-4;
           g.fillStyle='#000';g.fillRect(px-8,top,16,3);
-          g.fillStyle=hp>50?'#9be05a':hp>25?'#f1c40f':'#e74c3c';g.fillRect(px-7,top+1,Math.ceil(14*hp/100),1);
+          g.fillStyle=typeof Hud!=='undefined'?Hud.hpColor(hp/100,0):hp>50?'#36d3c0':hp>25?'#fff35a':'#f2661c';g.fillRect(px-7,top+1,Math.ceil(14*hp/100),1);
         }
       }});
     }
