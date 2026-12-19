@@ -3,7 +3,9 @@ const G = window.GAME;
 const {audioInit,noise,tone,sfxShot,sfxHit,sfxKill}=AudioJogo;
 const { MAP, TILE, B, STEP } = G;
 const W = 640, H = 384;            // resolução interna (pixel art)
-const INTERP_MS = 50;              // atraso de interpolação dos OUTROS jogadores (absorve oscilação da rede)
+const INTERP_MS = 50;              // atraso mínimo de interpolação dos OUTROS jogadores (LAN)
+const INTERP_MAX = 200;            // teto: com rede oscilando o atraso cresce até aqui (mais suave, mas mostra mais o passado)
+const SNAP_MS = 1000 / 30;         // o servidor manda um estado a cada 2 passos de 1/60 s
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d');
 // Resolução: o mundo continua 640x384, mas o canvas tem R vezes mais pixels
@@ -18,6 +20,10 @@ let ws = null, myId = 0, joinedName = null, connected = false;
 let latest = { p: [], b: [] };     // último estado recebido (HUD, placar)
 const snaps = [];                  // buffer de estados para interpolação
 let clockOffset = null;            // relógio do servidor - relógio local
+// atraso de interpolação adaptativo: quanto os estados chegam atrasados em relação ao mais rápido (últimos ~3 s).
+// Precisa cobrir um intervalo entre estados + o atraso extra, senão o boneco dos outros para e depois pula.
+let interpMs = INTERP_MS;
+const lateness = [];
 // predição do meu boneco
 let pred = null;                   // {x, y, jump, jcd}
 let pending = [];                  // comandos enviados ainda não confirmados
@@ -175,7 +181,7 @@ function handleMsg(m, name) {
     if (m.room) { roomChoice = { mode: 'resume', name: m.room.name, game: m.room.game }; rooms.welcome(m.room.name); }
     myId = m.id; joinedName = name; connected = true;
     applyMap(m.map);
-    pred = null; pending = []; snaps.length = 0; clockOffset = null;
+    pred = null; pending = []; snaps.length = 0; clockOffset = null; lateness.length = 0; interpMs = INTERP_MS;
     loginEl.style.display = 'none'; cv.style.display = 'block'; errEl.textContent = '';
     if (m.name && m.name !== name) feed.push({ t: 'msg', text: `nome já em uso: você é ${m.name}`, life: 6 });
   }
@@ -223,6 +229,11 @@ function onState(m) {
   const off = m.ts - now;
   if (clockOffset === null || off > clockOffset) clockOffset = off;
   else clockOffset += (off - clockOffset) * 0.01;
+  lateness.push(clockOffset - off);
+  if (lateness.length > 90) lateness.shift();
+  const late = lateness.slice().sort((a, b) => a - b)[Math.floor(lateness.length * 0.9)];
+  const want = Math.max(INTERP_MS, Math.min(INTERP_MAX, SNAP_MS + late + 5));
+  interpMs += (want - interpMs) * (want > interpMs ? 0.15 : 0.01);   // sobe rápido, desce devagar (sem solavanco)
 
   const pm = new Map(); for (const p of m.p) pm.set(p.id, p);
   const bm = new Map(); for (const b of m.b) bm.set(b[0], b);
@@ -975,7 +986,7 @@ function frame(now) {
   ctx.setTransform(VIEW.k, 0, 0, VIEW.k, VIEW.ox, VIEW.oy); ctx.imageSmoothingEnabled = false;
   ctx.lineWidth = 1; ctx.globalAlpha = 1; ctx.setLineDash([]);   // placar/votação não vazam traço grosso para o mundo
   const t = now / 1000;
-  const view = interpView(G,snaps,clockOffset,INTERP_MS);
+  const view = interpView(G,snaps,clockOffset,interpMs);
   const info = fxInfo(view);
 
   ctx.save();
