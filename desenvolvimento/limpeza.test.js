@@ -47,7 +47,7 @@ test('feed de abates envelhece na tela de resultado e é limpo ao começar parti
 
   // um abate entra no feed e é desenhado no HUD
   b.receive({ ...last(), t: 'state', q: 0, ts: Date.now(), e: [
-    { t: 'kill', killer: 'Ciclope', victim: 'Zumbi', kc: '#e74c3c', vc: '#3498db', x: 100, y: 100 },
+    { t: 'kill', killer: 'Ciclope', kid: 99, victim: 'Zumbi', vid: 98, kc: '#e74c3c', vc: '#3498db', x: 100, y: 100 },
   ] });
   let textos = quadro();
   assert.ok(textos.includes('Zumbi'), 'o abate apareceu no feed: ' + textos.join('|'));

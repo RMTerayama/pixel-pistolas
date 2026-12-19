@@ -28,7 +28,7 @@ Não há dependências externas: o servidor HTTP e o WebSocket (RFC 6455) são i
 | `lobby.js` | Cria, encontra e fecha salas (`create`, `join`, `resume`). Valida o nome da sala; a sala fecha quando sai o último humano. |
 | `partida.js` | Uma partida por sala: jogadores, comandos de entrada, dano, faca, granadas, balas, zona, curas, relógio, fim de partida, votação de mapa, treino com bot e montagem do estado enviado aos clientes. |
 | `modos.js` | Regras de cada modo de jogo e dos modificadores, como ganchos chamados pela partida (ver seção 5). Também valida `game` (`normalize`). |
-| `combate.js` | `pickSpawn` (nascimento longe de rivais, granadas e de quem te matou; lado do time) e `bearing` (direção do dano para o indicador). |
+| `combate.js` | `pickSpawn` (nascimento longe de rivais, granadas e de quem te matou; lado do time; na horda, `coop`/`zombies`: perto dos companheiros vivos e longe dos zumbis) e `bearing` (direção do dano para o indicador). |
 | `arsenal.js` | `Supplies` (sorteio e entrega das caixas; `deliver(events, zone, near, useful)` entrega uma perto de um ponto, só arma que machuca se `useful`; coleta, descarte ao morrer), `fire` (disparo, dispersão, chumbos) e `advance` (bala com ricochete). |
 | `paredes.js` | Paredes abertas pela granada e reconstrução gradual (15 s mais um intervalo por tile). |
 | `estatisticas.js` | Estatísticas por nome num JSON em `.dados/` (ver seção 7.1). `createStats(arquivo)` → `add(nome, delta)`, `flush()`, `get(nome)`, `hall()`; `pastaDados()` acha a raiz do repositório. |
@@ -141,7 +141,7 @@ Todas as mensagens são JSON com o campo `t`.
 | `shot`, `spark` | Disparo; bala batendo na parede (`slap` no chinelo; o lança-chamas e a bexiga não soltam faísca) |
 | `splash` | Bexiga estourou em `x, y` (`owner`); `ids` = quem foi empurrado |
 | `hit` | Dano: `id` (vítima), `owner`, `amount`, `angle`, `blast`, `knife` (golpe de lâmina), `sh` (dano que o escudo segurou; o cliente toca o "TONG!"), `w` (arma de fogo que acertou), `bl` (lâmina da caixa) |
-| `kill` | Abate: `killer, kc, victim, vc` (cores do time nos modos com times), `blast`, `knife`, `revenge` (1 vingança, 2+ vingança dupla; só entre jogadores, nunca com monstros da horda), `king` (a vítima era a única líder em abates), `lost` (sequência perdida, quando ≥ 3), `slept` (a vítima estava dormindo), `w`, `bl` (arma ou lâmina do abate; o feed mostra a `tag`) |
+| `kill` | Abate: `killer, kc, victim, vc` (nomes e cores; cores do time nos modos com times) e `kid, vid` (ids do matador e da vítima; monstros da horda têm id negativo; `kid = 0` para granada do céu ou matador sem id). O cliente usa `kid`/`vid` para sequência, abate múltiplo, `killedBy` e câmera de abate; os nomes ficam só na exibição. `blast`, `knife`, `revenge` (1 vingança, 2+ vingança dupla; só entre jogadores, nunca com monstros da horda), `king` (a vítima era a única líder em abates), `lost` (sequência perdida, quando ≥ 3), `slept` (a vítima estava dormindo), `w`, `bl` (arma ou lâmina do abate; o feed mostra a `tag`) |
 | `slash` | Golpe de faca ou lâmina (`hit` se acertou alguém; `w` = lâmina da caixa) |
 | `broke` | A lâmina `bl` do jogador `id` acabou e ele voltou para a faca |
 | `throw`, `blast` | Granada lançada; explosão |
@@ -157,7 +157,7 @@ Todas as mensagens são JSON com o campo `t`.
 | `matchstart`, `matchend` | Nova partida (`map`, `mode`, `su` = surpresa); fim (`winner`, `wc`, `reason`) |
 | `hat` | Chapéu: `act` = `spawn` (`x, y`), `take` (`id`), `steal` (`id` roubou de `from`), `drop` (`id`, `x, y`) ou `point` (`id` ganhou +1) |
 | `conquista` | Conquista nova: `id` (jogador), `k` (id em `C.CONQUISTAS`). Só quem ganhou vê o aviso |
-| `caos` | Evento do caos `i`: `act` = `warn` (3 s antes), `go` ou `end`. Abate por granada do céu tem `killer: 'O CÉU'` |
+| `caos` | Evento do caos `i`: `act` = `warn` (3 s antes), `go` ou `end`. Abate por granada do céu tem `killer: 'O CÉU'` e `kid: 0` |
 
 ### HTTP
 
@@ -304,7 +304,7 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 |---|---|
 | `arena.test.js` | Dash bloqueado e recarga; destruição e reconstrução de paredes |
 | `arsenal.test.js` | Entregas de caixas, coleta e troca de armas, munição, ricochete |
-| `combate.test.js` | Nascimento longe do agressor e de granadas; direção do dano |
+| `combate.test.js` | Nascimento longe do agressor e de granadas; direção do dano; spawn cooperativo na horda (perto de companheiros vivos e longe dos zumbis; o segundo jogador nasce junto do primeiro) |
 | `emotes.test.js` | Lista e limites dos emotes, intervalo por jogador, coro, coro da Faísca no treino |
 | `faca.test.js` | Alcance, arco, recarga, abate e esquiva da faca |
 | `armas.test.js` | Chicote, espada longa e motosserra (alcance, arco, usos, quebra, segurar F); lâmina cai ao morrer e outro pega; lança-granadas (também encostado na parede), lança-chamas e chinelo; `itemOf` e `bl/bu` no estado |
@@ -323,6 +323,7 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `conquistas.test.js` | Lista sem ids repetidos; primeiro sangue, troco e regicida, soneca, imparável, chinelada, tiro no pé, coral, chapeleiro; fim de partida (queijo suíço, pacifista, lanterninha); treino não dá conquista; uma vez por nome com as estatísticas (gravada na hora, lembrada em outra sala) e veterano |
 | `treino.test.js` | Faísca: vai à caixa e prefere lâmina; ignora caixa caindo, bexiga e caixa quando já está armada; recua de lança-chamas e motosserra (e não da pistola); lança-granadas de meia distância e pistola de perto; encosta com lâmina; busca o chapéu; calma não ataca |
 | `horda.test.js` | Quantidade por jogador e vida +45%; mordida igual com 1 ou 4; `onWave` nas 10 ondas; caixa garantida que machuca no começo da onda (e nada com `semcaixas`); simulação de 1 a 4 jogadores parados atirando chega à mesma onda (dano por segundo fraco, médio e forte) |
+| `abate.test.js` | `kill` leva `kid`/`vid` mantendo os nomes; monstro contra jogador e jogador contra jogador; jogador chamado "Zumbi" na horda não se confunde com o monstro "Zumbi" (sequência, `killedBy` e câmera de abate usam ids; granada do céu continua `kid: 0`) |
 | `limpeza.test.js` | Feed de abates envelhece na tela de resultado e é limpo no `matchstart`; um único `AudioContext` por aba (só `audio.js` cria, `visuals.js`/`action.js` reutilizam); cores vêm de `shared.js` e 12 jogadores recebem 12 cores distintas |
 | `revisao.test.js` | Regressões da revisão: nomes `__proto__`/`constructor` não poluem as estatísticas; `join` com visual e nome malformados; mensagens malformadas não lançam; pulo e gatilho soltam sem comandos; reconexão volta com vida, lugar e estatísticas da partida; `replaced` na conexão antiga; voto de quem saiu não conta; abate do lança-granadas; `configure` em rajada |
 | `zoeira.test.js` | Vingança e vingança dupla; derrubar o rei; sequência perdida; escudo no `hit`; prêmios do vexame; falas da Faísca; dorminhoco; horda sem vingança nem rei para monstros |
@@ -351,6 +352,6 @@ Os testes não veem a tela. Depois de `node salas.js testar`, abra http://127.0.
 - No máximo **10 eixos** de visual, com **32 opções** cada, sem mudar o protocolo (`join` e a validação em `partida.js`).
 - **Votação de mapa:** limitada a 6 mapas sorteados mais o SURPRESA, cabe nas teclas 1–9 mesmo com mais mapas.
 - **Emotes:** 12 (`C.EMOTES`); as teclas 1–9 só alcançam os 9 primeiros (os ícones só pela roda, tecla T) e votam na tela de resultado.
-- **Abates identificados por nome:** o evento `kill` traz `killer`/`victim` como nome. Sequência, abate múltiplo e câmera de abate usam o nome; um jogador chamado "Zumbi" se confunde com os monstros da horda.
+- **Nomes nos abates:** `killer`/`victim` continuam no evento, mas só para exibição (feed, anúncios, cartão); a identidade (sequência, abate múltiplo, `killedBy`, câmera de abate) usa `kid`/`vid`.
 - A partida da sala principal recomeça a cada publicação, porque o servidor reinicia.
 - O bot só existe no treino e não conhece bandeiras nem zonas de domínio.

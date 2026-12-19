@@ -98,10 +98,10 @@ test('cliente sem erros: todos os eventos do protocolo', () => {
   ev.push({ t: 'splash', x, y, owner: o, ids: [id, o] }, { t: 'splash', x, y, owner: id });
   for (const w of [undefined, 0, 10, 11, 12]) for (const extra of [{}, { knife: 1 }, { blast: 1 }, { sh: 20 }, { bl: 1 }, { bl: 2 }, { bl: 3 }])
     ev.push({ t: 'hit', id, owner: o, amount: 20, x, y, angle: 1, w, ...extra }, { t: 'hit', id: o, owner: id, amount: 20, x, y, angle: 1, w, ...extra });
-  const nomes = [me.name, others[0].name, '?'];
-  for (const k of nomes) for (const v of nomes) for (const extra of [{}, { knife: 1 }, { blast: 1 }, { w: 10 }, { w: 11 }, { w: 12 }, { bl: 1 }, { bl: 2 }, { bl: 3 },
+  const quem = [{ n: me.name, id }, { n: others[0].name, id: o }, { n: '?', id: 0 }, { n: 'O CÉU', id: 0 }];
+  for (const k of quem) for (const v of quem) for (const extra of [{}, { knife: 1 }, { blast: 1 }, { w: 10 }, { w: 11 }, { w: 12 }, { bl: 1 }, { bl: 2 }, { bl: 3 },
     { revenge: 1 }, { revenge: 2 }, { king: true }, { lost: 5 }, { slept: true }])
-    ev.push({ t: 'kill', killer: k, kc: '#f00', victim: v, vc: '#0f0', x, y, ...extra });
+    ev.push({ t: 'kill', killer: k.n, kid: k.id, kc: '#f00', victim: v.n, vid: v.id, vc: '#0f0', x, y, ...extra });
   for (const w of [undefined, 1, 2, 3]) ev.push({ t: 'slash', id, x, y, a: 0.5, hit: 1, w }, { t: 'slash', id: o, x, y, a: 2, hit: 0, w });
   for (const bl of [1, 2, 3]) ev.push({ t: 'broke', id, x, y, bl });
   ev.push({ t: 'blast', x, y }, { t: 'throw', id, x, y }, { t: 'jump', id }, { t: 'dash', id, x, y, endX: x + 50, endY: y });

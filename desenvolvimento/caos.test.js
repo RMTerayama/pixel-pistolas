@@ -103,6 +103,8 @@ test('chuva de granadas: caem do céu em lugar aberto, com aviso, e o abate é d
   assert.ok(sky.length >= 10, `só ${sky.length} granadas`);
   const kills = seen.events.filter(e => e.t === 'kill');
   for (const k of kills) assert.equal(k.killer, 'O CÉU');
+  for (const k of kills) assert.equal(k.kid, 0, 'granada do céu não tem id de matador');
+  for (const k of kills) assert.ok(k.vid > 0, 'vítima da granada do céu é um jogador');
 });
 
 test('piso escorregadio: o boneco continua deslizando depois de soltar a tecla', () => {

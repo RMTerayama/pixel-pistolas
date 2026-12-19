@@ -273,9 +273,10 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
   let events = [];
   let nextId = 1, nextBulletId = 1;
 
+  const spawnOpts = () => ({ teams: rules.teams, strict: rules.strictSides, coop: !!horde, zombies: horde?.mobs });
   function spawn(p) {
     rules.beforeSpawn(p);
-    const s = pickSpawn(p, players, grenades, { teams: rules.teams, strict: rules.strictSides });
+    const s = pickSpawn(p, players, grenades, spawnOpts());
     p.killerId = null;
     p.x = s.x; p.y = s.y; p.hp = p.maxHp = rules.hp; p.alive = true; p.hv = 0;
     p.grenade = p.boost = p.bits = 0;
@@ -321,12 +322,12 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     if (!horde && ghost && ghost.survivor.alive && match.phase === 'play' && Date.now() - ghost.at < 60000) {
       const { hp, x, y, shield, gun, special, rounds, spawnProt } = ghost.survivor;
       Object.assign(p, { hp, x, y, shield, gun, special, rounds, spawnProt: Math.min(p.spawnProt, spawnProt || 0), idle: false });
-      if (G.boxHitsWall(p.x, p.y, G.RADIUS)) { const safe = pickSpawn(p, players, grenades); p.x = safe.x; p.y = safe.y; }
+      if (G.boxHitsWall(p.x, p.y, G.RADIUS)) { const safe = pickSpawn(p, players, grenades, spawnOpts()); p.x = safe.x; p.y = safe.y; }
     }
     if (horde && ghost) {
       Object.assign(p,ghost.survivor);
       if (G.boxHitsWall(p.x,p.y,G.RADIUS)) {
-        const safe = pickSpawn(p,players,grenades);
+        const safe = pickSpawn(p,players,grenades,spawnOpts());
         p.x=safe.x; p.y=safe.y;
       }
     }
@@ -438,8 +439,8 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
       if (k === bot && p.sock) say(bot, ['KKKKK', 'FÁCIL!', 'SENTIU?', 'VOLTA PRO TREINO', 'GG EZ'], true);
     }
     if (p === bot) say(bot, ['VOLTO JÁ', 'FOI SORTE!', 'LAG!', 'AI AI AI', 'ME ESPERA...'], true);
-    events.push({ t: 'kill', killer: k?.name || projectile.from || '?', kc: k ? rules.colorOf(k) : '#fff',
-      victim: p.name, vc: rules.colorOf(p), x: p.x, y: p.y, blast, knife, w, bl,
+    events.push({ t: 'kill', killer: k?.name || projectile.from || '?', kid: k ? k.id : 0,
+      kc: k ? rules.colorOf(k) : '#fff', victim: p.name, vid: p.id, vc: rules.colorOf(p), x: p.x, y: p.y, blast, knife, w, bl,
       revenge, king: king && k && k !== p ? true : undefined, lost: lost >= 3 ? lost : undefined, slept: slept || undefined });
     killAchievements(k, p, projectile, blast, { revenge, king: king && k && k !== p, slept });
     rules.onKill(k, p, { blast, knife: !!knife });

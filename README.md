@@ -129,7 +129,7 @@ Na primeira vez no treino, a Faísca dá um **tutorial** em 8 passos num painel 
 | Corrida armamentista | Cada abate troca sua arma: pistola, escopeta, SMG, ricochete, precisão e por fim a faca. Munição infinita e sem caixas. Morrer por faca faz voltar uma arma; abate de granada não conta | Abate com a faca |
 | Eliminação | Ninguém renasce na rodada (3 s de preparação, até 90 s de rodada). Se o tempo acabar, vence o time com mais vida somada. Quem entra no meio espera a próxima rodada | 4 rodadas |
 | Captura de bandeira | Leve a bandeira inimiga até a sua base com a sua em casa. Quem carrega fica 20% mais lento e sem arrancada. A bandeira cai quando o portador morre; um aliado a devolve encostando nela, ou ela volta sozinha em 10 s | 3 capturas ou 8 min |
-| Horda zumbi | Todos juntos contra ondas de zumbis (Zumbi, Corredor e Brutamontes). Quem cai volta na onda seguinte. **Cada jogador traz a sua parte de zumbis** (5 por pessoa na onda 1), e eles ficam 45% mais resistentes por jogador extra; a mordida é a mesma com 1 ou 8 pessoas. Cada onda começa com uma **caixa garantida** perto da equipe (nunca a bexiga) | Sobreviver a 10 ondas |
+| Horda zumbi | Todos juntos contra ondas de zumbis (Zumbi, Corredor e Brutamontes). Quem cai volta na onda seguinte, perto dos companheiros vivos; quem entra no meio nasce junto do grupo e longe dos zumbis. **Cada jogador traz a sua parte de zumbis** (5 por pessoa na onda 1), e eles ficam 45% mais resistentes por jogador extra; a mordida é a mesma com 1 ou 8 pessoas. Cada onda começa com uma **caixa garantida** perto da equipe (nunca a bexiga) | Sobreviver a 10 ondas |
 
 **Nos modos com times:**
 - A divisão é automática. Quem entra vai para o time menor, e quem reconecta volta para o mesmo time.

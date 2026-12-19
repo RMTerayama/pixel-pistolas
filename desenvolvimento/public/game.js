@@ -333,7 +333,7 @@ function onState(m) {
     } else if (e.t === 'kill') {
       for (let i = 0; i < 24; i++) particles.push(part(e.x, e.y, i % 2 ? '#c0392b' : e.vc, 90));
       const self = meLatest();
-      if (self && e.victim === self.n) kc('start', e, latest, snaps, mapLayer, myId, G);
+      if (self && e.vid === myId) kc('start', e, latest, snaps, mapLayer, myId, G);
       feed.push({ ...e, life: 5 });
       if (e.slept) feed.push({ t: 'msg', text: `${e.victim} dormiu no ponto  zzz`, life: 5, color: '#bfd4ff' });
       if(feed.length>6) feed.splice(0,feed.length-6);

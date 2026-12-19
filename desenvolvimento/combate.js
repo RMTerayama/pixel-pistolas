@@ -13,14 +13,17 @@ function forGame(G) {
 
   // Times: vermelho (0) nasce na metade esquerda, azul (1) na direita.
   // strict = nunca nascer do lado inimigo (eliminação e bandeira); senão é só preferência.
+  // coop = todos os jogadores são aliados (horda): nasce perto dos vivos e longe dos zumbis (zombies).
   const sideOf = s => s.x < G.MAP_W * G.TILE / 2 ? 0 : 1;
-  function pickSpawn(player, players, grenades, { teams = false, strict = false } = {}) {
+  function pickSpawn(player, players, grenades, { teams = false, strict = false, coop = false, zombies = null } = {}) {
     const killer = players.get(player.killerId);
     const team = teams && player.team !== undefined;
-    const rivals = [...players.values()].filter(p => p !== player && p.alive && (!team || p.team !== player.team));
-    const allies = team ? [...players.values()].filter(p => p !== player && p.alive && p.team === player.team) : [];
+    const rivals = [...players.values()].filter(p => p !== player && p.alive && !coop && (!team || p.team !== player.team));
+    const allies = coop ? [...players.values()].filter(p => p !== player && p.alive)
+      : team ? [...players.values()].filter(p => p !== player && p.alive && p.team === player.team) : [];
+    const threats = coop && zombies ? [...zombies.values()].filter(z => z.alive) : rivals;
     const ranked = currentSpawns().map(s => {
-      const nearest = Math.min(350, ...rivals.map(p => distance(p, s)));
+      const nearest = threats.length ? Math.min(350, ...threats.map(p => distance(p, s))) : 350;
       const danger = grenades.some(g => distance(g, s) < G.BLAST + 18);
       const away = killer ? distance(killer, s) : 0;
       const safe = !danger && nearest >= 85 && (!killer || away >= 260);

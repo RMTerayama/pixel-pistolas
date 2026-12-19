@@ -17,7 +17,7 @@
   }
   // nome da arma do abate (o evento kill traz w = arma de fogo, bl = lâmina, knife, blast)
   function weaponOf(e, G) {
-    if (e.killer === 'O CÉU') return 'CHUVA DE GRANADAS';
+    if (e.kid === 0 && e.killer === 'O CÉU') return 'CHUVA DE GRANADAS';
     if (e.knife) return G.BLADES[e.bl || 0].name;
     if (e.w) return G.GUNS[e.w].name;
     if (e.blast) return 'GRANADA';
@@ -27,7 +27,7 @@
   // e: evento kill em que você é a vítima; latest: estado em que ele chegou; snaps: [{ts, p: Map, b: Map}]
   function start(e, latest, snaps, mapLayer, myId, G) {
     if (typeof Painel !== 'undefined' && Painel.prefs.killcam === false) return;   // const global: não fica em window
-    const killer = (latest.p || []).find(p => p.n === e.killer);
+    const killer = (latest.p || []).find(p => p.id === e.kid);
     const endTs = snaps.length ? snaps[snaps.length - 1].ts : 0;
     const frames = snaps.filter(s => s.ts >= endTs - REPLAY * 1000 - 100);
     cam = {
@@ -90,13 +90,14 @@
     const cw = 240, cx = W / 2 - cw / 2, cy = H / 2 + 22;      // embaixo do "VOCÊ MORREU", longe dos anúncios
     ctx.fillStyle = 'rgba(13,11,20,.9)'; ctx.fillRect(cx, cy, cw, 46);
     ctx.fillStyle = e.kc || '#ff5a5a'; ctx.fillRect(cx, cy, 3, 46); ctx.fillRect(cx, cy + 45, cw, 1);
-    const title = cam.self ? 'VOCÊ SE ABATEU' : e.killer === '?' ? 'VOCÊ FOI ABATIDO' : 'ABATIDO POR';
+    const sem = e.kid === 0 && e.killer === '?';          // sem matador identificado
+    const title = cam.self ? 'VOCÊ SE ABATEU' : sem ? 'VOCÊ FOI ABATIDO' : 'ABATIDO POR';
     text(ctx, title, W / 2, cy + 11, '#9a93ad', 8);
-    if (!cam.self && e.killer !== '?') text(ctx, e.killer, W / 2, cy + 26, e.kc || '#fff', 13);
+    if (!cam.self && !sem) text(ctx, e.killer, W / 2, cy + 26, e.kc || '#fff', 13);
     let info = cam.weapon;
     if (!cam.self && cam.killerHp !== null) info += `  •  ficou com ${cam.killerHp} de vida` + (cam.killerShield ? ` + ${cam.killerShield} de escudo` : '');
     if (e.revenge) info += '  •  VINGANÇA';
-    text(ctx, info, W / 2, cy + (cam.self || e.killer === '?' ? 28 : 40), cam.killerHp !== null && cam.killerHp <= 20 ? '#ffb36b' : '#e8e3d3', 8);
+    text(ctx, info, W / 2, cy + (cam.self || sem ? 28 : 40), cam.killerHp !== null && cam.killerHp <= 20 ? '#ffb36b' : '#e8e3d3', 8);
     if (cam.replay) drawReplay(ctx, t);
     ctx.restore();
   }

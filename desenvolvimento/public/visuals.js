@@ -217,7 +217,6 @@
 
   function onEvent(e, myId, latest) {
     if (!G) G = window.GAME;
-    const myName = (findP(latest, myId) || {}).n;
     switch (e.t) {
       case 'conquista': {                  // conquista nova: aviso só para quem ganhou
         const def = (G.CONQUISTAS || []).find(c => c.id === e.k);
@@ -251,39 +250,39 @@
         // zoeira: o anúncio mais forte leva o som
         if (e.king) { banner(`${e.killer} DERRUBOU O REI!`, '#f1c40f', true, 'king'); jeer('king', e.x, latest, myId); }
         if (e.revenge) {
-          banner(`${e.killer}  ${e.revenge >= 2 ? 'VINGANÇA DUPLA!' : 'VINGANÇA!'}`, e.kc, true, 'rev' + e.killer);
+          banner(`${e.killer}  ${e.revenge >= 2 ? 'VINGANÇA DUPLA!' : 'VINGANÇA!'}`, e.kc, true, 'rev' + e.kid);
           if (!e.king) jeer('revenge', e.x, latest, myId);
         }
         if (e.lost) {
-          banner(`${e.victim} perdeu a sequência de ${e.lost}`, '#9a93ad', false, 'lost' + e.victim);
+          banner(`${e.victim} perdeu a sequência de ${e.lost}`, '#9a93ad', false, 'lost' + e.vid);
           if (!e.king && !e.revenge) jeer('trombone', e.x, latest, myId, 0.8);
         }
-        if (e.blast && e.killer === e.victim) jeer('boo', e.x, latest, myId, 0.8);
+        if (e.blast && e.kid === e.vid) jeer('boo', e.x, latest, myId, 0.8);
         // armas da zoeira
-        if (e.w === 10 && e.killer !== e.victim) banner(`${e.victim} levou uma CHINELADA!`, '#ff5fa2', false, 'chinelo' + e.victim);
-        if (e.w === 11) banner(`${e.victim} virou churrasco`, '#ff7a1a', false, 'fogo' + e.victim);
-        if (e.bl === 2) banner(`${e.victim} virou picadinho`, '#ff8a1e', false, 'serra' + e.victim);
+        if (e.w === 10 && e.kid !== e.vid) banner(`${e.victim} levou uma CHINELADA!`, '#ff5fa2', false, 'chinelo' + e.vid);
+        if (e.w === 11) banner(`${e.victim} virou churrasco`, '#ff7a1a', false, 'fogo' + e.vid);
+        if (e.bl === 2) banner(`${e.victim} virou picadinho`, '#ff8a1e', false, 'serra' + e.vid);
         souls.push({ x: e.x, y: e.y, life: 1.3 });
         debris.push({ x: e.x, y: e.y - 8, z: 8, vx: (Math.random() - 0.5) * 70, vy: (Math.random() - 0.5) * 30, vz: 70, rot: 0, vr: (Math.random() - 0.5) * 20, c: e.vc });
         flashes.push({ x: e.x, y: e.y, r: 50, life: 0.25, max: 0.25, col: '255,80,80' });
         // sequências
         const now = clock;
-        streak.set(e.victim, 0); multi.set(e.victim, 0);
-        if (e.killer && e.killer !== e.victim) {
-          const s = (streak.get(e.killer) || 0) + 1; streak.set(e.killer, s);
-          const m = now - (lastKillAt.get(e.killer) ?? -99) < 3.5 ? (multi.get(e.killer) || 1) + 1 : 1;
-          multi.set(e.killer, m); lastKillAt.set(e.killer, now);
+        streak.set(e.vid, 0); multi.set(e.vid, 0);
+        if (e.kid !== e.vid) {
+          const s = (streak.get(e.kid) || 0) + 1; streak.set(e.kid, s);
+          const m = now - (lastKillAt.get(e.kid) ?? -99) < 3.5 ? (multi.get(e.kid) || 1) + 1 : 1;
+          multi.set(e.kid, m); lastKillAt.set(e.kid, now);
           const total = (latest.p || []).reduce((a, p) => a + (p.k || 0), 0);
           let txt = null;
           if (m >= 4) txt = 'MASSACRE!'; else if (m === 3) txt = 'ABATE TRIPLO!'; else if (m === 2) txt = 'ABATE DUPLO!';
           else if (s === 7) txt = 'LENDÁRIO!'; else if (s === 5) txt = 'IMPARÁVEL!'; else if (s === 3) txt = 'EM CHAMAS!';
           else if (total === 1) txt = 'PRIMEIRO SANGUE!';
-          if (txt) { banner(`${e.killer}  ${txt}`, e.kc, true, e.killer); fanfare(Math.min(5, 2 + Math.max(m, Math.floor(s / 2)))); }
-          if (e.killer === myName) { hitmarker = 0.3; hitmarkerKill = true; killFlash = 0.12; }
+          if (txt) { banner(`${e.killer}  ${txt}`, e.kc, true, e.kid); fanfare(Math.min(5, 2 + Math.max(m, Math.floor(s / 2)))); }
+          if (e.kid === myId) { hitmarker = 0.3; hitmarkerKill = true; killFlash = 0.12; }
         } else if (e.blast) {
           banner(`${e.victim} se explodiu!`, '#ff9a3c', false);
         }
-        if (e.victim === myName) killedBy = e.killer && e.killer !== e.victim ? { name: e.killer, c: e.kc } : null;
+        if (e.vid === myId) killedBy = e.kid !== e.vid ? { name: e.killer, c: e.kc } : null;
         break;
       }
       case 'blast': {
