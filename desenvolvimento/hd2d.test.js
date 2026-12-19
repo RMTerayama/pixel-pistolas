@@ -1,0 +1,132 @@
+// Base visual HD-2D (public/hd2d.js) e sprites dos personagens e zumbis (public/skins.js), sem navegador.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const HD = require('./public/hd2d.js');
+const S = require('./public/skins.js');
+
+const rgbaAt = (out, x, y) => { const i = (y * out.w + x) * 4; return [...out.data.slice(i, i + 4)]; };
+const luma = c => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+
+test('acabamento: contorno colorido (nunca preto puro), escuro e com cantos meio transparentes', () => {
+  const g = HD.grid(6, 6); g.R(1, 1, 4, 4, '#3498db');
+  const out = HD.finish(g);
+  assert.equal(out.w, 8); assert.equal(out.h, 8);
+  let outline = 0, aa = 0;
+  for (let y = 0; y < out.h; y++) for (let x = 0; x < out.w; x++) {
+    const [r, gg, b, a] = rgbaAt(out, x, y);
+    if (!a) continue;
+    assert.ok(r + gg + b > 0, `pixel (${x},${y}) preto puro`);
+    if (a < 255) aa++;
+  }
+  // contorno à direita do quadrado: escuro e puxado para a cor dele (azul > vermelho)
+  const line = rgbaAt(out, 6, 3);
+  assert.equal(line[3], 255);
+  assert.ok(luma(line) < 60, 'contorno escuro');
+  assert.ok(line[2] > line[0], 'contorno herda o tom da cor vizinha');
+  outline = rgbaAt(out, 1, 1);                          // canto do contorno (só diagonal)
+  assert.ok(outline[3] > 0 && outline[3] < 255, 'canto com anti-aliasing manual');
+  assert.ok(aa >= 4);
+});
+
+test('acabamento: luz de cima/esquerda, sombra embaixo/direita, também com o sprite espelhado', () => {
+  const g = HD.grid(9, 9); g.R(1, 1, 7, 7, '#808080');
+  for (const flip of [false, true]) {
+    const out = HD.finish(g, { flip });
+    const top = rgbaAt(out, 5, 2), mid = rgbaAt(out, 5, 5), bottom = rgbaAt(out, 5, 8);
+    const left = rgbaAt(out, 2, 5), right = rgbaAt(out, 8, 5);
+    assert.ok(luma(top) > luma(mid), `topo mais claro (flip=${flip})`);
+    assert.ok(luma(bottom) < luma(mid), `base mais escura (flip=${flip})`);
+    assert.ok(luma(left) > luma(right), `luz sempre da esquerda do mundo (flip=${flip})`);
+    assert.ok(top[0] >= top[2], 'luz quente');
+    assert.ok(bottom[2] >= bottom[0], 'sombra fria');
+  }
+  // detalhe (D) mantém a cor exata
+  const d = HD.grid(5, 5); d.R(0, 0, 5, 5, '#808080'); d.D(2, 0, '#ff0000');
+  assert.deepEqual(rgbaAt(HD.finish(d), 3, 1).slice(0, 3), [255, 0, 0]);
+  // dano: silhueta toda branca
+  const w = HD.finish(g, { flash: true });
+  assert.deepEqual(rgbaAt(w, 4, 4), [255, 255, 255, 255]);
+});
+
+test('sombra projetada: oval translúcida que encolhe e clareia com a altura', () => {
+  const medir = alt => {
+    const rects = [], ctx = { fillStyle: '', fillRect: (x, y, w, h) => rects.push({ x, y, w, h, a: +/,([\d.]+)\)$/.exec(ctx.fillStyle)[1] }) };
+    HD.shadow(ctx, 100, 50, 6, alt);
+    const xs = rects.map(r => r.x), xe = rects.map(r => r.x + r.w), ys = rects.map(r => r.y), ye = rects.map(r => r.y + r.h);
+    return { w: Math.max(...xe) - Math.min(...xs), h: Math.max(...ye) - Math.min(...ys), a: Math.max(...rects.map(r => r.a)), rects };
+  };
+  const chao = medir(0), alto = medir(10);
+  assert.ok(chao.w > chao.h * 2, 'oval achatada');
+  assert.ok(Math.abs(chao.w - 12) < 1.5, 'largura ~ 2 raios');
+  assert.ok(alto.w < chao.w && alto.a < chao.a, 'no ar fica menor e mais clara');
+  assert.ok(chao.a < 0.5, 'translúcida');
+  for (const r of chao.rects) assert.ok(Math.abs(r.x * 3 - Math.round(r.x * 3)) < 1e-6, 'alinhada em subpixels (1/3)');
+});
+
+test('pose: dash > pulo (subindo/caindo) > emote > andar (4 quadros) > parado (respira)', () => {
+  assert.equal(S.poseOf({ dash: true, jz: 5, moving: true }).k, 'dash');
+  assert.equal(S.poseOf({ jz: 5, rising: true }).k, 'jump');
+  assert.equal(S.poseOf({ jz: 5, rising: false }).k, 'fall');
+  assert.equal(S.poseOf({ emote: 3 }).k, 'dance');
+  assert.equal(S.poseOf({ emote: 0 }).k, 'up');
+  assert.equal(S.poseOf({ emote: 6 }).k, 'sad');
+  assert.equal(S.poseOf({ emote: 9 }).k, 'idle', 'emote sem pose (caveira) não mexe o corpo');
+  const walk = new Set([0, 0.1, 0.2, 0.3].map(t => S.poseOf({ moving: true, t }).f));
+  assert.equal(walk.size, 4);
+  assert.equal(S.poseOf({ moving: true, look: -1 }).look, -1);
+  assert.notEqual(S.poseOf({ t: 0 }).f, S.poseOf({ t: 0.7 }).f, 'respiração alterna');
+  for (const i of Object.keys(S.EMOTE_POSE)) assert.ok(+i >= 0 && +i < 12);
+});
+
+const POSES = ['idle', 'walk', 'jump', 'fall', 'dash', 'up', 'laugh', 'dance', 'sad'].flatMap(k => [0, 1, 2, 3].map(f => ({ k, f, look: f % 3 - 1 })));
+const pixels = g => g.px.reduce((n, c) => n + (c ? 1 : 0), 0);
+const rowFilled = (g, y) => { for (let x = 0; x < g.w; x++) if (g.px[y * g.w + x]) return true; return false; };
+
+test('personagem: cada opção de cada uma das 10 camadas monta em todas as poses, chibi e pés no chão', () => {
+  assert.equal(S.GW / S.SUB, 11); assert.equal(S.GH / S.SUB, 18);
+  for (let axis = 0; axis < S.N.length; axis++) for (let v = 0; v < S.N[axis]; v++) {
+    const sk = S.N.map(() => 0); sk[axis] = v;
+    for (const pose of POSES) {
+      const g = S.buildPlayer(sk, '#e74c3c', pose, axis === 9 ? '#3498db' : '');
+      assert.equal(g.w, S.GW); assert.equal(g.h, S.GH);
+      assert.ok(pixels(g) > 500, `eixo ${axis} = ${v} pose ${pose.k}`);
+      for (const c of g.px) if (c) assert.ok(c.length === 3 && c.every(n => n >= 0 && n <= 255));
+    }
+  }
+  // pés no chão parado; no pulo os pés sobem
+  const base = S.N.map(() => 0);
+  assert.ok(rowFilled(S.buildPlayer(base, '#e74c3c', { k: 'idle', f: 0, look: 0 }), S.GH - 1));
+  assert.ok(!rowFilled(S.buildPlayer(base, '#e74c3c', { k: 'jump', f: 0, look: 0 }), S.GH - 1));
+  // cabeça grande: a cabeça (linhas acima do pescoço) ocupa ~40% da altura
+  const g = S.buildPlayer(base, '#e74c3c', { k: 'idle', f: 0, look: 0 });
+  let first = 0; while (!rowFilled(g, first)) first++;
+  assert.ok((27 - first) / (S.GH - first) > 0.38, 'proporção chibi');
+});
+
+test('personagem: faixa do time, cor da roupa e quadros diferentes mudam o desenho', () => {
+  const sk = [2, 1, 1, 0, 0, 0, 0, 0, 1, 0], idle = { k: 'idle', f: 0, look: 0 };
+  const key = g => g.px.map(c => c ? c.join(',') : '').join('|');
+  const a = key(S.buildPlayer(sk, '#e74c3c', idle)), b = key(S.buildPlayer(sk, '#3498db', idle));
+  assert.notEqual(a, b);
+  assert.notEqual(a, key(S.buildPlayer(sk, '#e74c3c', idle, '#3498db')));
+  const frames = new Set([0, 1, 2, 3].map(f => key(S.buildPlayer(sk, '#e74c3c', { k: 'walk', f, look: 0 }))));
+  assert.equal(frames.size, 4, '4 quadros de caminhada distintos');
+  assert.notEqual(key(S.buildPlayer(sk, '#e74c3c', { k: 'idle', f: 0, look: -1 })), key(S.buildPlayer(sk, '#e74c3c', { k: 'idle', f: 0, look: 1 })), 'olhar acompanha a mira');
+});
+
+test('zumbis: 3 tipos x 4 variações x 6 quadros, olhos que brilham e brutamontes maior', () => {
+  const key = g => g.px.map(c => c ? c.join(',') : '').join('|');
+  for (let kind = 0; kind < 3; kind++) for (let v = 0; v < 4; v++) {
+    const seen = new Set();
+    for (let f = 0; f < 6; f++) {
+      const g = S.buildZombie(kind, v, f);
+      assert.equal(g.w, kind === 2 ? S.BW : S.GW);
+      assert.equal(g.eyes.length, 2, 'dois olhos');
+      for (const [x, y] of g.eyes) assert.ok(g.px[Math.floor(y) * g.w + Math.floor(x)], 'olho dentro do sprite');
+      assert.ok(pixels(g) > (kind === 2 ? 1000 : 450));
+      seen.add(key(g));
+    }
+    assert.ok(seen.size >= 5, `animação do tipo ${kind}`);
+  }
+  assert.ok(S.BH > S.GH && S.BW > S.GW);
+});

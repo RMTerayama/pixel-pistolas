@@ -243,7 +243,7 @@ function onState(m) {
   tut('onState', m, myId);
   for (const e of m.e) {
     // partida nova no mesmo mapa (fim do treino): limpa sangue, marcas, partículas e o feed de abates
-    if (e.t === 'matchstart') { particles.length = effects.length = flashes.length = 0; feed.length = 0; fx('mapChanged'); }
+    if (e.t === 'matchstart') { particles.length = effects.length = flashes.length = 0; feed.length = 0; poseMem.clear(); fx('mapChanged'); }
     fx('onEvent', e, myId, latest);
     tut('onEvent', e, myId);
     if (e.t === 'shot') {
@@ -632,6 +632,8 @@ function laserLen(x, y, a) {
   return 500;
 }
 
+// Estado só visual por jogador: altura anterior (subindo/caindo), recarga do dash anterior e o rastro do dash.
+const poseMem = new Map();     // id -> {jz, dc, x, y, dash: {x, y, life} | null}
 function drawPlayer(p, t) {
   const isMe = p.id === myId;
   let x = p.x, y = p.y, jz = p.jz, a = p.a, aiming = p.m, moving = p.mv;
@@ -641,6 +643,16 @@ function drawPlayer(p, t) {
     const b = currentBits(); moving = !!(b & (B.U | B.D | B.L | B.R));
   }
   const px = Math.round(x), py = Math.round(y);
+  // pose: subindo/caindo, dash (a recarga acabou de encher) e para onde a mira aponta
+  const mem = poseMem.get(p.id) || { jz: 0, dc: 0, x, y, dash: null };
+  const dc = isMe && pred ? pred.dc || 0 : p.dc || 0;
+  if (dc > mem.dc + 1 && Math.hypot(x - mem.x, y - mem.y) > 3) mem.dash = { x: mem.x, y: mem.y, t0: t, life: 0.22 };
+  if (mem.dash) { mem.dash.life = 0.22 - (t - mem.dash.t0); if (mem.dash.life <= 0) mem.dash = null; }
+  const rising = jz >= mem.jz - 0.01, dashing = !!mem.dash;
+  mem.jz = jz; mem.dc = dc; mem.x = x; mem.y = y;
+  poseMem.set(p.id, mem);
+  const look = Math.sin(a) < -0.6 ? -1 : Math.sin(a) > 0.6 ? 1 : 0;
+  const emote = window.FX && FX.activeEmote ? FX.activeEmote(p.id) : undefined;
   if (!p.al) {
     ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(px - 6, py + 2, 12, 3);
     ctx.fillStyle = shade(p.c, 0.5); ctx.fillRect(px - 6, py - 1, 12, 4);
@@ -676,15 +688,26 @@ function drawPlayer(p, t) {
     ctx.strokeStyle = tc; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.ellipse(px, py + 6, 7, 3, 0, 0, Math.PI * 2); ctx.stroke();
   }
-  // sombra (fica no chão; diminui durante o pulo)
-  ctx.fillStyle = 'rgba(0,0,0,.35)';
-  { const k = jz > 5 ? 2 : 0; ctx.fillRect(px - 4 + k, py + 4, 8 - 2 * k, 1); ctx.fillRect(px - 5 + k, py + 5, 10 - 2 * k, 2); }
+  // sombra oval no chão: encolhe e clareia durante o pulo
+  if (window.HD2D) HD2D.shadow(ctx, px, py + 6.5, 5.5, jz);
+  else { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(px - 5, py + 5, 10, 2); }
   const bob = window.FX && FX.bobOf ? FX.bobOf(p.id, t) : 0;   // dancinha (emote)
   ctx.save(); ctx.translate(0, -Math.round(jz + bob));
   const step = jz ? 1 : moving ? (Math.floor(t * 8) % 2) : 0;
   // personagem personalizado (skins.js); se faltar, usa o boneco simples antigo
   const flashT = window.FX && FX.flashOf ? FX.flashOf(p.id) : 0;
-  if (!(window.SKINS && SKINS.draw(ctx, p, px, py, { moving, t, jz, flip, flash: flashT, team: teamColor(p) }))) {
+  const pose = { moving, t, jz, rising, dash: dashing, look, emote, flip, team: teamColor(p) };
+  // rastro do dash: cópias translúcidas entre o ponto de partida e o de chegada
+  if (mem.dash && window.SKINS) {
+    const ga = ctx.globalAlpha;
+    for (let i = 1; i <= 3; i++) {
+      const f = i / 4;
+      ctx.globalAlpha = ga * (0.1 + 0.1 * i) * (mem.dash.life / 0.22);
+      SKINS.draw(ctx, p, Math.round(mem.dash.x + (px - mem.dash.x) * f), Math.round(mem.dash.y + (py - mem.dash.y) * f), { ...pose, flash: 0 });
+    }
+    ctx.globalAlpha = ga;
+  }
+  if (!(window.SKINS && SKINS.draw(ctx, p, px, py, { ...pose, flash: flashT }))) {
     ctx.fillStyle = '#222';
     ctx.fillRect(px - 3, py + 3, 2, 3 - step); ctx.fillRect(px + 1, py + 3, 2, 2 + step);
     ctx.fillStyle = shade(p.c, 0.6); ctx.fillRect(px - 4, py - 3, 8, 7);
@@ -704,12 +727,14 @@ function drawPlayer(p, t) {
     if(!kick) recoil.delete(p.id);
     ctx.translate(-kick*2,0);ctx.rotate(-kick*.17);
   }
-  // Braço: manga na cor da roupa e mão no tom de pele do personagem.
+  // Braço: manga na cor da roupa e mão no tom de pele do personagem (skins.js, em subpixels com luz)
   const hand = window.SKINS && SKINS.tone ? SKINS.tone(p) : '#d5a47d';
-  ctx.fillStyle = '#352c31'; ctx.fillRect(-1, -2, 7, 4);
-  ctx.fillStyle = shade(p.c || '#888888', 0.8); ctx.fillRect(0, -1, 3, 2);
-  ctx.fillStyle = hand; ctx.fillRect(3, -1, 3, 2);
-  ctx.fillStyle = shade(hand, 0.8); ctx.fillRect(3, 0, 3, 1);
+  if (window.SKINS && SKINS.arm) SKINS.arm(ctx, p.c || '#888888', hand, flip);
+  else {
+    ctx.fillStyle = '#352c31'; ctx.fillRect(-1, -2, 7, 4);
+    ctx.fillStyle = shade(p.c || '#888888', 0.8); ctx.fillRect(0, -1, 3, 2);
+    ctx.fillStyle = hand; ctx.fillRect(3, -1, 3, 2);
+  }
   if (p.kf) {
     ctx.fillStyle = '#281d1c'; ctx.fillRect(5, -2, 4, 4);
     ctx.fillStyle = '#805539'; ctx.fillRect(5, -1, 3, 2);
@@ -758,8 +783,9 @@ function drawPlayer(p, t) {
 function drawTag(p, px, py, isMe) {
   // chapéu roubável: o balde vai na cabeça e o nome e a vida sobem para caber
   const hat = latest.hat && latest.hat[2] === p.id && p.al;
-  if (hat) fx('drawBucket', ctx, px, py - 4);
-  py -= hat ? 8 : 0;
+  // o sprite HD-2D é 3 pixels mais alto que o antigo: balde, nome e vida sobem junto
+  if (hat) fx('drawBucket', ctx, px, py - 7);
+  py -= (hat ? 8 : 0) + 3;
   ctx.font = 'bold 8px "Courier New", monospace'; ctx.textAlign = 'center';
   ctx.fillStyle = '#000'; ctx.fillText(p.n, px + 1, py - 15);
   ctx.fillStyle = isMe ? '#f1c40f' : teamColor(p) || '#fff'; ctx.fillText(p.n, px, py - 16);

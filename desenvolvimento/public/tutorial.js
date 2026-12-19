@@ -110,7 +110,7 @@
     // rostinho da Faísca (o mesmo visual do bot)
     const bot = latest && (latest.p || []).find(p => String(p.n).startsWith('[BOT]'));
     if (bot && window.SKINS) {
-      ctx.save(); ctx.translate(x + 18, y + 14); ctx.scale(2, 2);
+      ctx.save(); ctx.translate(x + 18, y + 20); ctx.scale(2, 2);
       SKINS.draw(ctx, bot, 0, 0, { moving: false, t, jz: 0, flip: false });
       ctx.restore();
     }

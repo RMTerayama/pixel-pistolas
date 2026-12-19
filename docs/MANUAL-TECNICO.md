@@ -46,7 +46,8 @@ Não há dependências externas: o servidor HTTP e o WebSocket (RFC 6455, parser
 | `game.js` | Rede, predição, reconciliação, interpolação, entrada (teclado e mouse), desenho do mapa, jogadores, bandeiras, zona, HUD e placar (Tab). O mapa pré-renderizado é redesenhado só nas células sujas (parede quebrada/reconstruída + vizinhos e objetos que a cobrem, com margem e clip no canvas), com redesenho completo como fallback; o feed de abates envelhece em todo quadro (inclusive na tela de resultado) e é limpo no `matchstart`; sons do jogo via `audio.js`. |
 | `visuals.js` | Efeitos (partículas, marcas no chão, anúncios), painel da partida, tela de resultado, votação de mapa e emotes. Usa `AudioJogo.context` de `audio.js` (nunca cria outro `AudioContext`). Exposto em `window.FX`; um erro nele não derruba o jogo. |
 | `audio.js` | Único `AudioContext` da aba (criado no primeiro toque/tecla) e sons básicos (`audioInit`, `noise`, `tone`, `sfxShot`, `sfxHit`, `sfxKill`); expõe `AudioJogo.context`. |
-| `skins.js` | Personagens e zumbis: opções, normalização e migração do visual, desenho dos sprites com cache (mesma grade de meio pixel, contorno e animação para os dois) e editor da tela inicial. Cores da roupa lidas de `shared.js`. Exposto em `window.SKINS` (`draw`, `zombie`, `tone`). |
+| `hd2d.js` | Base visual HD-2D (pura, também roda no Node): `grid(w, h)` (grade autoral com regiões e atalhos `P/D/R/E/RR/L`), `finish(grade, {flip, flash})` (espelha, luz por região, luz de contorno, contorno colorido e AA → RGBA), `ramp`, `mix` e `shadow(ctx, x, y, raio, altura)` (sombra oval em subpixels). Exposto em `window.HD2D`; carregado logo depois de `shared.js`. |
+| `skins.js` | Personagens e zumbis: opções, normalização e migração do visual, poses (`poseOf`), grades puras dos sprites (`buildPlayer`, `buildZombie`) acabadas por `hd2d.js`, cache de canvas e editor da tela inicial. Cores da roupa lidas de `shared.js`. Exposto em `window.SKINS` (`draw`, `zombie`, `arm`, `tone`). |
 | `painel.js` | Preferências, radar e a lista de zumbis da horda para desenhar (`Painel.enemies` devolve `{y, draw}`; o `game.js` ordena zumbis e jogadores pela altura na tela). |
 | `killcam.js` | Câmera de abate: holofote em quem te abateu, cartão (arma, vida que sobrou) e replay de 2 s com os estados guardados em `snaps`. Exposto em `window.Killcam` (`start`, `world`, `hud`, `stop`, `active`); o `game.js` chama por `kc()`, que não deixa um erro derrubar o jogo. |
 | `perfil.js` | Perfil na tela inicial (lê `/estatisticas?nome=`), com a lista de conquistas, e o diálogo do Hall da Vergonha. Exposto em `window.Perfil` (`load`, `render`, `hall`). |
@@ -257,7 +258,18 @@ No **treino** (sozinho com o bot), `practice = true`: vale sempre "todos contra 
   - Com 7 a 9 valores (formato antigo), `migrate` converte: os cabelos 6–8 (boné, gorro, bandana) viram chapéu 1–3 sobre cabelo curto, e os cabelos 9–11 passam a 6–8. Os eixos novos começam em 0.
   - Valores fora da faixa dão a volta.
   - Sem visual ou com menos de 7 valores, usa `hashSkin(id)`, um sorteio estável pelo id.
-- O sprite é desenhado numa grade 18 × 30 (meio pixel do mundo), com contorno, e fica em cache (até 600 entradas). A chave do cache inclui o visual, a cor, o quadro da animação, o lado, o flash e a cor do time.
+- **Estilo HD-2D (`hd2d.js`).** O sprite é desenhado numa grade autoral **33 × 54** (3 subpixels por pixel do mundo = 11 × 18 do mundo; a hitbox não muda), virado para a direita. Cada pixel guarda cor e **região** (cabeça, tronco, perna…); `D` pinta detalhe de cor exata (olho, boca, estampa). `finish` faz o resto:
+  1. espelha antes da luz (a luz vem sempre de cima/esquerda do mundo);
+  2. cada região ganha topo quente e base fria (três tons de volume);
+  3. a silhueta virada para a luz ganha luz de contorno;
+  4. contorno colorido (cor vizinha escurecida, nunca preto);
+  5. cantos diagonais com pixel de contorno meio transparente (AA manual).
+- Proporção chibi: cabeça ~40% da altura, olhos grandes 2 × 3 com brilho, bochechas. O braço da arma é desenhado pelo `game.js` com `SKINS.arm` (subpixels, mesma luz), porque gira com a mira.
+- **Poses** (`poseOf(o)`, em ordem de prioridade): `dash` (recarga do dash acabou de encher; o `game.js` desenha um rastro de 3 cópias), `jump`/`fall` (no ar, subindo ou caindo), pose de emote (`EMOTE_POSE`: GG/VEM/BORA/CALMA = braço para cima, KKKKK/VACILOU = risada, ♪ ♫ = dancinha, F/FOI MAL/CORAÇÃO PARTIDO = mão no rosto; vem de `FX.activeEmote`), `walk` (4 quadros) e `idle` (respiração em 2 quadros). Em `idle`, `walk` e `dash` os olhos seguem a mira (`look` −1/0/1).
+- **Zumbis:** mesma grade e acabamento; quadros 0 parado, 1–4 passos, 5 mordida. Zumbi (pele verde, jaqueta rasgada, braços estendidos), Corredor (inclinado, regata, descalço), Brutamontes (grade 45 × 66, colete aberto, algemas com corrente, punhos grandes). Os olhos (`grade.eyes`) ganham um halo aditivo ao desenhar.
+- **Sombra** de jogadores e zumbis: `HD2D.shadow` (oval em 1/3 de pixel que encolhe e clareia com a altura do pulo).
+- Os sprites prontos ficam em cache (até 2400 canvas). A chave inclui o visual, a cor, a pose (tipo, quadro e olhar), o lado, o flash e a cor do time. Montar um sprite custa ~0,5 ms.
+- O nome, a barra de vida, o balde do chapéu, o balão de emote e o zzz do dorminhoco ficam 3 pixels mais altos que antes, acompanhando o sprite.
 - Nos modos com times, `SKINS.draw` recebe `team` e desenha uma faixa no ombro e no braço sem trocar a cor da roupa.
 - **Cores da roupa:** a lista única é `C.COLORS` em `shared.js` (com `C.COLOR_NAMES`); `skins.js` e `partida.js` leem a mesma lista. O servidor só aceita cores da lista no `join` e evita repetir a cor de outro jogador. Acima de 10 jogadores na sala, `C.corDistinta(usadas)` gera uma cor nova (matiz em ângulo áureo) que não está na lista nem em uso.
 - Em `skins.js`, `COLORS` e `COLOR_NAMES` vêm de `shared.js` (`require('./shared')` em Node, `window.GAME` no navegador).
@@ -320,6 +332,7 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `partida.test.js` | Formato e conectividade de todos os mapas; bases, nascimentos por lado e itens; mapa inicial e retorno ao primeiro mapa; treino no mapa escolhido; votação com até 6 outros mapas (nunca o atual, os recentes por último) e o cartão SURPRESA; bandeira e eliminação em cada mapa |
 | `temas.test.js` | Todo mapa tem tema, nomes únicos, cada objeto tem desenho e a pintura cobre o mapa, também com parede quebrada |
 | `skins.test.js` | Eixos e limites; migração do visual antigo; normalização e sorteio |
+| `hd2d.test.js` | Acabamento HD-2D (contorno colorido, AA, luz e sombra também espelhado, detalhe e flash), sombra oval, prioridade das poses, todas as opções das 10 camadas em todas as poses, zumbis (tipos, variações, quadros, olhos) |
 | `cliente.test.js` | O cliente inteiro (`public/*.js`, na ordem do `index.html`) num navegador falso (`navegador-falso.js`: DOM, canvas, áudio e WebSocket de mentira) ligado a partidas reais de cada modo, com teclas e mouse; fim de partida e voto; todos os eventos do protocolo; tecla N e "Sons de zoeira"; câmera de abate (abre ao morrer, fecha ao renascer, respeita a preferência); tutorial da Faísca (cada passo pelas teclas, Faísca calma com ele aberto, Enter pula); aviso de conquista (também por cima do resultado); perfil, conquistas e Hall da Vergonha na tela inicial (`abrir({ fetch })` troca a resposta do servidor); a tela inicial de acordo com o jogo (contagem de mapas, modos e armas, cada arma e lâmina da caixa com a cor certa, teclas). Falha se o cliente mandar qualquer `err` |
 | `surpresa.test.js` | Cartão SURPRESA vence: outro mapa e surpresa só na próxima partida; filtros por modo; só chinelo (infinito, sem caixas); motosserra e lança-granadas para todos; gelo por cima do caos; caos dobrado |
 | `bexiga.test.js` | Bexiga sem dano empurra o alvo e deixa poça; poça escorrega e seca; quem joga encostado leva o banho; predição com `kx, ky` e poças igual ao servidor |
@@ -337,7 +350,7 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 
 ### Globais do cliente
 
-Os scripts são clássicos (sem módulos). `const Painel`, `const Temas` etc. no topo de um arquivo ficam visíveis pelo nome nos outros arquivos, mas **não** viram `window.Painel`. Para testar se existem, use `typeof Painel !== 'undefined'`. O que precisa estar em `window` é atribuído de propósito (`window.FX`, `window.GAME`, `window.SKINS`, `window.Killcam`, `window.Tutorial`, `window.Perfil`, `window.NET`).
+Os scripts são clássicos (sem módulos). `const Painel`, `const Temas` etc. no topo de um arquivo ficam visíveis pelo nome nos outros arquivos, mas **não** viram `window.Painel`. Para testar se existem, use `typeof Painel !== 'undefined'`. O que precisa estar em `window` é atribuído de propósito (`window.FX`, `window.GAME`, `window.HD2D`, `window.SKINS`, `window.Killcam`, `window.Tutorial`, `window.Perfil`, `window.NET`).
 
 ### Navegador falso
 

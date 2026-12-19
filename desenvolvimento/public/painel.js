@@ -56,14 +56,14 @@ const Painel = (() => {
       p.hp=hp; p.flash=Math.max(0,p.flash-dt);
       positions.set(id,p);
       const v=Math.abs(id)%4, rate=kind===1?10:kind===2?4.5:6;
-      const frame=bite?3:p.moving?1+(Math.floor(t*rate+v*.37)%2):0;
+      const frame=bite?5:p.moving?1+(Math.floor(t*rate*2+v*.37)%4):0;   // skins.js: 0 parado, 1-4 passos, 5 mordida
       const flip=Math.cos(a/100)<0, big=kind===2;
       out.push({y:p.y,draw:g=>{
         const px=Math.round(p.x), py=Math.round(p.y);
-        // sombra em elipse, igual à dos jogadores (maior no brutamontes)
-        g.fillStyle='rgba(0,0,0,.35)';
-        g.fillRect(px-(big?6:4),py+(big?5:4),big?12:8,1); g.fillRect(px-(big?7:5),py+(big?6:5),big?14:10,2);
-        const lurch=frame===3?0:Math.round(Math.sin(t*rate*Math.PI+v)*.6);   // cambaleio
+        // sombra oval, a mesma dos jogadores (maior no brutamontes)
+        if(window.HD2D) HD2D.shadow(g,px,py+6.5,big?8:5.5,0);
+        else { g.fillStyle='rgba(0,0,0,.35)'; g.fillRect(px-(big?7:5),py+(big?6:5),big?14:10,2); }
+        const lurch=frame===5?0:Math.round(Math.sin(t*rate*Math.PI+v)*.6);   // cambaleio
         const h=window.SKINS?.zombie?SKINS.zombie(g,{kind,v},px,py+lurch,{frame,flip,flash:p.flash}):16;
         if(hp<100||big) {
           const top=py+7-h-4;

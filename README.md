@@ -211,6 +211,8 @@ O **🎲 Aleatório** sorteia tudo. O visual fica salvo no navegador (`localStor
 
 Nos modos com times, o personagem ganha uma faixa na cor do time no ombro, sem perder a cor escolhida.
 
+O visual segue o estilo **HD-2D** (pixel art moderna): bonecos *chibi* com cabeça grande, contorno escuro colorido, luz vinda de cima e da esquerda com luz de contorno e uma sombra oval no chão que encolhe no pulo. O corpo anima ao respirar, andar, pular (subindo e caindo), no dash (com rastro), olha para onde a mira aponta e faz pose em alguns emotes (GG, risada, dancinha, mão no rosto). Os zumbis da horda seguem o mesmo estilo, com olhos que brilham.
+
 ## Zoeira
 
 - **VINGANÇA!**: quando você abate quem te matou. Se acertar as contas com dois de uma vez, vira **VINGANÇA DUPLA!**.

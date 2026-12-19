@@ -515,7 +515,7 @@
     // dorminhoco: z subindo e balançando
     for (const vp of info.view.players) {
       if (!vp.zz || !vp.al || Math.random() > dt * 1.8) continue;
-      const me = vp.id === info.myId, x = me ? info.me.x : vp.x, y = (me ? info.me.y : vp.y) - (me ? info.myJz : vp.jz) - 26;   // acima do nome
+      const me = vp.id === info.myId, x = me ? info.me.x : vp.x, y = (me ? info.me.y : vp.y) - (me ? info.myJz : vp.jz) - 29;   // acima do nome
       zs.push({ x: x + 8, y, life: 1.8, big: Math.random() < 0.4 });
     }
     for (let k = zs.length - 1; k >= 0; k--) {
@@ -814,7 +814,7 @@
       if (!pos) continue;
       const e = b.text ? { text: b.text, col: b.col } : emoteOf(b.i);
       const age = b.max - b.life, pop = age < 0.12 ? 0.6 + age / 0.12 * 0.4 : 1;
-      const x = Math.round(pos.x), y = Math.round(pos.y - 31 - (b.i === 3 ? 0 : Math.sin(age * 10) * 0.6));
+      const x = Math.round(pos.x), y = Math.round(pos.y - 34 - (b.i === 3 ? 0 : Math.sin(age * 10) * 0.6));
       ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop);
       ctx.globalAlpha = Math.min(1, b.life * 3);
       ctx.font = 'bold 9px "Courier New", monospace'; ctx.textAlign = 'center';
@@ -836,6 +836,8 @@
       ctx.globalAlpha = 1;
     }
   }
+  // emote em andamento (índice de C.EMOTES) para a pose do corpo em skins.js
+  function activeEmote(id) { const b = balloons.get(id); return b && b.i >= 0 ? b.i : undefined; }
   function bobOf(id, t) {
     const b = balloons.get(id);
     if (b && b.i === 3) return Math.abs(Math.sin(t * 11)) * 3;
@@ -1185,5 +1187,5 @@
     for (const [arr, max] of [[flashes, 120], [casings, 80], [debris, 120], [souls, 40], [dust, 200], [ghosts, 120], [rings, 60], [trails, 300], [zs, 60], [notes, 80], [rain, 150]])
       if (arr.length > max) arr.splice(0, arr.length - max);
   }
-  window.FX = { decorateMap, onEvent, under, over, screen, mapChanged, trim, bobOf, drawBucket, zoeiraOn, flashOf: id => hitFlash.get(id) || 0 };
+  window.FX = { decorateMap, onEvent, under, over, screen, mapChanged, trim, bobOf, activeEmote, drawBucket, zoeiraOn, flashOf: id => hitFlash.get(id) || 0 };
 })();
