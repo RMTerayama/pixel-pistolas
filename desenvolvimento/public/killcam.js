@@ -176,8 +176,13 @@
         ctx.strokeStyle = p.id === cam.killerId ? '#ff5a5a' : '#f1c40f'; ctx.lineWidth = 1 / z * 1.5;
         ctx.beginPath(); ctx.ellipse(x, Math.round(p.y) + 6, 7, 3, 0, 0, Math.PI * 2); ctx.stroke();
       }
-      if (!p.al) { ctx.fillStyle = '#c0392b'; ctx.fillRect(x - 4, y + 2, 8, 3); continue; }
       const team = (p.tm === 0 || p.tm === 1) && G.TEAMS ? G.TEAMS[p.tm].color : '';
+      if (!p.al) {
+        const caidos = cam.caidos ||= new Map();
+        if (!caidos.has(p.id)) caidos.set(p.id, rt < 0.1 ? -9 : rt);    // já estava caído quando o replay começou
+        if (!(window.Queda && Queda.replay(ctx, p, x, y, rt - caidos.get(p.id), team))) { ctx.fillStyle = '#c0392b'; ctx.fillRect(x - 4, y + 2, 8, 3); }
+        continue;
+      }
       if (window.SKINS) SKINS.draw(ctx, p, x, y, { moving: p.mv, t, jz, flip: Math.cos(p.a) < 0, team });
       else { ctx.fillStyle = p.c || '#fff'; ctx.fillRect(x - 3, y - 6, 6, 10); }
     }

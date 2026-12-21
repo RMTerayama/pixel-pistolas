@@ -22,11 +22,12 @@ A arte já sai sombreada, por isso todas as folhas têm `"luz": false`. É o pon
 
 ## Formato de uma folha
 
-- **Colunas:** os 27 quadros, lado a lado, cada um com 33 px de largura, nesta ordem:
-  `idle0`–`idle5`, `piscar0`, `walk0`–`walk7`, `jump0 fall0 land0 dash0 up0 up1 laugh0 laugh1 dance0 dance1 sad0 sad1`
+- **Colunas:** os 32 quadros, lado a lado, cada um com 33 px de largura, nesta ordem:
+  `idle0`–`idle5`, `piscar0`, `walk0`–`walk7`, `jump0 fall0 land0 dash0 up0 up1 laugh0 laugh1 dance0 dance1 sad0 sad1 dor0 voo0 voo1 caido0 caido1`
   (respiração, piscada, corrida, pulo, queda, amortecer o pouso, dash, braço para cima, risada, dancinha, mão no
-  rosto). Em `walk0` e `walk4` um pé toca o chão: é nesses quadros que o jogo solta a poeira. `piscar0` tem o corpo
-  igual ao de `idle0`.
+  rosto, careta ao levar tiro, voando ao morrer, caindo no chão e estirado). Em `walk0` e `walk4` um pé toca o chão: é nesses quadros que o jogo solta a poeira. `piscar0` tem o corpo
+  igual ao de `idle0`. Os quadros de morte (`voo`, `caido`) são desenhados **em pé**: o jogo gira o boneco, até 90° de
+  costas para o chão, por isso a luz deles vem de outro lado (de cima e da direita em `caido`).
 - **Linhas:** uma por camada da categoria, cada uma com 54 px de altura:
 
 | Arquivo | Camadas (de cima para baixo na folha) |
@@ -41,7 +42,7 @@ A arte já sai sombreada, por isso todas as folhas têm `"luz": false`. É o pon
 | `calcado/N-nome.png` | `peTras`, `peFrente` |
 | `costas/N-nome.png` | `costas`, `alca` |
 
-Uma folha de roupa tem, portanto, 891 × 162 px. O número no nome é o índice da opção no editor; o nome vem do texto
+Uma folha de roupa tem, portanto, 1056 × 162 px. O número no nome é o índice da opção no editor; o nome vem do texto
 da opção, sem acento.
 
 - **Ordem de desenho no jogo** (de trás para a frente):

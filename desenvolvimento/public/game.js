@@ -32,7 +32,7 @@ const smooth = { x: 0, y: 0 };     // correção visual suave
 let ping = 0, pingShown = 0;
 
 const recoil = new Map();
-const particles = [], feed = [], flashes = [];
+const particles = [], feed = [];
 const effects = [];
 const threats = new Map();
 let throwQueued = false;
@@ -153,7 +153,7 @@ function handleMsg(m, name) {
       recoil.clear();
       releaseKeysLocal(); pred=null; pending=[]; snaps.length=0;
       latest={p:[],b:[]}; cv.style.display='none';
-      particles.length=feed.length=effects.length=flashes.length=0;
+      particles.length=feed.length=effects.length=0; if (window.Queda) Queda.limpa();
       slashes.clear(); threats.clear(); knifeReadyAt=0;
       fx('mapChanged');
       tut('reset');                    // partida nova = Faísca nova: o tutorial avisa de novo
@@ -260,12 +260,12 @@ function onState(m) {
   tut('onState', m, myId);
   for (const e of m.e) {
     // partida nova no mesmo mapa (fim do treino): limpa sangue, marcas, partículas e o feed de abates
-    if (e.t === 'matchstart') { if (window.Impacto) Impacto.clear(); particles.length = effects.length = flashes.length = 0; feed.length = 0; poseMem.clear(); fx('mapChanged'); }
+    if (e.t === 'matchstart') { if (window.Impacto) Impacto.clear(); particles.length = effects.length = 0; feed.length = 0; poseMem.clear(); fx('mapChanged'); }
     fx('onEvent', e, myId, latest);
+    if (window.Queda) Queda.onEvent(e);
     tut('onEvent', e, myId);
     if (e.t === 'shot') {
-      recoil.set(e.id,performance.now());
-      flashes.push({ x: e.x, y: e.y, life: 0.06 });
+      recoil.set(e.id, { t: performance.now(), gun: e.gun || 0 });   // coice e clarão na ponta da arma
       if (window.Impacto && !Painel.prefs.lightFx) Impacto.smoke(e.x, e.y, { n: 1, size: 1.1, rise: 8, life: 0.45, spread: 1, col: '190,184,200' });
       { const self = meLatest(); sfxShot(e.id === myId ? 1 : 0.45, e.gun, self && e.id !== myId ? (e.x - self.x) / 110 : 0); }
     } else if (e.t === 'incoming') {
@@ -403,7 +403,6 @@ function onState(m) {
   // com a aba em segundo plano não há quadros para gastar os efeitos: teto para não crescer sem fim
   if (particles.length > 800) particles.splice(0, particles.length - 800);
   if (effects.length > 200) effects.splice(0, effects.length - 200);
-  if (flashes.length > 100) flashes.splice(0, flashes.length - 100);
   fx('trim');
 }
 // ---------- modo de jogo (dados extras do servidor em latest.md) ----------
@@ -704,10 +703,13 @@ function drawPlayer(p, t) {
   const look = Math.sin(a) < -0.6 ? -1 : Math.sin(a) > 0.6 ? 1 : 0;
   const emote = window.FX && FX.activeEmote ? FX.activeEmote(p.id) : undefined;
   if (!p.al) {
+    mem.rl = null;
+    if (window.Queda && Queda.jogador(ctx, p, x, y, t, teamColor(p) || '')) return;
     ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(px - 6, py + 2, 12, 3);
     ctx.fillStyle = shade(teamColor(p) || p.c, 0.5); ctx.fillRect(px - 6, py - 1, 12, 4);
     return;
   }
+  if (window.Queda) Queda.vivo(p.id);
   if (p.ip) ctx.globalAlpha = 0.65 + 0.1 * Math.sin(t * 4);
   else if (p.sp > 0) {
     ctx.save();
@@ -743,11 +745,12 @@ function drawPlayer(p, t) {
   if (window.HD2D) HD2D.shadow(ctx, px, py + 6.5, 5.5, jz);
   else { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(px - 5, py + 5, 10, 2); }
   const bob = window.FX && FX.bobOf ? FX.bobOf(p.id, t) : 0;   // dancinha (emote)
-  ctx.save(); ctx.translate(0, -Math.round(jz + bob));
+  const [ex, ey] = window.Queda ? Queda.tranco(p.id, t) : [0, 0];   // empurrão do tiro
+  ctx.save(); ctx.translate(ex, ey - Math.round(jz + bob));
   const step = jz ? 1 : moving ? (Math.floor(t * 8) % 2) : 0;
   // personagem personalizado (skins.js); se faltar, usa o boneco simples antigo
   const flashT = window.FX && FX.flashOf ? FX.flashOf(p.id) : 0;
-  const pose = { moving, back: mem.back, t, jz, rising, land: t - mem.land < 0.11, dash: dashing, look, emote, flip, team: teamColor(p) };
+  const pose = { moving, back: mem.back, t, jz, rising, land: t - mem.land < 0.11, dash: dashing, dor: !!window.Queda && Queda.dor(p.id, t), look, emote, flip, team: teamColor(p) };
   // rastro do dash: cópias translúcidas entre o ponto de partida e o de chegada
   if (mem.dash && window.SKINS) {
     const ga = ctx.globalAlpha;
@@ -773,11 +776,17 @@ function drawPlayer(p, t) {
   const slash = slashes.get(p.id);
   if (slash && slash.life > 0) { drawSlash(px, py, a, slash, p); drawTag(p, px, py, isMe); ctx.restore(); ctx.globalAlpha = 1; return; }
   ctx.save(); ctx.translate(px, py); ctx.rotate(a); if (flip) ctx.scale(1, -1);
-  if (!Painel.prefs.lightFx && recoil.has(p.id)) {
-    const kick = Math.max(0,1-(performance.now()-recoil.get(p.id))/115);
-    if(!kick) recoil.delete(p.id);
-    ctx.translate(-kick*2,0);ctx.rotate(-kick*.17);
+  const tiro = recoil.get(p.id), desdeTiro = tiro ? performance.now() - tiro.t : 999;
+  if (tiro) {
+    const kick = Math.max(0, 1 - desdeTiro / 115), forca = window.Arsenal ? Arsenal.RECUO[tiro.gun] || 2 : 2;
+    if (!kick) recoil.delete(p.id);
+    else if (!Painel.prefs.lightFx) { ctx.translate(-kick * forca, 0); ctx.rotate(-kick * forca * 0.085); }
   }
+  // recarga da pistola: o servidor só diz que está recarregando; o andamento é contado aqui
+  const recarrega = p.rl && !p.gun && !p.kf && window.Arsenal;
+  if (!recarrega) mem.rl = null; else if (mem.rl == null) mem.rl = t;
+  const rec = recarrega ? Arsenal.recarga(Math.min(1, (t - mem.rl) / G.RELOAD_TIME)) : null;
+  if (rec) { ctx.translate(rec.dx, rec.dy); ctx.rotate(rec.giro); }
   // Braço: manga na cor da roupa e mão no tom de pele do personagem (skins.js, em subpixels com luz)
   const hand = window.SKINS && SKINS.tone ? SKINS.tone(p) : '#d5a47d';
   if (window.SKINS && SKINS.arm) SKINS.arm(ctx, teamColor(p) || p.c || '#888888', hand, flip, p);
@@ -787,7 +796,9 @@ function drawPlayer(p, t) {
     ctx.fillStyle = hand; ctx.fillRect(3, -1, 3, 2);
   }
   if (window.Arsenal) {                  // arma/faca HD-2D (arsenal.js); a luz continua vindo de cima com a mira para a esquerda
+    if (rec) Arsenal.pente(ctx, rec.pente, hand);
     if (p.kf) Arsenal.blade(ctx, 'faca', 5, flip); else Arsenal.hand(ctx, p.gun || 0, flip);
+    if (tiro && !p.kf) Arsenal.clarao(ctx, tiro.gun, desdeTiro / 1000, flip, Painel.prefs.lightFx);
   } else if (p.kf) {
     ctx.fillStyle = '#281d1c'; ctx.fillRect(5, -2, 4, 4);
     ctx.fillStyle = '#805539'; ctx.fillRect(5, -1, 3, 2);
@@ -1021,6 +1032,7 @@ function frame(now) {
   // caídos no chão primeiro; depois jogadores e zumbis por profundidade (mais embaixo = na frente)
   const ps = view.players.sort((a, b) => (a.al - b.al) || (a.y - b.y));
   for (const p of ps) if (!p.al) drawPlayer(p, t);
+  if (window.Queda) Queda.pecas(ctx, t);
   const actors = Painel.enemies(latest.horde?.list, t, dt);
   for (const p of ps) if (p.al) actors.push({ y: p.id === myId && pred ? myRenderPos().y : p.y, draw: () => drawPlayer(p, t) });
   actors.sort((a, b) => a.y - b.y);
@@ -1029,12 +1041,6 @@ function frame(now) {
 
   ctx.fillStyle = '#fff6a8';
   for (const [bx, by, gun, id = 0] of view.bullets) drawBullet(Math.round(bx), Math.round(by), gun, id, t);
-  for (let i = flashes.length - 1; i >= 0; i--) {
-    const f = flashes[i]; f.life -= dt;
-    ctx.fillStyle = '#fff3b0'; ctx.fillRect(f.x - 2, f.y - 2, 4, 4);
-    ctx.fillStyle = '#ffb347'; ctx.fillRect(f.x - 1, f.y - 3, 2, 6);
-    if (f.life <= 0) flashes.splice(i, 1);
-  }
   for (let i = particles.length - 1; i >= 0; i--) {
     const q = particles[i]; q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.9; q.vy *= 0.9;
     ctx.fillStyle = q.c; ctx.fillRect(Math.round(q.x), Math.round(q.y), 1, 1);

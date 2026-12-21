@@ -1,5 +1,5 @@
 {
- "sobre": "Folhas dos personagens. Cada PNG: 27 quadros de 33x54 lado a lado (ver \"quadros\"), uma linha por camada. Alfa 255 = material (recebe luz), 254 = detalhe sobre o material da camada, 128-253 = detalhe solto (cor exata), abaixo de 128 = vazio. Cores de \"marcadores\" são trocadas pela pele, cabelo ou roupa do jogador. Guia: docs/ARTE-PERSONAGENS.md",
+ "sobre": "Folhas dos personagens. Cada PNG: 32 quadros de 33x54 lado a lado (ver \"quadros\"), uma linha por camada. Alfa 255 = material (recebe luz), 254 = detalhe sobre o material da camada, 128-253 = detalhe solto (cor exata), abaixo de 128 = vazio. Cores de \"marcadores\" são trocadas pela pele, cabelo ou roupa do jogador. Guia: docs/ARTE-PERSONAGENS.md",
  "grade": [33,54],
  "quadros": [
   "idle0",
@@ -28,7 +28,12 @@
   "dance0",
   "dance1",
   "sad0",
-  "sad1"
+  "sad1",
+  "dor0",
+  "voo0",
+  "voo1",
+  "caido0",
+  "caido1"
  ],
  "ombro": [
   [17,26],
@@ -57,7 +62,12 @@
   [16,27],
   [18,28],
   [17,28],
-  [17,28]
+  [17,28],
+  [15,28],
+  [16,27],
+  [16,27],
+  [17,28],
+  [17,27]
  ],
  "marcadores": [
   {
@@ -211,6 +221,12 @@
    "k": [18.81,6.93,24.75]
   },
   {
+   "cor": "#ffff0f",
+   "canal": "cabelo",
+   "a": [0.02,0.02,0.02],
+   "k": [18.62,6.86,24.5]
+  },
+  {
    "cor": "#ff00ff",
    "canal": "roupa",
    "a": [1,1,1],
@@ -331,6 +347,12 @@
    "k": [201.45,200.66,193.55]
   },
   {
+   "cor": "#0bffff",
+   "canal": "pele",
+   "a": [0.06,0.06,0.06],
+   "k": [21.62,10.34,26.32]
+  },
+  {
    "cor": "#ff13ff",
    "canal": "roupa",
    "a": [0.16,0.16,0.16],
@@ -363,29 +385,47 @@
   {
    "cor": "#ff18ff",
    "canal": "roupa",
+   "a": [0.1,0.1,0.1],
+   "k": [229.5,228.6,223.2]
+  },
+  {
+   "cor": "#ff19ff",
+   "canal": "roupa",
+   "a": [0.04,0.04,0.04],
+   "k": [72,62.4,73.92]
+  },
+  {
+   "cor": "#ff1aff",
+   "canal": "roupa",
+   "a": [0.03,0.03,0.03],
+   "k": [75.66,66.93,77.6]
+  },
+  {
+   "cor": "#ff1bff",
+   "canal": "roupa",
    "a": [0.3,0.3,0.3],
    "k": [178.5,178.5,175]
   },
   {
-   "cor": "#ff19ff",
+   "cor": "#ff1cff",
    "canal": "roupa",
    "a": [0.22,0.22,0.22],
    "k": [198.12,197.34,190.32]
   },
   {
-   "cor": "#ff1aff",
+   "cor": "#ff1dff",
    "canal": "roupa",
    "a": [0.14,0.14,0.14],
    "k": [219.3,219.3,212.42]
   },
   {
-   "cor": "#ff1bff",
+   "cor": "#ff1eff",
    "canal": "roupa",
    "a": [0.16,0.16,0.16],
    "k": [184.8,180.6,180.6]
   },
   {
-   "cor": "#ff1cff",
+   "cor": "#ff1fff",
    "canal": "roupa",
    "a": [0.08,0.08,0.08],
    "k": [183.08,179.4,182.16]

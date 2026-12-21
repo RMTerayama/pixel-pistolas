@@ -35,8 +35,9 @@
   }
 
   // ---------- camadas
-  // w, h = tamanho da grade; so = nomes das camadas a desenhar (as outras são ignoradas; sem ela, todas)
-  function tela(W, H, so) {
+  // w, h = tamanho da grade; so = nomes das camadas a desenhar (as outras são ignoradas; sem ela, todas);
+  // luz = outra direção da luz (desenho que o jogo gira na tela, como o corpo caído)
+  function tela(W, H, so, luz = LUZ) {
     const slots = new Map(); let s = null, id = 0;
     const slot = nome => {
       if (so && !so.includes(nome)) { s = null; return; }
@@ -51,7 +52,7 @@
       const [cx0, cy0, cx1, cy1] = forma.caixa || [0, 0, W, H];
       for (let y = Math.max(0, Math.floor(cy0)); y < H && y <= cy1 + 1; y++) for (let x = Math.max(0, Math.floor(cx0)); x < W && x <= cx1 + 1; x++) {
         const n = forma(x, y); if (!n) continue;
-        let d = n[0] * LUZ[0] + n[1] * LUZ[1] + n[2] * LUZ[2] + (o.d || 0);
+        let d = n[0] * luz[0] + n[1] * luz[1] + n[2] * luz[2] + (o.d || 0);
         for (const [x0, y0, x1, y1, f] of o.dobras || []) {
           const dx = x1 - x0, dy = y1 - y0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1)));
           const ey = y - y0 - dy * t, q = Math.hypot(x - x0 - dx * t, ey);

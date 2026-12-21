@@ -69,12 +69,14 @@
   const fase = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) % 997; return h / 997 * 7; };
   // número do passo da corrida: muda no instante em que um pé toca o chão (quadros walk0 e walk4)
   const passoDe = (id, t) => Math.floor((t + fase(id)) * CORRE * 2 + 1e-6);
-  // pose a partir do que o jogo sabe: {moving, back, t, jz, rising, land, dash, look, emote}
+  // pose a partir do que o jogo sabe: {moving, back, t, jz, rising, land, dash, dor, look, emote}
   // back = anda para trás em relação à mira (a corrida toca ao contrário); land = acabou de cair do pulo
   function poseOf(o = {}) {
     const t = o.t || 0, look = o.look > 0 ? 1 : o.look < 0 ? -1 : 0;
     const em = EMOTE_POSE[o.emote];
+    if (o.morto) return { k: o.morto, f: o.f | 0, look: 0 };             // morte: queda.js escolhe o quadro
     if (o.dash) return { k: 'dash', f: 0, look };
+    if (o.dor) return { k: 'dor', f: 0, look: 0 };
     if (o.jz > 0.5) return { k: o.rising === false ? 'fall' : 'jump', f: 0, look: 0 };
     if (o.land) return { k: 'land', f: 0, look: 0 };
     if (em) return { k: em, f: Math.floor(t * 5) % 2, look: 0 };
@@ -85,7 +87,7 @@
   }
 
   // ---------- personagens montados a partir das folhas PNG (public/arte/personagens) ----------
-  // Cada opção (cabelo "Longo", roupa "Terno"...) é um PNG com os 27 quadros de QUADROS lado a lado e uma linha
+  // Cada opção (cabelo "Longo", roupa "Terno"...) é um PNG com os 32 quadros de QUADROS lado a lado e uma linha
   // por camada da categoria (FOLHAS). As camadas de todas as folhas são empilhadas na ORDEM abaixo. Cores
   // "marcador" (personagens.json) viram a pele, o cabelo ou a roupa do jogador: cor * a + k em cada canal.
   // Alfa 255 = material (ganha luz no acabamento do hd2d.js); alfa 254 = detalhe pintado sobre o material da
@@ -93,7 +95,8 @@
   // A luz por parte considera "parte" = mesma camada e mesma cor no PNG. Guia: docs/ARTE-PERSONAGENS.md.
   const QUADROS = [...[0, 1, 2, 3, 4, 5].map(f => ['idle', f]), ['piscar', 0], ...[0, 1, 2, 3, 4, 5, 6, 7].map(f => ['walk', f]),
     ['jump', 0], ['fall', 0], ['land', 0], ['dash', 0],
-    ['up', 0], ['up', 1], ['laugh', 0], ['laugh', 1], ['dance', 0], ['dance', 1], ['sad', 0], ['sad', 1]];
+    ['up', 0], ['up', 1], ['laugh', 0], ['laugh', 1], ['dance', 0], ['dance', 1], ['sad', 0], ['sad', 1],
+    ['dor', 0], ['voo', 0], ['voo', 1], ['caido', 0], ['caido', 1]];     // levou tiro; morte (queda.js deita o corpo)
   const FOLHAS = {
     corpo: { camadas: ['mao', 'cabeca', 'olhos', 'orelha'] },          // pele (tom vem do marcador de pele)
     cabelo: { eixo: 1, camadas: ['cabeloTras', 'cabelo'] },
@@ -129,7 +132,8 @@
   const VIZ = [[0, -1], [-1, 0], [1, 0], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, -2], [-2, 0], [2, 0], [0, 2]];
   const troca = (m, cor) => [0, 1, 2].map(i => Math.max(0, Math.min(255, Math.round(cor[i] * m.a[i] + m.k[i]))));
 
-  function buildPlayer(sk, color, pose, team) {
+  // so = nomes das camadas a montar (o chapéu que voa sozinho); sem ela, todas
+  function buildPlayer(sk, color, pose, team, so) {
     if (!ARTE) return null;
     const g = HD.grid(GW, GH), { R, D, layer } = g;
     const q = QIDX.get(pose.k + (pose.f | 0)) ?? 0, look = pose.look | 0;
@@ -149,6 +153,7 @@
     const regioes = new Map();
     let proxima = 100;                    // as regiões do grid (layer) ficam abaixo de 100
     for (const nome of ordem) {
+      if (so && !so.includes(nome)) continue;
       if (nome === 'TIME') {
         const o = ARTE.ombro[q];
         if (team && o) { layer(); R(o[0], o[1], 5, 4, team); R(o[0], o[1] + 4, 5, 1, tint(team, 0.65), D); }
@@ -306,6 +311,29 @@
 
   function zombieSprite(kind, v, frame, flip, flash) {
     return cached('z' + kind + v + frame + (flip ? 'f' : '') + (flash ? 'w' : ''), () => toCanvas(buildZombie(kind, v, frame), flip, flash));
+  }
+  // desenho com o ponto (cx, cy) da grade em (x, y), girado: pedaços soltos (queda.js)
+  function solto(ctx, c, cx, cy, x, y, giro, flip) {
+    const prev = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+    ctx.save(); ctx.translate(Math.round(x * SUB) / SUB, Math.round(y * SUB) / SUB); if (flip) ctx.scale(-1, 1); ctx.rotate(giro);
+    ctx.drawImage(c, -(cx + 1) / SUB, -(cy + 1) / SUB, c.width / SUB, c.height / SUB);
+    ctx.restore(); ctx.imageSmoothingEnabled = prev;
+  }
+  // só o chapéu, com o meio dele na origem do contexto
+  function drawHat(ctx, p, team) {
+    const sk = norm(p.sk, p.id), cor = team || p.c || '#888';
+    if (!ARTE || !sk[7]) return;
+    const c = cached('h' + sk[7] + cor, () => {
+      const g = buildPlayer(sk, cor, { k: 'idle', f: 0, look: 0 }, '', ['chapeu']); let x0 = GW, x1 = 0, y0 = GH, y1 = 0;
+      g.px.forEach((v, i) => { if (v) { const x = i % GW, y = (i / GW) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } });
+      const img = toCanvas(g, false, false); img.meio = [(x0 + x1) / 2, (y0 + y1) / 2]; return img;
+    });
+    solto(ctx, c, c.meio[0], c.meio[1], 0, 0, 0, false);
+  }
+  // pedaço do zumbi ('cabeca', 'tronco' ou 'pernas'), com o centro dele em (x, y)
+  function drawPiece(ctx, kind, v, frame, parte, centro, x, y, giro, flip) {
+    const c = cached('p' + parte + kind + v + frame, () => toCanvas(buildZombie(kind, v, frame, parte), false, false));
+    solto(ctx, c, centro[0], centro[1], x, y, giro, flip);
   }
   const EYE_GLOW = ['246,255,216', '255,74,58', '255,162,42'];
   // Desenha o zumbi com os pés em (x, y+7), como os personagens. Devolve a altura visível (para a barra de vida).
@@ -481,6 +509,6 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildEditor); else buildEditor();
 
-  window.SKINS = { draw, pronto: () => !!ARTE, recarregar: carregarArte, passoDe, zombie: drawZombie, arm: drawArm, tone: p => SKIN_TONES[norm(p.sk, p.id)[0]],
+  window.SKINS = { draw, pronto: () => !!ARTE, recarregar: carregarArte, passoDe, zombie: drawZombie, pedaco: drawPiece, chapeu: drawHat, visual: p => norm(p.sk, p.id), arm: drawArm, tone: p => SKIN_TONES[norm(p.sk, p.id)[0]],
     current: () => ({ skin: mySkin.slice(), color: myColor }), COLORS, OPTIONS };
 })();

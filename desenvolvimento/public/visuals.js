@@ -42,7 +42,6 @@
   const lamps = [];          // luminárias fixas nas paredes
   const flashes = [];        // luzes temporárias {x,y,r,life,max,col}
   const casings = [];        // cápsulas de bala voando
-  const debris = [];         // bandanas voando na morte
   const souls = [];          // alminha subindo
   const dust = [];           // poeira dos passos
   // baforada no chão, na cor do lugar
@@ -51,6 +50,8 @@
     const rgb = HD ? HD.hex2rgb(c[c.length - 1]) : [168, 152, 120], tom = f => rgb.map((v, i) => Math.round(v + ([255, 246, 226][i] - v) * f)).join(',');
     dust.push({ x, y, vx, vy, r, life, max: life, cor: tom(0.3), claro: tom(0.72) });
   }
+  // pancada no chão: baforada para os dois lados
+  function poeira(x, y, n) { for (let i = 0; i < n; i++) { const k = i / (n - 1 || 1) * 2 - 1; puff(x + k * 5, y, k * 34, -5 - Math.random() * 6, 1.8, 0.35 + Math.random() * 0.15); } }
   const ghosts = [];         // rastro do dash
   const rings = [];          // anéis (escudo, pouso)
   const trails = [];         // rastros das balas
@@ -269,8 +270,7 @@
         if (e.w === 10 && e.kid !== e.vid) banner(`${e.victim} levou uma CHINELADA!`, '#ff5fa2', false, 'chinelo' + e.vid);
         if (e.w === 11) banner(`${e.victim} virou churrasco`, '#ff7a1a', false, 'fogo' + e.vid);
         if (e.bl === 2) banner(`${e.victim} virou picadinho`, '#ff8a1e', false, 'serra' + e.vid);
-        souls.push({ x: e.x, y: e.y, life: 1.3 });
-        debris.push({ x: e.x, y: e.y - 8, z: 8, vx: (Math.random() - 0.5) * 70, vy: (Math.random() - 0.5) * 30, vz: 70, rot: 0, vr: (Math.random() - 0.5) * 20, c: e.vc });
+        if (e.vid > 0) souls.push({ x: e.x, y: e.y, life: 1.3 });   // o corpo caído e o zumbi desmontado são do queda.js
         flashes.push({ x: e.x, y: e.y, r: 50, life: 0.25, max: 0.25, col: '255,80,80' });
         // sequências
         const now = clock;
@@ -457,14 +457,6 @@
       const px = Math.round(c.x), py = Math.round(c.y - c.z);
       if (settled) { dg.fillStyle = '#9c7a1c'; dg.fillRect(px, py, horiz ? 2 : 1, horiz ? 1 : 2); casings.splice(i, 1); continue; }
       ctx.fillStyle = '#e8b830'; ctx.fillRect(px, py, horiz ? 2 : 1, horiz ? 1 : 2);
-    }
-    // bandana voando
-    for (let i = debris.length - 1; i >= 0; i--) {
-      const d = debris[i];
-      d.vz -= 240 * dt; d.z += d.vz * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.rot += d.vr * dt;
-      if (d.z <= 0) { dg.fillStyle = shade(d.c, 0.45); dg.fillRect(Math.round(d.x) - 3, Math.round(d.y), 6, 2); debris.splice(i, 1); continue; }
-      ctx.save(); ctx.translate(Math.round(d.x), Math.round(d.y - d.z)); ctx.rotate(Math.round(d.rot * 2) / 2);
-      ctx.fillStyle = shade(d.c, 0.45); ctx.fillRect(-3, -1, 6, 2); ctx.restore();
     }
     // alminha subindo
     for (let i = souls.length - 1; i >= 0; i--) {
@@ -1388,15 +1380,15 @@
 
   function mapChanged() {
     dg.clearRect(0, 0, W, H);
-    casings.length = debris.length = souls.length = dust.length = ghosts.length = rings.length = trails.length = 0;
+    casings.length = souls.length = dust.length = ghosts.length = rings.length = trails.length = 0;
     balloons.clear(); prevBullets = [];
     banners.length=0; streak.clear();multi.clear();lastKillAt.clear(); killedBy=null;
   }
 
   // teto dos efeitos (o game.js chama a cada estado; com a aba escondida nada é desenhado nem gasto)
   function trim() {
-    for (const [arr, max] of [[flashes, 120], [casings, 80], [debris, 120], [souls, 40], [dust, 200], [ghosts, 120], [rings, 60], [trails, 300], [zs, 60], [notes, 80], [rain, 150]])
+    for (const [arr, max] of [[flashes, 120], [casings, 80], [souls, 40], [dust, 200], [ghosts, 120], [rings, 60], [trails, 300], [zs, 60], [notes, 80], [rain, 150]])
       if (arr.length > max) arr.splice(0, arr.length - max);
   }
-  window.FX = { decorateMap, onEvent, under, over, screen, mapChanged, trim, bobOf, activeEmote, drawBucket, zoeiraOn, flashOf: id => hitFlash.get(id) || 0 };
+  window.FX = { poeira, decorateMap, onEvent, under, over, screen, mapChanged, trim, bobOf, activeEmote, drawBucket, zoeiraOn, flashOf: id => hitFlash.get(id) || 0 };
 })();

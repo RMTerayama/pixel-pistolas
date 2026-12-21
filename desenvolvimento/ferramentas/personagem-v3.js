@@ -11,7 +11,7 @@ const { GW: W, GH: H, SKIN_TONES, HAIR_COLORS } = SK;
 
 const RGB = h => HD.hex2rgb(h);
 const { lin, tons: ramp } = HD;
-const { clareia, tras, elip, caps, uniao, corta, osso, tela } = require('../public/volume');
+const { LUZ, clareia, tras, elip, caps, uniao, corta, osso, tela } = require('../public/volume');
 const PRETO = '#2a1024', DENTE = '#fffaf0', LATAO = '#ffd45a';
 const CALCAS = ['#3f78d8', '#383848', '#c79a5c', '#5f7a3c', '#e9e6ee', '#9a2f4e', '#868da0'];
 
@@ -44,6 +44,12 @@ function posar(k, f) {
     up: { by: -f, atraso: -f, mao: [4, 9 - f], braco: 10 },
     laugh: { by: f, hdy: f ? 0 : -1, atraso: f, mao: [18, 37], frente: true, braco: 7 },
     dance: { by: f, lean: f ? 1.5 : -1.5, atraso: f ? 1 : -1, pes: f ? [[4, 3, 0.4], [-5, 0, 0]] : [[4, 0, 0], [-5, 3, 0.4]], mao: f ? [3, 21] : [9, 39] },
+    // levou tiro; voando para trás ao morrer; e no chão (caido0 = a pancada, caido1 = estirado). Os de morte são
+    // desenhados em pé e o jogo deita (queda.js); "deita" = quanto vão girar, para a luz continuar vindo de cima
+    dor: { by: 1.4, lean: -3.4, hdy: -1, atraso: -2.4, onda: 2, vento: -0.4, pes: [[7, 2.5, -0.45], [-5, 0, 0]], mao: [6, 23] },
+    voo: { lean: -1.5, hdy: 1, atraso: -3, onda: 3, vento: -0.5, deita: 45, pes: f ? [[10, 6, -0.7], [6, 11, -0.2]] : [[9, 11, -0.4], [7, 5, -0.8]], mao: f ? [25, 25] : [23, 19] },
+    caido: f ? { hdy: 0.5, atraso: 0.6, onda: 1, vento: -0.6, deita: 90, pes: [[6, 5, -0.1], [-2, -0.5, 0.15]], mao: [7, 38] }
+      : { by: 1, hdy: 1.5, atraso: -2, onda: 2, vento: -0.3, deita: 90, pes: [[11, 9, -0.5], [8, 4, -0.3]], mao: [24, 24] },
     sad: { hdy: 2, by: 1, atraso: 1, mao: [21.5, 22], frente: true, braco: 7.5 },
   }[k] || {};
   return { ...base, ...q };
@@ -55,8 +61,9 @@ const TC = [-0.1, 0.32, 0.72, 0.98];                                            
 
 function buildSlots(sk, cores, pose) {
   const [, hair, , beard, outfit, pants, acc, hat, shoes, back] = sk, k = pose.k, f = pose.f | 0;
-  const { slots, slot, part, p, sobre, fila } = tela(W, H, pose.camadas);
-  const Q = posar(k, f), at = Q.atraso;
+  const Q = posar(k, f), at = Q.atraso, gira = (Q.deita || 0) * Math.PI / 180;
+  const luz = gira ? [LUZ[0] * Math.cos(gira) - LUZ[1] * Math.sin(gira), LUZ[0] * Math.sin(gira) + LUZ[1] * Math.cos(gira), LUZ[2]] : LUZ;
+  const { slots, slot, part, p, sobre, fila } = tela(W, H, pose.camadas, luz);
   const pele = ramp(cores.pele), cab = ramp(cores.cabelo, { l: 0.2, h: 0.42 }), roupa = ramp(cores.roupa);
   const branco = [RGB('#6f5f8e'), RGB('#b3a6c6'), RGB('#ece6ea'), RGB('#fffaf0'), RGB('#ffffff')];
   const couro = ramp('#8e5630'), metal = ramp('#98a2b8'), aco = ramp('#4c5068'), ouro = ramp('#f5b820');
@@ -249,6 +256,10 @@ function buildSlots(sk, cores, pose) {
   const boca = () => {
     if (k === 'laugh') { fila(X + 2, X + 7, Y + 5, DENTE); for (const j of [6, 7]) fila(X + 2, X + 7, Y + j, '#5a1020'); fila(X + 3, X + 6, Y + 8, '#ff6a78'); }
     else if (k === 'sad') { fila(X + 4, X + 6, Y + 6, '#5a1020'); p(X + 3, Y + 7, '#5a1020'); p(X + 7, Y + 7, '#5a1020'); }
+    else if (k === 'dor' || (k === 'caido' && !f)) {                                  // dentes cerrados
+      for (const j of [5, 6, 7, 8]) fila(X + 2, X + 8, Y + j, j === 5 || j === 8 ? '#5a1020' : DENTE); for (const a of [2, 8]) { p(X + a, Y + 6, '#5a1020'); p(X + a, Y + 7, '#5a1020'); } for (const a of [4, 6]) p(X + a, Y + 7, '#c9b0b8');
+    } else if (k === 'voo') { fila(X + 3, X + 7, Y + 5, '#5a1020'); fila(X + 2, X + 7, Y + 6, '#5a1020'); fila(X + 2, X + 7, Y + 7, '#5a1020'); fila(X + 3, X + 7, Y + 8, '#ff6a78'); fila(X + 4, X + 6, Y + 9, '#5a1020'); fila(X + 4, X + 6, Y + 5, DENTE); }
+    else if (k === 'caido') { fila(X + 3, X + 8, Y + 6, '#5a1020'); fila(X + 6, X + 8, Y + 7, '#ff6a78'); fila(X + 6, X + 9, Y + 8, '#ff6a78'); fila(X + 7, X + 8, Y + 9, '#d8405a'); }   // língua de fora
     else if (k === 'jump' || k === 'fall' || k === 'dash') { fila(X + 3, X + 7, Y + 6, DENTE); fila(X + 3, X + 7, Y + 7, '#5a1020'); fila(X + 4, X + 6, Y + 8, '#c83a4c'); }
     else { p(X + 2, Y + 5, pele[0]); p(X + 8, Y + 5, pele[0]); fila(X + 3, X + 7, Y + 6, DENTE); fila(X + 4, X + 6, Y + 7, '#7a1c2c'); p(X + 3, Y + 7, pele[0]); p(X + 7, Y + 7, pele[0]); }
   };
@@ -259,11 +270,16 @@ function buildSlots(sk, cores, pose) {
   if (k === 'laugh') for (const a of [2, 7]) { p(X + a, ey + 1, PRETO); p(X + a + 1, ey, PRETO); if (a === 2) { p(X + 3, ey, PRETO); p(X + 4, ey + 1, PRETO); } }
   else if (k === 'sad') { fila(X + 2, X + 4, ey + 1, PRETO); fila(X + 7, X + 8, ey + 1, PRETO); p(X + 2, ey + 3, '#8ae0ff'); p(X + 2, ey + 4, '#4fb4ff'); }
   else if (k === 'piscar') { fila(X + 2, X + 4, ey + 1, PRETO); fila(X + 7, X + 8, ey + 1, PRETO); }
+  else if (k === 'dor' || (k === 'caido' && !f)) for (const [a, b] of [[1, -1], [2, 0], [3, 0], [4, 1], [3, 2], [2, 2], [1, 3], [9, -1], [8, 0], [7, 1], [8, 2], [9, 3]]) p(X + a, ey + b, PRETO);   // > <
+  else if (k === 'caido') for (const a of [1, 6]) for (let j = 0; j < 3; j++) { p(X + a + j, ey + j, PRETO); p(X + a + 2 - j, ey + j, PRETO); }   // X X
+  else if (k === 'voo') for (const [a, l] of [[1, 4], [7, 3]]) {                      // olhos arregalados
+    fila(X + a, X + a + l - 1, ey - 2, PRETO); for (let j = -1; j < 4; j++) fila(X + a, X + a + l - 1, ey + j, '#fffdf6'); p(X + a + (l >> 1), ey + 1, PRETO); p(X + a + (l >> 1), ey + 2, PRETO); }
   else for (const [a, l] of [[2, 3], [7, 2]]) {
     fila(X + a, X + a + l - 1, ey - 1, PRETO); for (let j = 0; j < 3; j++) { fila(X + a, X + a + l - 1, ey + j, '#fffdf6'); p(X + a + l - 1, ey + j, PRETO); }
     if (l > 2) { p(X + a + 1, ey + 1, PRETO); p(X + a + 1, ey + 2, PRETO); p(X + a + 1, ey, '#7ad0ff'); }
   }
-  for (const [a, b] of k === 'sad' ? [[1, -2], [2, -3], [3, -3], [4, -4], [7, -4], [8, -3]] : k === 'dash' ? [[1, -4], [2, -3], [3, -3], [4, -2], [7, -2], [8, -3]] : [[1, -3], [2, -4], [3, -4], [4, -3], [7, -4], [8, -3]]) p(X + a, ey + b, cab[0]);
+  for (const [a, b] of k === 'sad' ? [[1, -2], [2, -3], [3, -3], [4, -4], [7, -4], [8, -3]] : k === 'dor' ? [[1, -4], [2, -4], [3, -3], [4, -2], [7, -2], [8, -3], [9, -4]]
+    : k === 'voo' ? [[1, -5], [2, -5], [3, -5], [4, -4], [7, -5], [8, -4]] : k === 'dash' ? [[1, -4], [2, -3], [3, -3], [4, -2], [7, -2], [8, -3]] : [[1, -3], [2, -4], [3, -4], [4, -3], [7, -4], [8, -3]]) p(X + a, ey + b, cab[0]);
 
   // ================= barba
   slot('barba');
@@ -276,7 +292,7 @@ function buildSlots(sk, cores, pose) {
       break;
     case 4: case 5:                                                                                                                    // cheia e lenhador
       part(baixo(1.5), cab, { textura: fios(cx, 0.25), th: TC }); part(caps(cx + 2.4, cy + 5, 1.3, cx + 7.6, cy + 5, 1.2), cab, { d: 0.15 });
-      if (k === 'laugh') { fila(X + 3, X + 7, Y + 7, DENTE); fila(X + 3, X + 6, Y + 8, '#5a1020'); } else fila(X + 4, X + 7, Y + 7, k === 'sad' ? '#5a1020' : DENTE);
+      if (k === 'laugh' || k === 'voo' || k === 'dor') { fila(X + 3, X + 7, Y + 7, DENTE); fila(X + 3, X + 6, Y + 8, '#5a1020'); } else fila(X + 4, X + 7, Y + 7, k === 'sad' ? '#5a1020' : DENTE);
       break;
     case 6:                                                                                                                            // bigodão de pontas viradas
       part(uniao(caps(cx + 5, cy + 5.2, 1.7, cx + 0.6, cy + 6.4, 1.4), caps(cx + 0.6, cy + 6.4, 1.4, cx - 1.6, cy + 4.4, 0.7), caps(cx + 6, cy + 5.2, 1.6, cx + 9, cy + 6, 1.2), caps(cx + 9, cy + 6, 1.1, cx + 10.6, cy + 4, 0.6)), cab, { d: 0.12 });

@@ -1,6 +1,6 @@
 // Pixel Pistolas — zumbis da horda no estilo v3 (volume em 5 tons, como os personagens). Só o desenho:
 // skins.js guarda em cache, espelha e acende os olhos. Grades puras (rodam no Node).
-//   desenha(kind, v, quadro) -> grade { w, h, px, reg, det, eyes }
+//   desenha(kind, v, quadro, so) -> grade { w, h, px, reg, det, eyes }
 //   kind: 0 Zumbi, 1 Corredor, 2 Brutamontes; v (0-3) varia roupa e cabelo
 //   quadro: 0 parado, 1-8 andando, 9 mordendo (boca aberta), 10 mordendo (boca fechada)
 (() => {
@@ -11,9 +11,15 @@
   const PRETO = '#1c0c1e', DENTE = '#fff3c4', DENTE2 = '#cdb27a', BOCA = '#4a0f22', LINGUA = '#e8607a', SANGUE = '#a01c34', SANGUE2 = '#64102a';
   const onda = (x, y) => Math.sin(x * 0.9 + Math.sin(y * 0.7) * 2) * Math.sin(y * 0.8 + x * 0.3) > 0.62 ? -0.3 : 0;   // manchas na pele
 
-  function comeco(W, H) {
+  // so = desenha só um pedaço ('cabeca', 'tronco' ou 'pernas'): o zumbi desmonta ao morrer (queda.js)
+  function comeco(W, H, so) {
     const t = tela(W, H); t.slot('z');
-    t.fim = eyes => ({ w: W, h: H, px: t.slots.get('z').px, reg: new Int16Array(W * H), det: new Uint8Array(W * H).fill(1), eyes });
+    if (so) {
+      let vale = false;
+      for (const k of ['part', 'p', 'fila', 'sobre']) { const f = t[k]; t[k] = (...a) => { if (vale) f(...a); }; }
+      t.pedaco = nome => { vale = nome === so; };
+    } else t.pedaco = () => {};
+    t.fim = eyes => ({ w: W, h: H, px: t.slots.get('z').px, reg: new Int16Array(W * H), det: new Uint8Array(W * H).fill(1), eyes: so && so !== 'cabeca' ? undefined : eyes });
     return t;
   }
   // mão em garra na ponta do braço: palma e três dedos
@@ -30,8 +36,8 @@
   }
 
   // ---------- Zumbi: arrasta os pés com os braços esticados, um olho maior que o outro e a língua de fora
-  function zumbi(v, quadro) {
-    const t = comeco(GW, GH), { part, p, fila, sobre } = t;
+  function zumbi(v, quadro, so) {
+    const t = comeco(GW, GH, so), { part, p, fila, sobre, pedaco } = t;
     const morde = MORDE.includes(quadro), abre = quadro === 9, i = quadro >= 1 && quadro <= PASSOS ? quadro - 1 : -1, w = i / PASSOS * Math.PI * 2;
     const pele = tons('#8cc152'), roupa = tons(['#4a7ac8', '#b0683a', '#8a56b0', '#c8485a'][v]), calca = tons(['#54608e', '#6a5a4a', '#4e6a5a', '#5a4a68'][v]);
     const cab = tons(['#5a3a6e', '#6e4426', '#2e4a4a', '#8a8a94'][v], { l: 0.2, h: 0.4 }), camisa = tons('#d8d0bc');
@@ -55,9 +61,12 @@
       garra(t, mx, my, m, 1, abre ? 0.85 : 0.55);
       part(corta(caps(sx, sy, 3.7, ex, ey, 3.3), (x, y) => x < ex + 0.5 + (Math.round(y) % 2 ? 1.4 : 0)), c, { d: tr ? 0.1 : 0.04 });   // manga rasgada
     };
+    pedaco('tronco');
     braco(true, py - 3, py - 4.5 + (abre ? -3 : 0));
+    pedaco('pernas');
     perna(true, Math.PI, bx + 2);
     perna(false, 0, bx - 1.2);
+    pedaco('tronco');
     // tronco: jaqueta aberta em cima de camiseta suja, barra esfarrapada
     const corpo = corta(uniao(elip(px, py, 7.6, 7.4, 2.6), elip(bx + 0.4, bacia - 3, 6.8, 4.4, 2.6)), (x, y) => y < bacia + 0.6 - (Math.round(x + 60) % 3 === 0 ? 1.6 : 0));
     part(corpo, camisa);
@@ -66,6 +75,7 @@
     if (v === 1) { part(caps(px + 2.8, py - 6, 1, px + 3.4, py + 1, 1.5), tons('#e8b83a')); }         // gravata de escritório
     if (v === 2) { sobre(px - 4, py + 4, '#ffd45a'); sobre(px - 3, py + 4, '#ffd45a'); }
     p(px - 4, py + 6, pele[2]); p(px - 3, py + 6, pele[1]); p(px - 4, py + 7, pele[1]);
+    pedaco('cabeca');
     // cabeça
     part(caps(cx - 1, cy + 6, 2.6, px + 1, py - 6, 3), pele, { d: -0.35 });
     const cranio = uniao(elip(cx - 0.4, cy - 1.2, 9, 8.6, 2.15), elip(cx + 1.6, cy + 1.6, 7.4, 6.6, 2.2));
@@ -95,6 +105,7 @@
     p(X + 3, Y + 1, PRETO); p(X + 4, Y + 1, PRETO); p(X + 8, Y + 1, PRETO);
     fila(X, X + 4, Y - 3, pele[0]); fila(X + 7, X + 9, Y - 2, pele[0]);
     p(X + 6, Y + 3, pele[0]); p(X + 6, Y + 4, pele[0]);                                          // nariz comido
+    pedaco('tronco');
     braco(false, py - 1.5, py - 0.5 + (abre ? -3 : 0));
     return t.fim([[X + 2.5, Y + 0.5], [X + 8, Y + 1]]);
   }
@@ -105,8 +116,8 @@
     if (q < 0.4) { const u = q / 0.4; return [9 - 18 * u, 0, u > 0.75 ? 0.5 : -0.1]; }
     const u = (q - 0.4) / 0.6; return [-9 + 18 * u, 1.5 + Math.sin(u * Math.PI) * 9, u < 0.55 ? 0.9 - u : -0.3];
   };
-  function corredor(v, quadro) {
-    const t = comeco(GW, GH), { part, p, fila, sobre } = t;
+  function corredor(v, quadro, so) {
+    const t = comeco(GW, GH, so), { part, p, fila, sobre, pedaco } = t;
     const morde = MORDE.includes(quadro), abre = quadro === 9, i = quadro >= 1 && quadro <= PASSOS ? quadro - 1 : -1, c = i / PASSOS, anda = i >= 0;
     const pele = tons('#86c8c0'), roupa = tons(['#ffd23e', '#3ec8d8', '#f0f0f0', '#ff6ab0'][v]), calca = tons(['#3a4a9a', '#8a2f4e', '#2f7a5a', '#5a3a8a'][v]), faixa = tons(['#e83a3a', '#ff8a1e', '#3a6af0', '#7ae04a'][v]);
     const cab = tons(['#3a2030', '#e8e0d0', '#7a3a1e', '#283a5a'][v], { l: 0.2, h: 0.4 });
@@ -124,9 +135,12 @@
       const [ex, ey, mx, my] = osso(sx, sy, 4 + (tr ? 2 : 0), py - 3 + s * bal * 3 + (tr ? -4 : 2), 6.4, 6.6, 1);
       part(caps(sx, sy, 2.7, ex, ey, 2.3), m); part(caps(ex, ey, 2.3, mx, my, 1.8), m); garra(t, mx, my, m, -1, 0.5);
     };
+    pedaco('tronco');
     braco(true);
+    pedaco('pernas');
     perna(true, anda ? passo(c + 0.5) : [-6, 0, 0]);
     perna(false, anda ? passo(c) : [5, 0, 0]);
+    pedaco('tronco');
     // tronco magro: costelas aparecendo e regata rasgada
     const corpo = uniao(caps(px, py - 1.5, 6.4, bx + 0.6, bacia - 1.5, 5));
     part(corpo, pele);
@@ -134,6 +148,7 @@
     for (const a of [0, 2, 4]) { sobre(px + 3, py + a - 1, pele[2]); sobre(px + 4, py + a - 1, pele[1]); sobre(px + 5, py + a - 1, pele[1]); sobre(px + 4, py + a, pele[3]); }
     sobre(px - 3, py + 2, SANGUE); sobre(px - 2, py + 3, SANGUE2); sobre(px - 3, py + 3, SANGUE);
     part(corta(elip(bx + 0.4, bacia, 5.6, 3), (x, y) => y > bacia - 1.4), calca);
+    pedaco('cabeca');
     // cabeça esticada para a frente
     const X = Math.round(cx), Y = Math.round(cy);
     part(caps(cx - 3, cy + 5, 2.4, px + 1, py - 4, 2.8), pele, { d: -0.35 });
@@ -156,13 +171,14 @@
     }
     p(X + 1, Y - 2, PRETO); p(X + 2, Y - 2, PRETO); p(X + 3, Y - 1, PRETO); p(X + 4, Y - 1, PRETO); p(X + 7, Y - 1, PRETO); p(X + 8, Y - 2, PRETO); p(X + 9, Y - 2, PRETO);
     p(X + 5, Y + 2, pele[1]); p(X + 6, Y + 2, pele[0]);
+    pedaco('tronco');
     braco(false);
     return t.fim([[X + 2, Y + 0.5], [X + 8, Y + 0.5]]);
   }
 
   // ---------- Brutamontes: montanha roxa de cabeça pequena, algemas com corrente
-  function bruto(v, quadro) {
-    const t = comeco(BW, BH), { part, p, fila, sobre } = t;
+  function bruto(v, quadro, so) {
+    const t = comeco(BW, BH, so), { part, p, fila, sobre, pedaco } = t;
     const morde = MORDE.includes(quadro), abre = quadro === 9, i = quadro >= 1 && quadro <= PASSOS ? quadro - 1 : -1, w = i / PASSOS * Math.PI * 2, anda = i >= 0;
     const pele = tons('#a184d8'), colete = tons(['#8a5a2e', '#3f4a5c', '#8a2f3e', '#3f6a3a'][v]), calca = tons(['#4a5a9a', '#6a5a40', '#4a4a54', '#7a4a6a'][v]), ferro = tons('#a8b0c0');
     const s = anda ? Math.sin(w) : 0, by = anda ? Math.abs(Math.cos(w)) * 1.8 - 0.6 : 0, lean = morde ? 2.5 : s;
@@ -188,10 +204,13 @@
       for (const a of [-2, 0.4, 2.8]) { p(mx + a + ux * 3, my + uy * 3 + 1, m[0]); p(mx + a + ux * 3, my + uy * 3 + 2, m[0]); p(mx + a + ux * 3 - 1, my + uy * 3, m[3]); }
       if (!morde && !tr) corrente(gx - 6, gy + 1);
     };
+    pedaco('tronco');
     braco(true);
+    pedaco('pernas');
     perna(true, Math.PI);
     perna(false, 0);
     part(elip(bx + 0.4, bacia - 0.6, 10.4, 5, 2.6), calca);
+    pedaco('tronco');
     // tronco: corcunda, peitoral e barriga
     const corpo = uniao(elip(px - 1, py - 6, 14.4, 10, 2.4), elip(bx + lean * 0.5 + 0.6, py + 5, 12, 11, 2.5));
     part(corpo, pele, { textura: onda, dobras: [[px + 1, py - 1, px + 10, py - 1.6, 0.4], [px + 5, py - 6, px + 5, py - 1, 0.25], [px - 1, py + 12, px + 9, py + 12, 0.3]] });
@@ -201,6 +220,7 @@
     part(corta(corpo, (x, y) => y > py - 7 && y < py + 11 && x > px + 10.4), colete);
     for (const b of [1, 5, 9]) { sobre(px - 3 - b * 0.12, py + b, ferro[4]); sobre(px - 3 - b * 0.12, py + b + 1, ferro[1]); }
     part(corta(elip(bx + 0.4, bacia - 2, 10.8, 5, 3), (x, y) => y > bacia - 1.4 && y < bacia + 1.8), tons('#5a3a2a')); part(elip(bx + 5, bacia + 0.4, 2.3, 2, 3), tons('#f5b820'));
+    pedaco('cabeca');
     // cabeça pequena afundada nos ombros
     const X = Math.round(cx), Y = Math.round(cy), q = abre ? 4 : morde ? 1 : 2;
     part(elip(cx + 0.6, cy + 6 + q * 0.6, 7.2, 4.6, 2.4), pele, { d: -0.04 });                                         // queixada
@@ -217,11 +237,12 @@
     for (const [a, l] of [[-1, 3], [4, 3]]) { fila(X + a - 1, X + a + l - 1, Y, PRETO); fila(X + a - 1, X + a + l - 1, Y + 1, PRETO); fila(X + a, X + a + 1, Y, '#ffd04a'); fila(X + a, X + a + 1, Y + 1, '#ff8a1e'); }
     part(caps(cx - 2, cy - 2, 1.6, cx + 6.4, cy - 2, 1.5), pele, { d: 0.12 }); p(X + 2, Y - 1, pele[0]); p(X + 3, Y - 1, pele[0]);             // testa pesada
     p(X + 2, Y + 3, pele[0]); p(X + 4, Y + 3, pele[0]); p(X + 3, Y + 2, pele[3]);
+    pedaco('tronco');
     braco(false);
     return t.fim([[X, Y + 0.5], [X + 5, Y + 0.5]]);
   }
 
-  const desenha = (kind, v, quadro) => [zumbi, corredor, bruto][kind](v, quadro);
+  const desenha = (kind, v, quadro, so) => [zumbi, corredor, bruto][kind](v, quadro, so);
   const api = { desenha, GW, GH, BW, BH, PASSOS, MORDE };
   if (node) module.exports = api; else window.Zumbis = api;
 })();

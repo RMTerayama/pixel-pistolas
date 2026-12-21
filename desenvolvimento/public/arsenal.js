@@ -265,6 +265,79 @@ const Arsenal = (() => {
     }
     if (flip) ctx.restore();
   }
+  // ---------- clarão do tiro: [comprimento, largura, pétalas laterais, cor] em subpixels; null = arma sem fogo
+  const CLARAO = [[17, 5, 0.4], [30, 13, 0.75], [16, 5, 0.45], [38, 5, 0.5], [18, 6, 0.4, '#bc9bff'], [25, 6, 0.5], [26, 8, 0.6], null, [17, 5, 0.4], [18, 9, 0.6, '#58f5ff'], null, null, [20, 11, 0.5], null];
+  const RECUO = [2, 4, 1.4, 4.4, 2.2, 1.9, 3.6, 1.6, 1.8, 2.2, 1, 0.5, 3.8, 1];     // coice (pixels do mundo)
+  const CLARAO_T = 0.075, FOGO = ['#d8401c', '#ff8a1e', '#ffc83a', '#fff08a', '#ffffff'];
+  const ondeSai = new Map();                                // ponta do cano na grade: última coluna desenhada
+  function ponta(gun) {
+    let r = ondeSai.get(gun);
+    if (!r) {
+      const g = grid(gun), [w, h] = size(gun); let x = w - 1, ys = [];
+      for (; x > 0 && !ys.length; x--) for (let y = 0; y < h; y++) if (g.px[y * w + x]) ys.push(y);
+      ondeSai.set(gun, r = [4 + (x + 2) / SUB, ys.length ? (ys.reduce((a, b) => a + b, 0) / ys.length - AY + 0.5) / SUB : 0]);
+    }
+    return r;
+  }
+  // grade pura do clarão: quadro 0 = estouro, 1 = aberto, 2 = restos
+  function fogo(gun, quadro) {
+    const def = CLARAO[gun]; if (!def) return null;
+    const [L, B, lateral, cor] = def, tons = cor ? [...HD.tons(cor).slice(1, 4), [255, 255, 255], [255, 255, 255]] : FOGO.map(HD.hex2rgb);
+    const w = L + 6, h = B * 2 + 15, my = h >> 1, px = new Array(w * h).fill(null), k = [0.75, 1, 0.8][quadro], ab = [0.8, 1, 0.6][quadro];
+    const petala = (x, y, a, comp, larg) => {               // quanto o ponto está dentro da labareda (1 = miolo)
+      const u = (x * Math.cos(a) + y * Math.sin(a)) / comp, v = Math.abs(-x * Math.sin(a) + y * Math.cos(a));
+      if (u < -0.12 || u > 1) return 0;
+      return 1 - v / (larg * Math.sin(Math.PI * Math.min(1, Math.max(0.12, u + 0.12)) ** 0.62) + 0.01) - u * 0.25;
+    };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const X = x - 3, Y = y - my, dente = Math.sin(x * 2.3 + y * 1.7 + quadro * 2) * 0.12;
+      let v = petala(X, Y, 0, L * k, B * ab);
+      for (const a of [-0.62, 0.62]) v = Math.max(v, petala(X, Y, a, L * lateral * k, B * 0.5 * ab));
+      if (gun === 3 || gun === 5) for (const a of [-1.5, 1.5]) v = Math.max(v, petala(X - 1, Y, a, 6 * k, 2.4));   // freio de boca
+      if (v > 0) v += dente - (quadro === 2 ? 0.28 + (X < L * 0.3 ? 0.3 : 0) : 0);
+      if (v > 0) px[y * w + x] = tons[v > 0.62 ? 4 : v > 0.42 ? 3 : v > 0.24 ? 2 : v > 0.1 ? 1 : 0];
+    }
+    return { w, h, my, px };
+  }
+  const fogos = new Map();
+  // no referencial da mira; idade em segundos desde o tiro
+  function clarao(ctx, gun, idade, flip, leve) {
+    if (!CLARAO[gun] || idade < 0 || idade >= CLARAO_T) return;
+    const quadro = leve ? 2 : Math.floor(idade / CLARAO_T * 3), key = gun * 3 + quadro;
+    let c = fogos.get(key);
+    if (!c) {
+      const g = fogo(gun, quadro);
+      c = document.createElement('canvas'); c.width = g.w; c.height = g.h; c.my = g.my;
+      const x = c.getContext('2d');
+      g.px.forEach((v, i) => { if (v) { x.fillStyle = `rgb(${v.map(Math.round).join(',')})`; x.fillRect(i % g.w, (i / g.w) | 0, 1, 1); } });
+      fogos.set(key, c);
+    }
+    const [x, y] = ponta(gun), prev = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(c, x - 3 / SUB, y - (c.my + 0.5) / SUB, c.width / SUB, c.height / SUB);
+    ctx.imageSmoothingEnabled = prev;
+  }
+
+  // ---------- recarga da pistola (u de 0 a 1): levanta o cano, o pente cai, entra outro e o ferrolho volta
+  function recarga(u) {
+    const e = (a, b) => Math.max(0, Math.min(1, (u - a) / (b - a)));
+    const volta = e(0.78, 0.86) * (1 - e(0.86, 0.94));
+    return { giro: -0.65 * e(0, 0.14) * (1 - e(0.72, 0.8)) + 0.12 * volta, dx: -1.8 * volta, dy: 0.7 * (e(0.64, 0.68) - e(0.68, 0.76)) * -1,
+      pente: u > 0.14 && u < 0.4 ? { y: e(0.14, 0.4) ** 2 * 11, mao: false, alfa: 1 - e(0.3, 0.4) } : u > 0.44 && u < 0.72 ? { y: 5 * (1 - e(0.44, 0.64)), mao: true, alfa: 1 } : null };
+  }
+  function pente(ctx, q, tom) {
+    if (!q) return;
+    const ga = ctx.globalAlpha, y = 2 + Math.round(q.y * 3) / 3, u = 1 / 3; ctx.globalAlpha = ga * q.alfa;
+    ctx.fillStyle = '#1b1020'; ctx.fillRect(5, y, 2 + u, 4);
+    ctx.fillStyle = '#8b94a8'; ctx.fillRect(5 + u, y + u, 1 + 2 * u, 3 + u); ctx.fillStyle = '#d5dbe8'; ctx.fillRect(5 + u, y + u, u, 3);
+    ctx.fillStyle = '#ffd45a'; ctx.fillRect(5 + 2 * u, y, 1, u);
+    if (q.mao) {                                              // punho arredondado segurando o pente
+      const b = y + 2 + u;
+      ctx.fillStyle = '#2b1d2a'; ctx.fillRect(5, b - u, 2 + u, 3 + 2 * u); ctx.fillRect(4 + u, b + u, 3 + 2 * u, 2 + u); ctx.fillRect(4 + 2 * u, b, 3, 3);
+      ctx.fillStyle = tom; ctx.fillRect(5, b, 2 + u, 3); ctx.fillRect(4 + 2 * u, b + u, 3, 2 + u);
+      ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(5, b + u, 1, u); ctx.fillStyle = 'rgba(60,20,40,.35)'; ctx.fillRect(5, b + 2 + 2 * u, 2 + u, u);
+    }
+    ctx.globalAlpha = ga;
+  }
   // lâminas: x0 = onde começa o cabo (mesma convenção do desenho antigo); o golpe gira o contexto
   function blade(ctx, id, x0 = 5, flip = false) {
     if (id === 'serra') id = 'serra' + (Math.floor(performance.now() / 40) % 2);
@@ -322,7 +395,7 @@ const Arsenal = (() => {
     } catch { return ''; }
   }
 
-  return { SUB, AY, LEN, grid, size, bbox, widthOf, hand, blade, ground, icon, drawIcon, url, colorOf };
+  return { CLARAO, CLARAO_T, RECUO, ponta, fogo, clarao, recarga, pente, SUB, AY, LEN, grid, size, bbox, widthOf, hand, blade, ground, icon, drawIcon, url, colorOf };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Arsenal;
 else window.Arsenal = Arsenal;
