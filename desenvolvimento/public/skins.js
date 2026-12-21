@@ -8,7 +8,6 @@
   const COLOR_NAMES = G0.COLOR_NAMES;
   const SKIN_TONES = ['#ffdcb8', '#f2c79a', '#e0a878', '#c18555', '#9a6238', '#6e4326', '#4a2c19'];
   const HAIR_COLORS = ['#1d1a1c', '#4b2f1d', '#8a5a2b', '#e3c26b', '#c4532c', '#dedede', '#3a7bd5', '#e06aa8', '#4fbf62', '#8c52d9'];
-  const PANTS = ['#2f4a7a', '#1f1f27', '#8c7a52', '#4b5a37', '#e4e4e4', '#6b2a2a', '#3d3d48'];
   const OPTIONS = [
     { key: 'pele', label: 'Pele', names: ['Clara', 'Média clara', 'Média', 'Morena', 'Morena escura', 'Escura', 'Bem escura'] },
     { key: 'cabelo', label: 'Cabelo', names: ['Careca', 'Curto', 'Moicano', 'Black power', 'Longo', 'Rabo de cavalo', 'Topete', 'Franja', 'Cacheado'] },
@@ -76,203 +75,116 @@
     return { k: 'idle', f: Math.floor(t * 1.6) % 2, look };
   }
 
+  // ---------- personagens montados a partir das folhas PNG (public/arte/personagens) ----------
+  // Cada opção (cabelo "Longo", roupa "Terno"...) é um PNG com os 17 quadros de QUADROS lado a lado e uma linha
+  // por camada da categoria (FOLHAS). As camadas de todas as folhas são empilhadas na ORDEM abaixo. Cores
+  // "marcador" (personagens.json) viram a pele, o cabelo ou a roupa do jogador: cor * a + k em cada canal.
+  // Alfa 255 = material (ganha luz no acabamento do hd2d.js); alfa 254 = detalhe pintado sobre o material da
+  // camada (conta como a mesma parte); alfa 128-253 = detalhe solto. Detalhe tem a cor exata (sem luz).
+  // A luz por parte considera "parte" = mesma camada e mesma cor no PNG. Guia: docs/ARTE-PERSONAGENS.md.
+  const QUADROS = [['idle', 0], ['idle', 1], ['walk', 0], ['walk', 1], ['walk', 2], ['walk', 3], ['jump', 0], ['fall', 0], ['dash', 0],
+    ['up', 0], ['up', 1], ['laugh', 0], ['laugh', 1], ['dance', 0], ['dance', 1], ['sad', 0], ['sad', 1]];
+  const FOLHAS = {
+    corpo: { camadas: ['mao', 'cabeca', 'olhos', 'orelha'] },          // pele (tom vem do marcador de pele)
+    cabelo: { eixo: 1, camadas: ['cabeloTras', 'cabelo'] },
+    barba: { eixo: 3, camadas: ['barbaPeito', 'barba'] },
+    roupa: { eixo: 4, camadas: ['capuz', 'manga', 'tronco'] },
+    calca: { eixo: 5, camadas: ['pernaTras', 'pernaFrente', 'quadril'] },
+    acessorio: { eixo: 6, camadas: ['acessorio'] },
+    chapeu: { eixo: 7, camadas: ['chapeu'] },
+    calcado: { eixo: 8, camadas: ['peTras', 'peFrente'] },
+    costas: { eixo: 9, camadas: ['costas', 'alca'] },
+  };
+  // de trás para a frente; TIME = faixa do time no ombro (desenhada aqui, não é arte)
+  const ORDEM = ['costas', 'cabeloTras', 'capuz', 'pernaTras', 'peTras', 'manga', 'mao', 'pernaFrente', 'peFrente', 'quadril', 'tronco',
+    'alca', 'TIME', 'barbaPeito', 'cabeca', 'olhos', 'barba', 'cabelo', 'orelha', 'chapeu', 'acessorio'];
+  const BRACO_NA_FRENTE = ['laugh', 'sad'];      // risada e "mão no rosto": o braço de trás vem por cima de tudo
+  const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const arquivoDe = (cat, op) => op === null || op === undefined ? cat + '.png' : `${cat}/${op}-${slug(OPTIONS[FOLHAS[cat].eixo].names[op])}.png`;
+  const arquivos = () => Object.entries(FOLHAS).flatMap(([cat, d]) => d.eixo === undefined ? [arquivoDe(cat)] : OPTIONS[d.eixo].names.map((_, i) => arquivoDe(cat, i)));
+  const QIDX = new Map(QUADROS.map(([k, f], i) => [k + f, i]));
+  const CAMADA = new Map();
+  for (const [cat, d] of Object.entries(FOLHAS)) d.camadas.forEach((c, row) => CAMADA.set(c, { cat, row }));
+
+  // arte carregada: {ombro, opcoes, folhas: Map(arquivo -> {width, height, data}), marcas: Map(rgb -> marcador)}
+  let ARTE = null, limparCache = () => {};
+  function usarArte(manifesto, folhas) {
+    if (!manifesto || !Array.isArray(manifesto.grade) || manifesto.grade[0] !== GW || manifesto.grade[1] !== GH) throw Error('personagens.json inválido');
+    const marcas = new Map();
+    for (const m of manifesto.marcadores || []) { const c = HD.hex2rgb(m.cor); marcas.set((c[0] << 16) | (c[1] << 8) | c[2], m); }
+    ARTE = { ombro: manifesto.ombro || [], opcoes: manifesto.opcoes || {}, folhas, marcas };
+    limparCache();
+  }
+  const VIZ = [[0, -1], [-1, 0], [1, 0], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, -2], [-2, 0], [2, 0], [0, 2]];
+  const troca = (m, cor) => [0, 1, 2].map(i => Math.max(0, Math.min(255, Math.round(cor[i] * m.a[i] + m.k[i]))));
+
   function buildPlayer(sk, color, pose, team) {
-    const [tone, hair, hcol, beard, outfit, pants, acc, hat, shoes, back] = sk;
-    const g = HD.grid(GW, GH), { P, D, R, E, RR, L, layer } = g;
-    const k = pose.k, f = pose.f | 0, look = pose.look | 0;
-    const skin = SKIN_TONES[tone], skD = tint(skin, 0.8);
-    const hc = HAIR_COLORS[hcol], hD = tint(hc, 0.72), hL = blend(hc, '#fff4dc', 0.35);
-    const cl = color, clD = tint(cl, 0.72), clL = blend(cl, '#ffffff', 0.25);
-    const pc = PANTS[pants], pD = tint(pc, 0.7);
-
-    // ---- pose: deslocamentos do tronco, cabeça, pernas e do braço de trás
-    let by = 0, lean = 0, hdy = 0;
-    let near = { dx: 0, lift: 0 }, far = { dx: 0, lift: 0 }, hand = [9, 41], armFront = false;
-    switch (k) {
-      case 'idle': by = f; hand = [9, 41 + f]; break;
-      case 'walk': {
-        const s = [[2, -2, 0, 0, 0], [0, 0, 0, 2, -1], [-2, 2, 0, 0, 0], [0, 0, 2, 0, -1]][f];
-        near = { dx: s[0], lift: s[2] }; far = { dx: s[1], lift: s[3] }; by = s[4];
-        hand = [[11, 40], [9, 40], [6, 40], [9, 40]][f]; break;
+    if (!ARTE) return null;
+    const g = HD.grid(GW, GH), { R, D, layer } = g;
+    const q = QIDX.get(pose.k + (pose.f | 0)) ?? 0, look = pose.look | 0;
+    const cores = { roupa: RGB(color), pele: RGB(SKIN_TONES[sk[0]]), cabelo: RGB(HAIR_COLORS[sk[2]]), fixo: [0, 0, 0] };
+    const op = cat => FOLHAS[cat].eixo === undefined ? null : sk[FOLHAS[cat].eixo];
+    const meta = cat => ARTE.opcoes[arquivoDe(cat, op(cat))] || {};
+    const semOrelha = meta('cabelo').escondeOrelha || meta('chapeu').escondeOrelha;
+    const ordem = BRACO_NA_FRENTE.includes(pose.k) ? ORDEM.filter(c => c !== 'manga' && c !== 'mao').concat(['manga', 'mao']) : ORDEM;
+    const regioes = new Map();
+    let proxima = 100;                    // as regiões do grid (layer) ficam abaixo de 100
+    for (const nome of ordem) {
+      if (nome === 'TIME') {
+        const o = ARTE.ombro[q];
+        if (team && o) { layer(); R(o[0], o[1], 5, 4, team); R(o[0], o[1] + 4, 5, 1, tint(team, 0.65), D); }
+        continue;
       }
-      case 'jump': by = -1; near = { dx: 1, lift: 4 }; far = { dx: -1, lift: 3 }; hand = [7, 28]; break;
-      case 'fall': near = { dx: 2, lift: 0 }; far = { dx: -2, lift: 1 }; hand = [5, 33]; break;
-      case 'dash': lean = 2; by = 1; near = { dx: 4, lift: 0 }; far = { dx: -4, lift: 1 }; hand = [3, 38]; break;
-      case 'up': by = -f; hand = [4, 7 - f]; break;
-      case 'laugh': by = f; hdy = f ? 0 : -1; hand = [17, 38]; armFront = true; break;
-      case 'dance': by = f; lean = f ? 1 : -1; near = { dx: 1, lift: f ? 2 : 0 }; far = { dx: -1, lift: f ? 0 : 2 }; hand = f ? [6, 25] : [11, 42]; break;
-      case 'sad': hdy = 2; by = 1; hand = [23, 24]; armFront = true; break;
-    }
-    const hx = 17 + lean, hy = 16 + by + hdy;       // centro da cabeça
-    const tx = 10 + lean, ty = 28 + by;             // canto do tronco (15 x 14)
-    const inHead = (x, y) => ((x - hx) / 10.35) ** 2 + ((y - hy) / 9.85) ** 2 <= 1;
-
-    // ---- costas (atrás de tudo; o personagem olha para a direita, então ficam à esquerda)
-    layer();
-    switch (back) {
-      case 1: { // capa que abre para baixo
-        const cape = tint(cl, 0.55);
-        for (let y = ty + 1; y <= 47; y++) { const w = 3 + Math.floor((y - ty) / 3); R(tx + 2 - w, y, w + 2, 1, cape); }
-        layer(); for (let y = ty + 4; y <= 46; y += 4) D(tx + 1 - Math.floor((y - ty) / 3), y, tint(cl, 0.42));
-        break;
+      if (nome === 'orelha' && semOrelha) continue;
+      const { cat, row } = CAMADA.get(nome), file = arquivoDe(cat, op(cat)), img = ARTE.folhas.get(file);
+      if (!img) continue;
+      const info = ARTE.opcoes[file] || {}, luz = info.luz !== false;
+      const dy = nome === 'olhos' || info.olhar ? look : 0;   // olhar para cima/baixo move olhos (e óculos)
+      const d = img.data, W = img.width, x0 = q * GW, y0 = row * GH;
+      if (x0 + GW > W || y0 + GH > img.height) continue;
+      for (let y = 0; y < GH; y++) {
+        const ty = y + dy;
+        if (ty < 0 || ty >= GH) continue;
+        for (let x = 0; x < GW; x++) {
+          const o = ((y0 + y) * W + x0 + x) * 4, a = d[o + 3];
+          if (a < 128) continue;
+          const raw = (d[o] << 16) | (d[o + 1] << 8) | d[o + 2], m = ARTE.marcas.get(raw);
+          const cor = m && cores[m.canal] ? troca(m, cores[m.canal]) : [d[o], d[o + 1], d[o + 2]];
+          const key = nome + ':' + raw;
+          let r = regioes.get(key);
+          if (!r) regioes.set(key, r = proxima++);
+          const i = ty * GW + x;
+          g.px[i] = cor;
+          if (a === 255 && luz) { g.det[i] = 0; g.reg[i] = r; continue; }
+          g.det[i] = 1;
+          // detalhe sobre o material da camada (alfa 254): fica na parte do material vizinho, como um risco pintado nela
+          if (a === 254 && luz) {
+            // a parte que mais aparece em volta (8 vizinhos; se nenhum, 2 pixels de distância)
+            const conta = new Map();
+            for (const [ox, oy] of VIZ) {
+              if (conta.size && (Math.abs(ox) === 2 || Math.abs(oy) === 2)) break;
+              const nx = x + ox, ny = y + oy;
+              if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue;
+              const n = ((y0 + ny) * W + x0 + nx) * 4;
+              if (d[n + 3] === 255) { const nk = nome + ':' + ((d[n] << 16) | (d[n + 1] << 8) | d[n + 2]); conta.set(nk, (conta.get(nk) || 0) + 1); }
+            }
+            let topo = null;
+            for (const [nk, c] of conta) if (!topo || c > conta.get(topo)) topo = nk;
+            if (topo) { let nr = regioes.get(topo); if (!nr) regioes.set(topo, nr = proxima++); r = nr; }
+            g.reg[i] = r;
+          } else if (!g.reg[i]) {
+            // detalhe solto: sem nada embaixo, entra na parte de um material vizinho da mesma camada (se houver)
+            for (const [ox, oy] of VIZ.slice(0, 4)) {
+              const nx = x + ox, ny = y + oy;
+              if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue;
+              const n = ((y0 + ny) * W + x0 + nx) * 4;
+              if (d[n + 3] === 255) { const nk = nome + ':' + ((d[n] << 16) | (d[n + 1] << 8) | d[n + 2]); let nr = regioes.get(nk); if (!nr) regioes.set(nk, nr = proxima++); r = nr; break; }
+            }
+            g.reg[i] = r;
+          }
+        }
       }
-      case 2: RR(tx - 5, ty + 1, 8, 12, 2, '#7a5430'); layer(); RR(tx - 4, ty + 6, 5, 4, 1, '#62401f'); D(tx - 2, ty + 7, '#e0bd5a'); break;   // mochila
-      case 3: { // asas
-        for (let i = 0; i < 4; i++) { E(tx - 4 - i, ty - 2 + i * 4, 4.2 - i * 0.4, 3, '#f6f6fb'); }
-        layer(); for (let i = 0; i < 4; i++) D(tx - 6 - i, ty + 1 + i * 4, '#cdd0e0');
-        break;
-      }
-      case 4: { // jetpack (solta fogo no ar)
-        RR(tx - 5, ty, 7, 13, 2, '#8e93a3'); layer(); RR(tx - 4, ty + 3, 4, 3, 1, '#d8473b'); layer(); R(tx - 4, ty + 13, 4, 2, '#3d3d48');
-        if (k === 'jump' || k === 'fall' || k === 'dash') { layer(); for (const [x, y, c] of [[-4, 15, '#ffe08a'], [-3, 15, '#ffb347'], [-4, 16, '#ff7a3d'], [-3, 17, '#ffb347'], [-4, 18, '#ff6a3d']]) D(tx + x, ty + y, c); }
-        break;
-      }
     }
-    // ---- cabelo de trás (longo, rabo, black power) fica atrás do tronco
-    layer();
-    if (hair === 3) E(hx - 1, hy - 3, 13.5, 12, hc);
-    if (hair === 4) { RR(hx - 12, hy - 4, 10, 25, 4, hc); layer(); for (let y = hy; y < hy + 18; y += 3) D(hx - 9, y, hD); }
-    if (hair === 5) { E(hx - 12, hy + 5, 3, 8, hc); layer(); R(hx - 12, hy - 2, 3, 2, '#d64545'); }
-    // moletom: capuz caído atrás da cabeça
-    if (outfit === 4) { layer(); E(hx - 7, hy + 9, 6, 5, clD); }
-
-    // ---- perna e pé de trás (mais escuros)
-    const leg = (cx, o, col, shoeTint) => {
-      layer();
-      const top = 42 + by, footTop = 50 - o.lift;
-      R(cx - 2 + Math.round(o.dx / 2), top, 5, Math.max(2, footTop - top + 1), col);
-      R(cx - 2 + o.dx, footTop - 2, 5, 3, col);
-      layer(); foot(cx - 2 + o.dx, footTop + 1, shoeTint);
-    };
-    const foot = (x, y, f) => {         // (x, y) = canto de cima do pé; 7 x 3, bico para a direita
-      const S = c => f === 1 ? c : tint(c, f);
-      switch (shoes) {
-        case 1: RR(x, y, 7, 3, 1, S('#f2f2f2')); layer(); R(x, y + 2, 7, 1, S('#a2a2b0'), D); D(x + 2, y, S(cl)); D(x + 3, y + 1, S(cl)); break;   // tênis
-        case 2: RR(x - 1, y - 4, 6, 5, 1, S('#6b4428')); RR(x, y, 7, 3, 1, S('#6b4428')); layer(); R(x, y + 2, 7, 1, S('#3b2a22'), D); break;     // bota
-        case 3: RR(x, y + 1, 7, 2, 1, S(skin)); layer(); R(x, y + 2, 7, 1, S('#3a7bd5'), D); D(x + 3, y + 1, S('#3a7bd5')); break;               // chinelo
-        case 4: RR(x - 1, y - 4, 6, 5, 1, S('#25252e')); RR(x, y, 7, 3, 1, S('#25252e')); layer(); for (let j = y - 3; j < y; j += 2) D(x + 1, j, S('#6a6a78')); R(x, y + 2, 7, 1, S('#101016'), D); break; // coturno
-        case 5: RR(x, y, 7, 3, 1, S(cl)); layer(); R(x, y + 2, 7, 1, S('#f4f4f4'), D); D(x + 5, y, S(clL)); break;                               // tênis colorido
-        default: RR(x, y, 7, 3, 1, S('#4a3326')); layer(); D(x + 5, y, S('#7a5a44')); R(x, y + 2, 7, 1, S('#2a1e18'), D);                       // sapato
-      }
-    };
-    leg(14, far, pD, 0.8);
-
-    // ---- braço de trás (atrás do tronco; na risada e no "mão no rosto" vem por cima, depois da cabeça)
-    const sleeve = outfit === 1 ? skin : outfit === 3 ? '#4a5048' : cl;
-    const backArm = () => {
-      layer();
-      const sx = tx + 2, sy = ty + 2, [hx2, hy2] = [hand[0] + lean, hand[1] + (k === 'up' || k === 'sad' || k === 'laugh' ? 0 : by)];
-      const mx = sx + (hx2 - sx) * 0.45, my = sy + (hy2 - sy) * 0.45;
-      L(sx, sy, mx, my, armFront ? sleeve : tint(sleeve, 0.8), 4);
-      layer(); L(mx, my, hx2, hy2, armFront ? skin : skD, 3);
-      layer(); E(hx2, hy2, 1.8, 1.8, armFront ? skin : skD);
-    };
-    if (!armFront) backArm();
-
-    // ---- perna da frente, quadril e cinto
-    leg(20, near, pc, 1);
-    layer(); RR(tx + 1, 39 + by, 13, 5, 1, pc);
-    layer(); R(tx + 1, 39 + by, 13, 1, '#2a2018'); D(tx + 9, 39 + by, '#e0bd5a');
-
-    // ---- tronco e roupa
-    layer();
-    const torso = c => RR(tx, ty, 15, 12, 3, c);
-    switch (outfit) {
-      case 1: torso(cl); layer(); R(tx + 1, ty, 3, 3, skin); R(tx + 11, ty, 3, 3, skin); break;                        // regata
-      case 2: torso(cl); layer(); R(tx + 8, ty + 1, 3, 11, '#ecebe6'); layer(); L(tx + 7, ty + 1, tx + 7, ty + 11, tint(cl, 0.6)); L(tx + 11, ty + 1, tx + 11, ty + 11, tint(cl, 0.6)); break; // jaqueta aberta
-      case 3: torso(cl); layer(); RR(tx, ty + 1, 15, 11, 2, '#4a5048'); layer(); RR(tx + 2, ty + 5, 4, 4, 1, '#3a3f38'); RR(tx + 9, ty + 5, 4, 4, 1, '#3a3f38'); D(tx + 7, ty + 2, cl); D(tx + 7, ty + 3, cl); break; // colete tático
-      case 4: torso(cl); layer(); RR(tx + 4, ty + 7, 8, 4, 1, clD); D(tx + 9, ty + 1, '#f0f0f0'); D(tx + 9, ty + 2, '#f0f0f0'); D(tx + 11, ty + 1, '#f0f0f0'); D(tx + 11, ty + 3, '#f0f0f0'); break; // moletom
-      case 5: torso(cl); layer(); E(tx + 9.5, ty + 2, 2.4, 3, '#f2f0ea', (x, y) => y >= ty); layer(); R(tx + 9, ty + 1, 2, 6, '#b52f2f'); D(tx + 9, ty + 7, '#7d1b1b'); D(tx + 7, ty + 9, '#e8e3d3'); break;   // terno
-      case 6: torso(cl); for (let y = ty + 2; y < ty + 12; y += 3) R(tx, y, 15, 1, clL, D); break;                       // listrada
-      case 7: torso(cl); for (const [x, y] of [[2, 2], [9, 3], [12, 7], [4, 7], [7, 10], [1, 10], [11, 1]]) { D(tx + x, ty + y, '#ffe08a'); D(tx + x + 1, ty + y, '#ff8fa3'); D(tx + x, ty + y + 1, '#ff8fa3'); } break; // havaiana
-      default: torso(cl); layer(); E(tx + 9.5, ty, 2.2, 1.3, skin, (x, y) => y >= ty); break;                            // camiseta (gola)
-    }
-    if (back === 2) { layer(); R(tx + 2, ty + 1, 2, 10, '#4a321c'); }                                                   // alça da mochila
-    if (team) { layer(); R(tx + 10, ty, 5, 4, team); R(tx + 10, ty + 4, 5, 1, tint(team, 0.65), D); }                   // faixa do time no ombro
-    if (beard === 5) { layer(); RR(hx + 1, ty - 2, 8, 6, 2, hc); }                                                      // barba de lenhador sobre o peito
-
-    // ---- pescoço e cabeça
-    layer(); R(hx - 2, ty - 3, 5, 4, skD);
-    layer(); E(hx, hy, 10, 9.5, skin);
-    // rosto (3/4 olhando para a direita): olhos grandes, brilho, bochecha, boca
-    const ey = hy + 1 + look, closed = k === 'laugh' || k === 'sad';
-    for (const ex of [hx + 1, hx + 6]) {
-      if (closed) { D(ex, ey + 1, LINE); D(ex + 1, ey + 1, LINE); D(ex - (k === 'sad' ? 0 : 1), ey + (k === 'sad' ? 2 : 2), LINE); continue; }
-      R(ex, ey, 2, 3, LINE, D); D(ex, ey, WHITE); D(ex + 1, ey + 2, '#5a4a6a');
-    }
-    R(hx + 1, ey - 2, 2, 1, hD, D); R(hx + 6, ey - 2, 3, 1, hD, D);                                                     // sobrancelhas
-    D(hx + 8, hy + 4, blend(skin, '#ff6f6f', 0.3)); D(hx - 1, hy + 4, blend(skin, '#ff6f6f', 0.22));                     // bochechas
-    D(hx + 9, hy + 3, skD);                                                                                            // nariz
-    if (k === 'laugh') { R(hx + 3, hy + 5, 4, 2, '#5a1f28', D); R(hx + 4, hy + 6, 2, 1, '#e0707a', D); }
-    else if (k === 'sad') R(hx + 4, hy + 7, 3, 1, '#6a2f2f', D);
-    else { R(hx + 4, hy + 6, 3, 1, '#7a3434', D); D(hx + 7, hy + 5, '#7a3434'); }
-
-    // ---- barba (antes do cabelo)
-    const face = (x, y) => inHead(x, y);
-    switch (beard) {
-      case 1: layer(); R(hx + 3, hy + 5, 6, 1, hc); D(hx + 2, hy + 6, hc); D(hx + 8, hy + 6, hc); break;                                  // bigode
-      case 2: layer(); R(hx + 3, hy + 5, 6, 1, hc); layer(); RR(hx + 4, hy + 7, 4, 3, 1, hc, (x, y, c) => face(x, y) && P(x, y, c)); break; // cavanhaque
-      case 3: for (let y = hy + 3; y <= hy + 10; y++) for (let x = hx - 3; x <= hx + 10; x++) if ((x + y) % 2 === 0 && face(x, y) && !(y === hy + 6 && x >= hx + 4 && x <= hx + 6)) D(x, y, skD); break; // por fazer
-      case 4: case 5: layer(); E(hx + 3, hy + 6, 8, 4.5, hc, (x, y) => face(x, y) && y >= hy + 3 && x >= hx - 4); R(hx + 4, hy + 6, 3, 1, '#7a3434', D); break; // cheia
-      case 6: layer(); R(hx + 2, hy + 5, 8, 2, hc); D(hx + 1, hy + 4, hc); D(hx + 10, hy + 4, hc); D(hx, hy + 3, hD); break;              // bigodão
-      case 7: layer(); R(hx - 4, hy - 1, 3, 7, hc); break;                                                                              // costeletas
-    }
-
-    // ---- cabelo (frente)
-    // calota: dentro da elipse do crânio e acima de uma linha que desce de trás (nuca) para a frente (testa)
-    const cap = (front, backY, c = hc) => {
-      layer();
-      E(hx, hy - 1, 10.8, 10.4, c, (x, y) => {
-        const u = Math.max(0, Math.min(1, (x - (hx - 5)) / 9));
-        return y <= hy + backY + (front - backY) * u;
-      });
-    };
-    const shine = (y, x0, x1) => { for (let x = x0; x <= x1; x++) D(x, y + (x === x0 || x === x1 ? 1 : 0), hL); };
-    switch (hair) {
-      case 0: D(hx - 2, hy - 7, blend(skin, '#ffffff', 0.4)); D(hx - 1, hy - 7, blend(skin, '#ffffff', 0.4)); break;                       // careca: brilho
-      case 1: cap(-4, 4); for (let i = 0; i < 3; i++) P(hx + 6 + i, hy - 4 + (i === 2 ? 1 : 0), hc); shine(hy - 8, hx - 4, hx + 1); break;     // curto
-      case 2: layer(); RR(hx - 3, hy - 15, 6, 9, 2, hc); for (let y = hy - 14; y < hy - 7; y += 2) D(hx - 1, y, hL);                         // moicano
-        for (let x = hx - 8; x <= hx + 6; x += 2) if (inHead(x, hy - 5)) D(x, hy - 5, tint(skin, 0.86)); break;
-      case 3: cap(-3, 4); shine(hy - 11, hx - 6, hx); for (let i = 0; i < 9; i++) D(hx - 11 + (i * 7) % 22, hy - 11 + (i * 5) % 12, (i % 2) ? hL : hD); break; // black power
-      case 4: cap(-3, 6); P(hx + 7, hy - 3, hc); P(hx + 8, hy - 3, hc); shine(hy - 8, hx - 4, hx + 1); break;                               // longo
-      case 5: cap(-4, 3); shine(hy - 8, hx - 4, hx + 1); break;                                                                             // rabo de cavalo
-      case 6: cap(-4, 4); layer(); E(hx + 3, hy - 9, 8, 4, hc, (x, y) => y <= hy - 6 || x > hx + 5); shine(hy - 12, hx - 1, hx + 5); break;  // topete
-      case 7: cap(-1, 4); layer(); for (let x = hx + 1; x <= hx + 9; x++) if (inHead(x, hy - 2)) P(x, hy - 1 + (x % 3 === 0 ? 1 : 0), hc);    // franja
-        shine(hy - 8, hx - 4, hx + 1); break;
-      case 8: layer(); for (const [dx, dy] of [[-7, -3], [-4, -7], [0, -8], [4, -7], [7, -6], [-9, 1], [-9, 5]]) E(hx + dx, hy + dy, 3.4, 3.4, hc);   // cacheado (cachos atrás e em cima, rosto livre)
-        for (const [dx, dy] of [[-8, -4], [-4, -8], [1, -9], [5, -8], [8, -5]]) D(hx + dx, hy + dy, hL); break;
-    }
-
-    // orelha por cima da calota (escondida pelo black power, cabelo longo, gorro e capacete)
-    if (hair !== 3 && hair !== 4 && hat !== 2 && hat !== 5) { layer(); E(hx - 5, hy + 1, 1.6, 2.2, skin); D(hx - 5, hy + 1, skD); }
-    // ---- chapéu (boné, gorro e bandana na cor do cabelo, como antes)
-    switch (hat) {
-      case 1: cap(-4, -1); layer(); RR(hx + 4, hy - 5, 11, 3, 1, hD); D(hx, hy - 8, WHITE); D(hx + 1, hy - 8, WHITE); break;                // boné
-      case 2: cap(-3, 0); layer(); RR(hx - 10, hy - 4, 21, 4, 1, hD); layer(); E(hx, hy - 12, 2.4, 2.2, WHITE); break;                   // gorro
-      case 3: layer(); E(hx, hy - 3, 10.6, 3.2, hc, (x, y) => inHead(x, y + 1)); layer(); L(hx - 9, hy - 3, hx - 14, hy + 1, hc, 2); L(hx - 9, hy - 2, hx - 13, hy + 4, hD, 2); D(hx + 2, hy - 4, WHITE); D(hx + 6, hy - 4, WHITE); break; // bandana
-      case 4: { // coroa
-        layer(); R(hx - 7, hy - 12, 15, 4, '#f1c40f');
-        for (const x of [hx - 7, hx - 1, hx + 5]) { R(x, hy - 15, 3, 3, '#f1c40f'); D(x + 1, hy - 16, '#ffe680'); }
-        D(hx, hy - 10, '#e74c3c'); D(hx - 5, hy - 10, '#3498db'); D(hx + 5, hy - 10, '#2ecc71'); break;
-      }
-      case 5: cap(-2, 1, '#55663e'); layer(); RR(hx - 11, hy - 3, 23, 2, 1, '#3c4a2c'); D(hx - 3, hy - 9, '#7a8c5c'); D(hx - 2, hy - 9, '#7a8c5c'); break; // capacete
-      case 6: layer(); RR(hx - 6, Math.max(0, hy - 18), 13, hy - 7 - Math.max(0, hy - 18), 1, '#22222b'); layer(); R(hx - 6, hy - 10, 13, 2, cl); layer(); RR(hx - 10, hy - 8, 21, 2, 1, '#22222b'); break; // cartola
-      case 7: layer(); RR(hx - 6, Math.max(0, hy - 15), 13, hy - 7 - Math.max(0, hy - 15), 3, '#9a6634'); layer(); R(hx - 6, hy - 9, 13, 1, '#4b2f1d');
-        layer(); RR(hx - 14, hy - 7, 29, 2, 1, '#8a5a2b'); P(hx - 14, hy - 8, '#8a5a2b'); P(hx + 14, hy - 8, '#8a5a2b'); break;            // caubói
-    }
-
-    // ---- acessório
-    switch (acc) {
-      case 1: layer(); R(hx, ey - 1, 9, 4, '#16161c'); R(hx - 5, ey, 5, 1, '#16161c'); D(hx + 1, ey - 1, '#7a7a90'); D(hx + 6, ey - 1, '#7a7a90'); R(hx + 3, ey + 2, 2, 1, '#16161c', D); break; // óculos escuros
-      case 2: layer(); RR(hx + 5, ey - 1, 4, 4, 1, '#16161c'); L(hx + 5, ey - 1, hx - 4, hy - 5, '#16161c'); break;                       // tapa-olho
-      case 3: for (const ex of [hx + 1, hx + 6]) { for (const [x, y] of [[-1, -1], [0, -1], [1, -1], [2, -1], [-1, 0], [-1, 1], [-1, 2], [2, 0], [2, 1], [2, 2], [-1, 3], [0, 3], [1, 3], [2, 3]]) D(ex + x, ey + y, '#d4b04a'); } R(hx - 4, ey, 4, 1, '#d4b04a', D); break; // óculos redondos
-      case 4: for (let i = 0; i < 5; i++) D(hx + 4 + i, ey - 3 + i, i % 2 ? '#b04a4a' : '#c96060'); break;                            // cicatriz
-      case 5: layer(); for (let a = 0; a <= 12; a++) { const ang = Math.PI * (1.05 + a / 12 * 0.9); P(hx + Math.cos(ang) * 10.5, hy - 1 + Math.sin(ang) * 10.5, '#2a2a33'); }
-        layer(); RR(hx - 8, hy - 1, 4, 6, 1, cl); break;                                                                             // fone
-      case 6: layer(); E(hx + 3, hy + 6, 8, 3.6, cl, (x, y) => inHead(x, y) && y >= hy + 3 && x >= hx - 4); R(hx - 4, hy + 4, 4, 1, clD, D); break; // máscara
-      case 7: D(hx - 5, hy + 4, '#f1c40f'); D(hx - 5, hy + 5, '#ffe680'); break;                                                     // brinco
-    }
-    if (armFront) backArm();
     return g;
   }
 
@@ -425,7 +337,18 @@
   const buildZombie = (kind, v, frame) => kind === 2 ? buildBrute(v, frame) : buildWalker(kind, v, frame);
   // No Node (testes) só a parte de dados e as grades puras: o resto depende do navegador.
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { OPTIONS, N, norm, migrate, hashSkin, COLORS, COLOR_NAMES, GW, GH, BW, BH, SUB, poseOf, EMOTE_POSE, buildPlayer, buildZombie };
+    // Node: lê as folhas na hora (testes e ferramentas). Sem arte, buildPlayer devolve null.
+    const carregarDaPasta = (dir = require('path').join(__dirname, 'arte', 'personagens')) => {
+      const fs = require('fs'), path = require('path'), PNG = require('../png');
+      const manifesto = JSON.parse(fs.readFileSync(path.join(dir, 'personagens.json'), 'utf8'));
+      const folhas = new Map();
+      for (const f of arquivos()) { const file = path.join(dir, f); if (fs.existsSync(file)) folhas.set(f, PNG.decode(fs.readFileSync(file))); }
+      usarArte(manifesto, folhas);
+      return folhas.size;
+    };
+    try { carregarDaPasta(); } catch { ARTE = null; }
+    module.exports = { OPTIONS, N, norm, migrate, hashSkin, COLORS, COLOR_NAMES, GW, GH, BW, BH, SUB, poseOf, EMOTE_POSE, buildPlayer, buildZombie,
+      QUADROS, FOLHAS, ORDEM, arquivoDe, arquivos, usarArte, carregarDaPasta, SKIN_TONES, HAIR_COLORS, temArte: () => !!ARTE };
     return;
   }
 
@@ -448,10 +371,13 @@
     if (!c) { if (cache.size > MAX_CACHE) cache.clear(); c = make(); cache.set(key, c); }
     return c;
   }
+  limparCache = () => cache.clear();
   function sprite(sk, color, pose, flip, flash, team = '') {
+    if (!ARTE) return null;              // folhas ainda carregando
     const key = sk.join(',') + color + pose.k + pose.f + pose.look + (flip ? 'f' : '') + (flash ? 'w' : '') + team;
     return cached(key, () => toCanvas(buildPlayer(sk, color, pose, team), flip, flash));
   }
+
   // posição na tela: pés (última linha da grade) em (x, y+7), centro da grade em x
   const place = (c, x, y) => [x - c.width / (2 * SUB), y + 7 - (c.height - 1) / SUB];
 
@@ -461,6 +387,7 @@
     const sk = norm(p.sk, p.id), pose = poseOf(o);
     const shirt = o.team || p.c || '#888';   // nos modos de time a roupa é da cor do time
     const c = sprite(sk, shirt, pose, o.flip, false, o.team || '');
+    if (!c) return false;
     const [dx, dy] = place(c, x, y), w = c.width / SUB, h = c.height / SUB;
     const prev = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
     ctx.drawImage(c, dx, dy, w, h);
@@ -472,6 +399,25 @@
     ctx.imageSmoothingEnabled = prev;
     return true;
   }
+
+  // Carrega personagens.json e as folhas (a prévia solo traz tudo embutido em window.PP_ARTE).
+  // Lê os bytes do PNG direto (png-leitor.js): o canvas mudaria cores de marcadores e detalhes.
+  const PASTA = 'arte/personagens/';
+  async function bytesDe(f) {
+    const pre = window.PP_ARTE;
+    const r = await fetch(pre ? pre.arquivos[f] : PASTA + f, { cache: 'no-cache' });
+    if (!r.ok) throw Error(f + ': ' + r.status);
+    return new Uint8Array(await r.arrayBuffer());
+  }
+  async function carregarArte() {
+    try {
+      const pre = window.PP_ARTE;
+      const manifesto = pre ? pre.manifesto : await (await fetch(PASTA + 'personagens.json', { cache: 'no-cache' })).json();
+      const lidas = await Promise.all(arquivos().map(f => bytesDe(f).then(PNGLeitor.ler).then(img => [f, img], err => { console.warn('[arte]', f, err && err.message); return null; })));
+      usarArte(manifesto, new Map(lidas.filter(Boolean)));
+    } catch (err) { console.warn('[arte] personagens não carregaram:', err && err.message); }
+  }
+  if (window.PNGLeitor) carregarArte();
 
   function zombieSprite(kind, v, frame, flip, flash) {
     return cached('z' + kind + v + frame + (flip ? 'f' : '') + (flash ? 'w' : ''), () => toCanvas(buildZombie(kind, v, frame), flip, flash));
@@ -614,6 +560,6 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildEditor); else buildEditor();
 
-  window.SKINS = { draw, zombie: drawZombie, arm: drawArm, tone: p => SKIN_TONES[norm(p.sk, p.id)[0]],
+  window.SKINS = { draw, pronto: () => !!ARTE, recarregar: carregarArte, zombie: drawZombie, arm: drawArm, tone: p => SKIN_TONES[norm(p.sk, p.id)[0]],
     current: () => ({ skin: mySkin.slice(), color: myColor }), COLORS, OPTIONS };
 })();

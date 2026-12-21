@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const read = file => fs.readFileSync(path.join(__dirname,file),'utf8');
-const modules = ['public/shared','arsenal','paredes','treino','combate','modos','horda','partida','lobby'];
+const modules = ['public/shared','arsenal','paredes','treino','combate','caos','chapeu','modos','horda','partida','lobby'];
 
 function offline() {
   const Lobby = require('./lobby');
@@ -63,13 +63,22 @@ function build() {
   html=swap(html,/Arena LAN ·[^<]*/,'Prévia solo · Hordas e treino com bot');
   html=swap(html,/Os jogadores se reúnem no lobby\. Quem cria a sala pode ajustar as regras antes de começar\./,'Escolha Horda zumbi para jogar sozinho. Nos outros modos você treina contra a Faísca.');
   html=swap(html,/CRIAR SALA/,'JOGAR OFFLINE');
-  return html
-    .replace(/<script src="([a-z]+\.js)"><\/script>/g,(_,file)=>{
+  // arte dos personagens embutida (o HTML da prévia não tem servidor para buscar os PNGs)
+  const pasta=path.join(__dirname,'public','arte','personagens');
+  const arquivos={};
+  for (const f of fs.readdirSync(pasta,{recursive:true})) if (String(f).endsWith('.png')) arquivos[String(f).split(path.sep).join('/')]='data:image/png;base64,'+fs.readFileSync(path.join(pasta,f)).toString('base64');
+  const arte='<script>window.PP_ARTE='+JSON.stringify({manifesto:JSON.parse(read('public/arte/personagens/personagens.json')),arquivos})+';</script>\n';
+  let scripts=0;
+  html=html
+    .replace(/<script src="([a-z0-9-]+\.js)"><\/script>/g,(_,file)=>{
+      scripts++;
       const source=read('public/'+file)
         .replace('new WebSocket(', 'new PartidaLocal(')
         .replace('Voltar à lista de salas?', 'Partida pausada');
-      return (file==='game.js'?bundle:'')+'<script>\n'+source+'\n</script>';
+      return (file==='game.js'?bundle:'')+(file==='png-leitor.js'?arte:'')+'<script>\n'+source+'\n</script>';
     });
+  if (/<script src=/.test(html)) throw Error('previa.js: sobrou script externo no HTML: '+html.match(/<script src="[^"]+"/)[0]);
+  return html;
 }
 if(require.main===module) {
   if(!process.argv[2]) throw Error('Indique um novo arquivo HTML de destino.');

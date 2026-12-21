@@ -147,4 +147,6 @@ test('prévia solo: as trocas de texto da página continuam valendo (subtítulo,
   assert.match(html, /treina contra a Faísca/);
   assert.match(html, /JOGAR OFFLINE/);
   assert.doesNotMatch(html, /Arena LAN ·/);
+  assert.doesNotMatch(html, /<script src=/, 'todos os scripts embutidos');
+  assert.match(html, /window\.PP_ARTE=\{"manifesto"/, 'arte dos personagens embutida');
 });
