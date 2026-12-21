@@ -1030,6 +1030,64 @@
       ctx.fillStyle = dark; ctx.fillRect(cx - 12 + u, top + 19 - 2 * u, 24 - 2 * u, u);
     }
   }
+  // ---------- prêmios do vexame em pódio (até 3 por vez; com mais, alternam a cada 3 s) ----------
+  // o primeiro prêmio fica no meio, mais alto, em ouro; os outros em prata (esquerda) e cobre (direita)
+  const METAL = ['#d8a838', '#a8b0bc', '#c0703e'];
+  function fitText(ctx, s, size, maxW) {
+    ctx.font = `bold ${size}px "Courier New", monospace`;
+    if (ctx.measureText(s).width <= maxW) return [s, size];
+    if (size > 6) return fitText(ctx, s, size - 1, maxW);
+    while (s.length > 2 && ctx.measureText(s + '…').width > maxW) s = s.slice(0, -1);
+    return [s + '…', size];
+  }
+  function sparkle(ctx, x, y, r, a) {
+    ctx.globalAlpha = a; ctx.fillStyle = '#fff6c8';
+    ctx.fillRect(x - r, y - 1 / 3, 2 * r, 2 / 3); ctx.fillRect(x - 1 / 3, y - r, 2 / 3, 2 * r);
+    ctx.globalAlpha = 1;
+  }
+  function vexamePodium(ctx, t, awards, x, top, room) {
+    const HD = window.HD2D, u = 1 / 3, rgb = a => `rgb(${a.map(Math.round).join(',')})`;
+    const sc = room >= 74 ? 2 : 1.5, ms = 14 * sc, desc = room >= 67;
+    const pages = Math.ceil(awards.length / 3), page = Math.floor(t / 3) % pages;
+    const shown = awards.slice(page * 3, page * 3 + 3);
+    const plateH = desc ? 29 : 21, h = ms + plateH + 17;
+    Hud.panel(ctx, x, top, 336, h, { fill: '#1e2434', accent: '#ff9a3c' });
+    ctx.font = 'bold 7px "Courier New", monospace'; ctx.textAlign = 'left'; ctx.fillStyle = '#ff9a3c';
+    ctx.fillText('PRÊMIOS DO VEXAME' + (pages > 1 ? `  ${page + 1}/${pages}` : ''), x + 6, top + 10);
+    const mid = x + 168, cols = shown.length === 1 ? [mid] : shown.length === 2 ? [mid - 56, mid + 56] : [mid, mid - 112, mid + 112];
+    const metal = shown.length === 2 ? [0, 1] : [0, 1, 2];
+    const bottom = top + h - 3;
+    shown.forEach((a, k) => {
+      const cx = cols[k], first = k === 0;
+      const medTop = top + (first ? 11 : 15), plateTop = medTop + ms - 1, pw = 104, px = cx - pw / 2;
+      const c = HD.hex2rgb(METAL[metal[k]]);
+      // placa: faixa de metal com o título e corpo escuro com o nome e o motivo
+      ctx.fillStyle = Hud.OUT; ctx.fillRect(px - u, plateTop - u, pw + 2 * u, bottom - plateTop + 2 * u);
+      ctx.fillStyle = rgb(HD.mix(HD.mul(c, 0.32), [26, 33, 48], 0.5)); ctx.fillRect(px, plateTop, pw, bottom - plateTop);
+      ctx.fillStyle = rgb(c); ctx.fillRect(px, plateTop, pw, 10);
+      ctx.fillStyle = rgb(HD.mix(c, HD.LIGHT, 0.5)); ctx.fillRect(px, plateTop, pw, u); ctx.fillRect(px, plateTop, u, 10);
+      ctx.fillStyle = rgb(HD.mix(HD.mul(c, 0.55), HD.SHADE, 0.35)); ctx.fillRect(px, plateTop + 10 - u, pw, u); ctx.fillRect(px + pw - u, plateTop, u, 10);
+      ctx.fillStyle = Hud.OUT; ctx.fillRect(px, plateTop + 10, pw, u);
+      const [title, ts] = fitText(ctx, a.t, 7, pw - 6);
+      ctx.font = `bold ${ts}px "Courier New", monospace`; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillText(title, cx, plateTop + 8 + u);
+      ctx.fillStyle = '#1a1424'; ctx.fillText(title, cx, plateTop + 8);
+      const [name, ns] = fitText(ctx, a.n, 8, pw - 6);
+      text(ctx, name, cx, plateTop + 19, a.c || '#fff', ns, 1);
+      if (desc) { const [d, ds] = fitText(ctx, a.d, 7, pw - 6); text(ctx, d, cx, plateTop + 27, '#b8b2c8', ds, 1); }
+      // medalhão em cima da placa
+      if (first) {
+        ctx.fillStyle = 'rgba(255,211,107,.10)';
+        for (const r of [ms / 2 + 4, ms / 2 + 2]) { ctx.beginPath(); ctx.arc(cx, medTop + ms / 2, r, 0, Math.PI * 2); ctx.fill(); }
+      }
+      Hud.drawBadge(ctx, a.t, 'vexame', cx, medTop + ms / 2, sc);
+      if (first) for (let i = 0; i < 3; i++) {
+        const ph = (t * 1.4 + i / 3) % 1, sx = cx + [-ms / 2 - 5, ms / 2 + 5, ms / 2 + 2][i], sy = medTop + [4, 3, ms - 2][i];
+        sparkle(ctx, sx, sy, 1 + Math.sin(ph * Math.PI) * 1.5, Math.sin(ph * Math.PI));
+      }
+    });
+    ctx.textAlign = 'left';
+  }
   function drawResults(ctx, dt, t, info, res, next) {
     const rows = res.rows || [];
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);            // escurece o monitor inteiro
@@ -1079,7 +1137,7 @@
     // tabela de estatísticas
     const scored = rows.some(r => r.sc !== undefined);
     const tx = 300, cols = [[scored ? (res.unit === 'armas' ? 'ARMA' : String(res.unit).toUpperCase()) : 'ABATES'], ['MORTES'], ['PRECISÃO'], ['SEQUÊNCIA'], [scored ? 'ABATES' : 'GRANADA']];
-    const spacing=rows.length>11 ? 9 : 13;
+    const spacing = rows.length > 11 ? 9 : rows.length > 6 ? 10 : 13;   // 7+ jogadores: linhas mais juntas para caber o pódio do vexame
     if (window.Hud) {
       Hud.panel(ctx, tx - 6, 62, 336, 25 + rows.length * spacing, { fill: '#1c2333' });
       ctx.fillStyle = 'rgba(184,134,58,.45)'; ctx.fillRect(tx - 2, 77, 328, 1 / 3);
@@ -1107,7 +1165,9 @@
     const awards = res.awards || [];
     // começa logo abaixo da última linha da tabela (antes, com 8+ jogadores, cobria as últimas linhas)
     const top = 62 + 25 + rows.length * spacing + 6;
-    if (awards.length && 240 - top - 14 >= 12) {
+    const room = 240 - top, podium = window.Hud && awards.length && room >= 59;
+    if (podium) vexamePodium(ctx, t, awards, tx - 6, top, room);
+    else if (awards.length && 240 - top - 14 >= 12) {
       const fit = Math.floor((240 - top - 14) / 12);
       const pages = Math.ceil(awards.length / fit), page = Math.floor(t / 3) % pages;
       const shown = awards.slice(page * fit, page * fit + fit);
