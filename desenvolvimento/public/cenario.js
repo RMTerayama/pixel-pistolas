@@ -56,13 +56,19 @@ const Cenario = (() => {
       for (let b = j; b < j + h; b++) for (let a = i; a < i + w; a++) if (!wall(a, b)) return false;
       return true;
     });
+    // objetos que o tema desenha por inteiro (lápide, abóbora...) trazem a própria luz e sombra: sem moldura de bloco
+    const kinds = typeof Temas !== 'undefined' && Temas.kinds(def.theme) || [];
+    const soft = new Set();
+    for (const [i, j, w, h, kind] of props) if (kinds.includes(kind) && !TALL.has(kind))
+      for (let b = j; b < j + h; b++) for (let a = i; a < i + w; a++) soft.add(a + ',' + b);
+    const solid = (i, j) => wall(i, j) && !soft.has(i + ',' + j);
     // 1) sombra projetada em duas camadas (penumbra): silhueta deslocada menos a própria silhueta
     if (g.canvas && g.canvas.width) {
       const s = layer(g.canvas.width, g.canvas.height);
       const silhouette = (k, longK) => {
         s.fillStyle = '#000';
         for (let j = 0; j < MAP.length; j++) for (let i = 0; i < MAP[j].length; i++)
-          if (MAP[j][i] === '#') s.fillRect(i * TILE + sun.dx * k, j * TILE + sun.dy * k, TILE, TILE);
+          if (MAP[j][i] === '#' && !soft.has(i + ',' + j)) s.fillRect(i * TILE + sun.dx * k, j * TILE + sun.dy * k, TILE, TILE);
         for (const [i, j, w, h, kind] of props) if (TALL.has(kind))
           s.fillRect(i * TILE + sun.dx * longK, j * TILE + sun.dy * longK, w * TILE, h * TILE);
       };
@@ -84,6 +90,7 @@ const Cenario = (() => {
     const h = 0.5;
     for (let j = 0; j < MAP.length; j++) for (let i = 0; i < MAP[j].length; i++) {
       const x = i * TILE, y = j * TILE;
+      if (soft.has(i + ',' + j)) continue;
       if (MAP[j][i] === '#') {
         if (!wall(i, j - 1)) { g.fillStyle = 'rgba(255,238,200,.34)'; g.fillRect(x, y, TILE, h); }
         if (!wall(i - 1, j)) { g.fillStyle = 'rgba(255,238,200,.18)'; g.fillRect(x, y, h, TILE); }
@@ -92,9 +99,9 @@ const Cenario = (() => {
         continue;
       }
       // oclusão: o chão escurece junto das paredes (embaixo de uma parede, mais forte)
-      if (wall(i, j - 1)) { g.fillStyle = 'rgba(10,6,24,.16)'; g.fillRect(x, y, TILE, 2); g.fillRect(x, y, TILE, 1); }
-      if (wall(i - 1, j)) { g.fillStyle = 'rgba(10,6,24,.12)'; g.fillRect(x, y, 1.5, TILE); }
-      if (wall(i + 1, j)) { g.fillStyle = 'rgba(10,6,24,.08)'; g.fillRect(x + TILE - 1, y, 1, TILE); }
+      if (solid(i, j - 1)) { g.fillStyle = 'rgba(10,6,24,.16)'; g.fillRect(x, y, TILE, 2); g.fillRect(x, y, TILE, 1); }
+      if (solid(i - 1, j)) { g.fillStyle = 'rgba(10,6,24,.12)'; g.fillRect(x, y, 1.5, TILE); }
+      if (solid(i + 1, j)) { g.fillStyle = 'rgba(10,6,24,.08)'; g.fillRect(x + TILE - 1, y, 1, TILE); }
       for (let k = 0; k < 7; k++) {
         const u = Math.floor(hash(i + k * 1.7, j) * 31) / 2, v = Math.floor(hash(j + k * 2.3, i * 1.3) * 31) / 2;
         g.fillStyle = k % 2 ? 'rgba(255,250,235,.07)' : 'rgba(20,10,30,.09)';
