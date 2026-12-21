@@ -133,25 +133,32 @@ const Cenario = (() => {
   }
   const dim = h => { const [r, g, b] = HD.hex2rgb(h), m = (r + g + b) / 3; return HD.mix([r, g, b], [m * 0.7, m * 0.72, m * 0.8], 0.75); };
 
-  // kit de cura: maleta verde com alça, cantos de metal e cruz branca (cinza quando está recarregando)
+  // kit de cura (mockup v2): maleta verde de metal vista de cima e de frente, tampa mais clara, alça,
+  // travas, cantoneiras com rebite e cruz branca (cinza quando está recarregando)
   function medkit(off) {
     return bake('kit' + off, 39, 33, ({ R, RR, D, X, layer }) => {
-      const c = off ? dim('#3fbf6a') : '#3fbf6a', metal = off ? dim('#b8c2cc') : '#b8c2cc';
-      layer(); RR(13, 2, 13, 7, 2, metal); R(16, 5, 7, 4, 1, X);                 // alça (vazada)
-      layer(); RR(1, 7, 37, 25, 4, c);
-      layer(); for (const [x, y] of [[1, 7], [32, 7], [1, 26], [32, 26]]) RR(x, y, 6, 6, 1, metal);
-      layer(); R(16, 11, 7, 17, off ? '#d8dce0' : '#ffffff'); R(10, 16, 19, 7, off ? '#d8dce0' : '#ffffff');
-      R(2, 19, 35, 1, off ? dim('#2a8a4a') : '#2a8a4a', D);
+      const t = h => off ? dim(h) : h;
+      const c = t('#3fbf6a'), lid = t('#62d68a'), deep = t('#2a8a4a'), metal = t('#b8c2cc'), white = off ? '#d8dce0' : '#ffffff';
+      layer(); RR(12, 1, 15, 8, 2, metal); R(15, 4, 9, 5, 1, X); R(16, 1, 7, 1, t('#e8eef4'), D);   // alça (vazada)
+      layer(); RR(1, 7, 37, 9, 3, lid); R(4, 8, 30, 1, t('#9af0b4'), D);                             // tampa
+      layer(); RR(1, 13, 37, 19, 3, c); R(2, 13, 35, 1, deep, D); R(3, 30, 33, 1, deep, D);          // corpo
+      for (const x of [8, 29]) { layer(); R(x, 11, 3, 5, metal); D(x + 1, 12, '#ffffff'); D(x + 1, 14, t('#6a7480')); }   // travas
+      layer(); for (const [x, y] of [[1, 7], [32, 7], [1, 26], [32, 26]]) { RR(x, y, 6, 6, 1, metal); D(x + 2, y + 2, t('#6a7480')); D(x + 1, y + 1, '#ffffff'); }
+      R(17, 16, 7, 14, deep, D); R(12, 20, 17, 7, deep, D);                                         // sombra da cruz
+      R(16, 15, 7, 14, white, D); R(11, 19, 17, 7, white, D);                                       // cruz
     });
   }
-  // raio: orbe laranja com o raio branco dentro
+  // raio: orbe laranja brilhante com o raio branco dentro
   function bolt(off) {
     return bake('raio' + off, 33, 33, ({ E, D, L, layer }) => {
-      layer(); E(16, 16, 15, 15, off ? dim('#ff9a1e') : '#ff9a1e');
-      layer(); E(14, 13, 9, 9, off ? dim('#ffc24a') : '#ffc24a');
-      const w = off ? '#d8d0c0' : '#fffbe8';
+      const t = h => off ? dim(h) : h;
+      layer(); E(16, 16, 15, 15, t('#e0700e'));
+      E(16, 16, 13, 13, t('#ff9a1e'), null, D); E(15, 14, 10, 10, t('#ffb83a'), null, D); E(14, 13, 6, 6, t('#ffd870'), null, D);
+      E(18, 20, 9, 7, t('#f08a16'), (x, y) => Math.hypot(x - 15, y - 14) > 9, D);                   // lado na sombra
+      const w = off ? '#d8d0c0' : '#fffbe8', o = t('#ff7a0a');
+      for (const [a, b] of [[[20, 5], [12, 17]], [[12, 17], [21, 16]], [[21, 16], [13, 28]]]) L(a[0] + .6, a[1] + .6, b[0] + .6, b[1] + .6, o, 3.4, D);
       L(20, 5, 12, 17, w, 2.4, D); L(12, 17, 21, 16, w, 2.4, D); L(21, 16, 13, 28, w, 2.4, D);
-      D(10, 9, '#ffffff'); D(11, 8, '#ffffff');
+      D(8, 8, '#ffffff'); D(9, 7, '#ffffff'); D(8, 9, '#fff4c8'); D(10, 7, '#fff4c8');
     });
   }
   // Curas e raio no chão: sombra, flutuação, anel do raio e brilhos. it = [x, y, é raio, recarga]
@@ -178,16 +185,21 @@ const Cenario = (() => {
     }
   }
 
-  // caixa de suprimento de madeira com faixa na cor do item; paraquedas listrado
+  // caixa de suprimento (mockup v2): tábuas com veio, moldura, travessa diagonal, cantoneiras de metal com
+  // rebites e faixa na cor do item com uma estrela pintada
   function crate(color) {
     return bake('cx' + color, 45, 39, ({ R, RR, D, L, layer }) => {
-      const wood = '#9a6a3c', woodD = '#7a5030';
+      const wood = '#a06e3e', woodL = '#c08a52', woodD = '#6e4626', metal = '#9aa4ae';
       layer(); RR(1, 2, 43, 36, 2, wood);
-      for (let y = 9; y < 37; y += 9) R(2, y, 41, 1, woodD, D);
-      layer(); L(4, 6, 40, 34, woodD, 2); L(40, 6, 4, 34, woodD, 2);
-      layer(); R(1, 16, 43, 7, color); R(1, 16, 43, 1, '#ffffff', D);
-      layer(); for (const [x, y] of [[1, 2], [38, 2], [1, 32], [38, 32]]) RR(x, y, 6, 6, 1, '#9aa4ae');
-      D(20, 19, '#ffffff'); D(21, 19, '#ffffff'); D(22, 19, '#ffffff'); D(23, 19, '#ffffff'); D(24, 19, '#ffffff');
+      for (let y = 6; y < 36; y += 5) { R(5, y, 35, 1, woodD, D); R(5, y + 1, 35, 1, woodL, D); }      // tábuas
+      for (const [x, y] of [[9, 8], [22, 13], [31, 27], [14, 31], [36, 9]]) { D(x, y, woodD); D(x + 1, y, woodD); }   // nós e veio
+      layer(); R(1, 2, 43, 4, '#8a5a30'); R(1, 34, 43, 4, '#8a5a30'); R(1, 2, 4, 36, '#8a5a30'); R(40, 2, 4, 36, '#8a5a30');   // moldura
+      R(1, 2, 43, 1, woodL, D);
+      layer(); L(6, 33, 39, 7, '#8a5a30', 3); L(6, 32, 39, 6, woodL, 1, D);                           // travessa diagonal
+      layer(); R(1, 16, 43, 7, color); R(1, 16, 43, 1, '#ffffff', D); R(1, 22, 43, 1, HD.mul(HD.hex2rgb(color), 0.6), D);
+      for (const [dx, dy] of [[0, -2], [-1, -1], [0, -1], [1, -1], [-3, 0], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [3, 0], [-1, 1], [0, 1], [1, 1], [-2, 2], [2, 2]]) D(22 + dx, 19 + dy, '#ffffff');   // estrela
+      layer(); for (const [x, y] of [[1, 2], [38, 2], [1, 32], [38, 32]]) { RR(x, y, 6, 6, 1, metal); D(x + 2, y + 2, '#4a525c'); D(x + 1, y + 1, '#e8eef4'); }
+      for (const [x, y] of [[4, 10], [40, 10], [4, 28], [40, 28]]) { D(x, y, '#c8d0d8'); D(x, y + 1, '#4a525c'); }   // pregos
     });
   }
   function canopy(color) {
@@ -328,7 +340,12 @@ const Cenario = (() => {
       if (c.neck) { D(hx - 2, hy + 3, c.neck); D(hx - 1, hy + 3, c.neck); }
       layer(); R(hx + 3, hy, 3, 2, c.beak); D(hx + 5, hy + 1, c.beak);                        // bico
       D(hx + 1, hy - 1, '#141420');                                                           // olho
-      if (kind.startsWith('galinha')) { layer(); R(hx - 1, hy - 5, 4, 2, '#e8463c'); D(hx + 3, hy + 3, '#d83434'); }
+      if (kind.startsWith('galinha')) {                                                       // crista de três pontas, barbela e penas
+        layer(); R(hx - 1, hy - 5, 4, 2, '#e8463c'); D(hx - 1, hy - 6, '#e8463c'); D(hx + 1, hy - 6, '#e8463c'); D(hx + 3, hy - 5, '#e8463c');
+        R(hx + 3, hy + 2, 1, 2, '#d83434', D);
+        if (!fly) { D(10 + big, by + 1, c.body); D(11 + big, by + 2, c.body); D(13 + big, by + 2, c.body); }
+        layer(); L(3, by - 6, 6, by - 1, c.wing, 2);                                          // cauda em pé
+      }
       layer();
       if (fly) E(11 + big / 2, by - 6, 6, 3, c.wing); else E(12 + big / 2, by, 5, 3, c.wing); // asa
     });

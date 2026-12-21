@@ -22,158 +22,198 @@ const Arsenal = (() => {
   };
 
   // desenho de cada arma. g = grade; c = cor da arma. A mão fica em (3, AY).
+  // Estilo dos mockups v2: aço com quinas claras, madeira com veio, parafusos, miras e serrilhados;
+  // a peça na cor da arma continua sendo a parte mais visível.
+  const ST = '#b4bccb', WDL = '#b07a48', SCREW = '#d8c08a';
+  const dark = (c, f = 0.55) => HD.mul(HD.hex2rgb(c), f);
+  const lite = (c, f = 0.45) => HD.mix(HD.hex2rgb(c), [255, 250, 235], f);
+  const grain = (D, pts, c = WDD) => pts.forEach(([x, y]) => D(x, y, c));
   const GUNS = [
-    (g, c) => {                                            // 0 PISTOLA
+    (g, c) => {                                            // 0 PISTOLA (1911 com ferrolho na cor da arma)
       const { R, RR, L, D, layer } = g;
-      layer(); L(6, 10, 4, 18, K, 4);                                   // cabo inclinado
-      layer(); RR(1, 4, 20, 4, 1, M); R(6, 8, 4, 3, M);                 // armação + guarda
-      layer(); RR(1, 2, 21, 4, 1, c);                                   // ferrolho na cor da arma
-      for (let x = 3; x < 8; x += 2) D(x, 3, HD.mix(HD.hex2rgb(c), [40, 30, 40], 0.5));   // serrilhado
-      D(20, 4, K); D(19, 2, GLOW);
+      layer(); L(7, 9, 4, 19, WD, 5); L(8, 10, 5, 19, WD, 3);           // empunhadura de madeira
+      grain(D, [[6, 11], [5, 13], [7, 13], [6, 15], [4, 16], [6, 17]]); D(6, 12, SCREW); D(4, 18, SCREW);
+      layer(); RR(2, 6, 20, 4, 1, M); R(9, 9, 1, 4, M); R(9, 12, 6, 1, M); R(14, 9, 1, 4, M);   // armação e guarda-mato
+      D(11, 10, K); D(12, 11, K);                                        // gatilho
+      layer(); RR(1, 2, 22, 5, 1, c);                                   // ferrolho
+      for (let x = 3; x < 9; x += 2) { D(x, 3, dark(c)); D(x, 4, dark(c)); }   // serrilhado
+      R(13, 3, 5, 1, dark(c, .4), D); D(13, 2, lite(c));                  // janela de ejeção
+      R(1, 2, 22, 1, lite(c, .5), D);
+      layer(); R(0, 3, 2, 2, K); D(2, 1, K); D(21, 1, K); D(22, 4, K);     // cão, alça e massa de mira, boca
     },
-    (g, c) => {                                            // 1 ESCOPETA
+    (g, c) => {                                            // 1 ESCOPETA (pump)
       const { R, RR, L, D, layer } = g;
-      layer(); L(1, 10, 9, 7, WD, 5);                                   // coronha de madeira
-      layer(); RR(8, 3, 9, 7, 1, M);                                    // caixa
-      layer(); R(15, 3, 17, 2, S); R(15, 5, 17, 2, S); D(31, 4, K);     // cano duplo
-      layer(); RR(17, 7, 10, 3, 1, c);                                  // telha (pump) na cor da arma
-      for (let x = 18; x < 26; x += 2) D(x, 8, HD.mul(HD.hex2rgb(c), 0.7));
-      layer(); L(9, 10, 8, 15, K, 3);
+      layer(); L(1, 11, 9, 7, WD, 6); L(0, 13, 2, 10, WD, 3);           // coronha de madeira
+      grain(D, [[2, 11], [4, 10], [6, 9], [3, 12], [7, 8]]); R(0, 10, 2, 4, WDD, D);   // soleira
+      layer(); RR(8, 3, 10, 7, 1, M); R(10, 5, 5, 1, K, D); D(9, 4, ST);  // caixa da culatra com janela
+      layer(); L(10, 10, 9, 15, K, 3); D(12, 11, K);                     // empunhadura e gatilho
+      layer(); R(17, 3, 15, 2, S); R(17, 3, 15, 1, ST, D); D(31, 3, K); D(31, 4, K);   // cano
+      layer(); R(17, 6, 12, 2, M); D(28, 6, K);                         // tubo do carregador
+      layer(); RR(18, 6, 9, 4, 1, c);                                   // telha na cor da arma
+      for (let x = 19; x < 26; x += 2) D(x, 8, dark(c, .65)); R(18, 6, 9, 1, lite(c), D);
+      D(29, 2, K);                                                       // massa de mira
     },
-    (g, c) => {                                            // 2 SMG
+    (g, c) => {                                            // 2 SMG (coronha retrátil, pente curvo na cor)
       const { R, RR, L, D, layer } = g;
-      layer(); R(0, 5, 4, 1, K); R(0, 5, 1, 5, K);                      // coronha dobrável (arame)
-      layer(); L(7, 10, 6, 17, K, 3);                                   // cabo
-      layer(); RR(11, 9, 4, 9, 1, c);                                   // pente na cor da arma
-      layer(); RR(3, 3, 15, 7, 1, M); D(5, 5, S); D(6, 5, S);
-      layer(); R(17, 5, 4, 2, S); D(20, 5, K);
+      layer(); R(0, 4, 4, 1, K); R(0, 4, 1, 6, K); R(0, 9, 3, 1, K);     // coronha de arame
+      layer(); L(7, 10, 6, 18, K, 3); D(6, 13, M); D(6, 15, M);          // empunhadura com estrias
+      layer(); L(11, 9, 13, 18, c, 4); D(12, 11, lite(c)); D(13, 14, dark(c)); D(13, 16, dark(c));   // pente
+      layer(); RR(3, 3, 15, 7, 1, M); R(4, 4, 13, 1, S, D); R(9, 6, 5, 1, K, D);   // caixa com janela
+      D(5, 6, c); D(6, 6, c);                                            // seletor na cor da arma
+      layer(); R(14, 2, 3, 1, K); R(5, 2, 2, 1, K);                     // alavanca e alça de mira
+      layer(); RR(16, 4, 4, 5, 1, K); R(17, 5, 4, 2, S); D(20, 5, K); D(19, 3, K);   // guarda-mão e cano
     },
-    (g, c) => {                                            // 3 PRECISÃO
+    (g, c) => {                                            // 3 PRECISÃO (fuzil de ferrolho com luneta)
       const { R, RR, L, D, E, layer } = g;
-      layer(); L(1, 10, 9, 7, K, 5); R(0, 8, 2, 4, K);                 // coronha
-      layer(); RR(8, 5, 12, 5, 1, M); L(11, 10, 10, 15, K, 3);
-      layer(); R(19, 6, 22, 2, S); R(38, 5, 3, 4, M);                   // cano longo + freio de boca
-      layer(); R(11, 2, 3, 3, K); R(16, 2, 3, 3, K);                    // trilho
-      layer(); RR(9, 0, 13, 3, 1, c);                                   // luneta na cor da arma
-      D(21, 1, '#bff4ff'); D(20, 1, '#5ec8ff'); D(10, 1, HD.mul(HD.hex2rgb(c), 0.6));
-      E(13, 13, 1, 1, K);
+      layer(); L(1, 10, 10, 7, WD, 6); R(0, 8, 2, 5, WDD);              // coronha de madeira
+      grain(D, [[3, 9], [5, 8], [7, 8], [4, 10], [8, 9]]); E(3, 10, 1, 1, WDL, null, D);
+      layer(); RR(9, 5, 13, 5, 1, M); L(12, 10, 11, 15, K, 3); R(19, 9, 6, 2, WD); D(14, 11, K);
+      layer(); R(21, 6, 18, 2, S); R(21, 6, 18, 1, ST, D);              // cano longo
+      layer(); R(37, 5, 4, 4, M); D(40, 6, K); D(40, 7, K); D(38, 5, ST);  // freio de boca
+      layer(); R(11, 3, 2, 2, K); R(18, 3, 2, 2, K);                    // anéis da luneta
+      layer(); RR(9, 0, 14, 3, 1, c); R(8, 0, 2, 3, dark(c, .6)); R(22, 0, 2, 3, dark(c, .6));   // luneta
+      R(10, 0, 11, 1, lite(c), D); D(23, 1, '#bff4ff'); D(22, 1, '#5ec8ff');
+      layer(); R(15, 4, 4, 1, ST); D(19, 4, K); E(19, 4, .6, .6, K, null, D);   // ferrolho
     },
-    (g, c) => {                                            // 4 RICOCHETE
+    (g, c) => {                                            // 4 RICOCHETE (pistola de ondas)
       const { R, RR, L, D, E, layer } = g;
-      layer(); L(6, 10, 5, 17, K, 4);
-      layer(); RR(1, 2, 14, 8, 3, c);                                   // corpo arredondado
-      layer(); R(13, 5, 9, 3, S);
-      for (const x of [15, 18]) { layer(); R(x, 3, 2, 7, M); }           // anéis
-      layer(); E(5, 5, 1.5, 1.5, '#ffffff', null, D); D(21, 6, K);
+      layer(); L(6, 10, 5, 17, K, 4); D(5, 13, M); D(5, 15, M);
+      layer(); RR(1, 2, 14, 8, 3, c); R(3, 3, 9, 1, lite(c), D); R(3, 8, 10, 1, dark(c, .7), D);
+      E(6, 6, 1.6, 1.6, '#ffffff', null, D); E(6, 6, .7, .7, lite(c, .2), null, D);   // núcleo
+      layer(); R(13, 5, 9, 3, S); R(13, 5, 9, 1, ST, D); D(21, 6, K);
+      for (const x of [14, 17, 20]) { layer(); R(x, 3, 2, 7, M); D(x, 3, ST); D(x + 1, 9, K); }   // bobinas
+      D(10, 10, K); D(11, 11, K);
     },
-    (g, c) => {                                            // 5 FUZIL
+    (g, c) => {                                            // 5 FUZIL (de assalto, pente curvo na cor)
       const { R, RR, L, D, layer } = g;
-      layer(); L(0, 9, 8, 7, K, 4);                                     // coronha
-      layer(); L(14, 10, 16, 18, c, 4);                                 // pente curvo na cor da arma
-      layer(); RR(7, 3, 15, 7, 1, M); L(9, 10, 8, 16, K, 3);
-      layer(); R(21, 5, 10, 2, S); R(23, 3, 1, 2, K); D(30, 5, K);      // cano + massa de mira
-      layer(); R(9, 1, 9, 2, K);                                        // alça de transporte
-      D(11, 5, c); D(13, 5, c); D(15, 5, c);
+      layer(); L(0, 9, 8, 7, K, 5); R(0, 7, 1, 5, M); D(3, 8, M);       // coronha
+      layer(); L(15, 10, 17, 18, c, 4); D(16, 11, lite(c)); D(17, 15, dark(c)); D(16, 13, dark(c));   // pente
+      layer(); RR(7, 3, 12, 7, 1, M); L(10, 10, 9, 16, K, 3); R(11, 5, 4, 1, K, D); D(12, 11, K);
+      layer(); RR(18, 4, 7, 5, 1, K); for (let x = 19; x < 25; x += 2) D(x, 5, M);   // guarda-mão ventilado
+      layer(); R(24, 5, 7, 2, S); R(24, 5, 7, 1, ST, D); R(26, 3, 1, 2, K); D(30, 5, K); D(30, 6, K);   // cano e massa
+      layer(); R(9, 1, 9, 2, K); R(9, 1, 1, 3, K); R(17, 1, 1, 3, K);  // alça de transporte
+      D(8, 6, c); D(13, 7, c);
     },
-    (g, c) => {                                            // 6 REVÓLVER
+    (g, c) => {                                            // 6 REVÓLVER (tambor na cor da arma)
       const { R, RR, L, D, E, layer } = g;
-      layer(); L(5, 9, 2, 17, WD, 4); D(3, 14, WDD); D(4, 12, WDD);     // cabo de madeira
-      layer(); RR(3, 3, 7, 7, 1, M);
-      layer(); RR(8, 2, 7, 7, 2, c);                                    // tambor na cor da arma
-      D(10, 4, HD.mul(HD.hex2rgb(c), 0.6)); D(12, 4, HD.mul(HD.hex2rgb(c), 0.6)); D(11, 6, HD.mul(HD.hex2rgb(c), 0.6));
-      layer(); R(14, 3, 8, 3, S); R(20, 2, 1, 1, K);
-      layer(); R(2, 1, 2, 2, K);                                        // cão
-      E(7, 11, 1, 1, K);
+      layer(); L(5, 9, 2, 17, WD, 5); grain(D, [[4, 11], [3, 13], [5, 12], [2, 15]]); D(4, 13, SCREW);
+      layer(); RR(3, 3, 7, 7, 1, M); R(6, 10, 5, 1, M); R(10, 9, 1, 2, M); D(8, 10, K);   // armação e guarda
+      layer(); RR(8, 2, 7, 7, 2, c);                                    // tambor
+      for (const [x, y] of [[10, 4], [12, 4], [11, 6], [13, 6]]) D(x, y, dark(c, .5));
+      R(9, 2, 5, 1, lite(c), D);
+      layer(); R(14, 3, 8, 3, S); R(14, 3, 8, 1, ST, D); R(14, 6, 6, 1, M); D(21, 2, K); D(21, 4, K);   // cano com vareta
+      layer(); R(2, 1, 2, 2, K); D(4, 2, M);                            // cão
     },
     (g, c) => {                                            // 7 BESTA
       const { R, RR, L, D, layer } = g;
-      layer(); L(0, 9, 8, 7, WD, 4);
-      layer(); RR(6, 5, 22, 4, 1, WD); D(10, 6, WDD); D(16, 6, WDD);
-      layer(); L(18, 1, 21, 7, M, 3); L(21, 7, 18, 24, M, 3);         // arco
-      L(18, 1, 11, 6, '#e8dcc0', 1, D); L(11, 7, 18, 24, '#e8dcc0', 1, D);            // corda
-      layer(); R(10, 4, 17, 1, c); R(25, 3, 2, 3, c); D(27, 4, GLOW);   // virote na cor da arma
-      layer(); L(8, 9, 7, 15, K, 3);
+      layer(); L(0, 9, 8, 7, WD, 5); grain(D, [[2, 9], [4, 8], [6, 8]]);
+      layer(); RR(6, 5, 22, 4, 1, WD); grain(D, [[10, 6], [15, 7], [20, 6], [24, 7]]); R(6, 5, 22, 1, WDL, D);
+      layer(); L(19, 0, 22, 7, M, 3); L(22, 7, 19, 25, M, 3); D(21, 1, ST); D(21, 20, ST);   // arco de aço
+      L(19, 1, 11, 6, '#e8dcc0', 1, D); L(11, 7, 19, 24, '#e8dcc0', 1, D);            // corda
+      layer(); R(10, 4, 17, 1, c); R(25, 3, 2, 3, c); D(27, 4, GLOW); R(10, 3, 2, 3, lite(c));   // virote com pena
+      layer(); L(8, 9, 7, 15, K, 3); D(10, 10, K);
+      layer(); R(12, 2, 2, 2, M); D(12, 2, ST);                         // trava
     },
     (g, c) => {                                            // 8 GÊMEAS (duas pistolas)
-      const { RR, L, D, layer } = g;
+      const { R, RR, L, D, layer } = g;
       layer(); L(8, 15, 6, 22, K, 3);
       layer(); RR(3, 12, 17, 4, 1, M); RR(3, 11, 18, 3, 1, c); D(20, 12, K);   // a de trás, mais baixa
-      layer(); L(6, 9, 4, 17, K, 4);
-      layer(); RR(1, 4, 19, 4, 1, M);
-      layer(); RR(1, 2, 20, 4, 1, c); D(19, 4, K); D(18, 2, GLOW);
+      for (let x = 5; x < 9; x += 2) D(x, 12, dark(c));
+      layer(); L(6, 9, 4, 17, WD, 4); grain(D, [[5, 12], [5, 14], [4, 16]]); D(5, 13, SCREW);
+      layer(); RR(1, 4, 19, 4, 1, M); R(9, 8, 1, 3, M); R(9, 10, 5, 1, M); D(11, 9, K);
+      layer(); RR(1, 2, 20, 4, 1, c); for (let x = 3; x < 8; x += 2) D(x, 3, dark(c));
+      R(12, 3, 4, 1, dark(c, .4), D); R(1, 2, 20, 1, lite(c, .5), D); D(19, 4, K); D(19, 1, K);
     },
-    (g, c) => {                                            // 9 PLASMA
+    (g, c) => {                                            // 9 PLASMA (casco branco, células brilhando)
       const { R, RR, L, D, E, layer } = g;
-      layer(); L(5, 10, 4, 17, K, 4);
-      layer(); RR(0, 3, 19, 8, 3, '#e6ecf5');                            // casco branco
-      layer(); RR(4, 5, 10, 4, 1, c, D); R(5, 6, 7, 1, '#e8ffff', D);    // célula brilhando
-      layer(); E(21, 7, 3, 3, M); E(22, 7, 1.4, 1.4, c, null, D);        // emissor
-      layer(); R(2, 1, 8, 2, K);
+      layer(); L(5, 10, 4, 17, M, 4); D(4, 13, K); D(4, 15, K); R(6, 13, 2, 2, c, D);   // cabo com célula
+      layer(); RR(0, 3, 19, 8, 3, '#e6ecf5'); R(2, 3, 14, 1, '#ffffff', D); R(1, 9, 17, 1, '#a8b4c8', D);
+      layer(); RR(4, 5, 11, 4, 1, c, D); R(5, 6, 8, 1, '#e8ffff', D); D(14, 7, '#e8ffff');   // célula
+      for (let x = 2; x < 4; x++) D(x, 7, '#5a6478');                    // respiro
+      layer(); R(17, 5, 4, 4, M); R(17, 5, 4, 1, S, D);
+      layer(); E(21, 7, 3, 3, M); E(22, 7, 1.6, 1.6, c, null, D); D(22, 6, '#ffffff');   // emissor
+      layer(); R(2, 1, 9, 2, K); D(9, 1, c);                            // mira com led
     },
-    (g, c) => {                                            // 10 CHINELO
-      const { RR, L, D, layer } = g;
-      layer(); RR(3, 3, 15, 8, 4, '#5a1838');                            // sola
+    (g, c) => {                                            // 10 CHINELO (listrado, tira escura)
+      const { RR, R, L, D, layer } = g;
+      layer(); RR(3, 4, 15, 7, 4, '#5a1838');                            // sola grossa
       layer(); RR(3, 2, 15, 7, 4, c);
-      L(9, 3, 12, 6, '#ffffff', 2); L(15, 3, 12, 6, '#ffffff', 2); D(12, 6, '#ffe36a');   // tira
+      for (const x of [6, 10, 14]) R(x, 3, 1.5, 5, '#ffffff', D);         // listras
+      R(4, 2, 12, 1, lite(c, .5), D);
+      L(8, 3, 12, 6, '#2a4a8a', 1); L(16, 3, 12, 6, '#2a4a8a', 1); D(12, 6, '#ffe36a'); D(12, 5, '#2a4a8a');   // tira em V
     },
-    (g, c) => {                                            // 11 LANÇA-CHAMAS
+    (g, c) => {                                            // 11 LANÇA-CHAMAS (tanque, manômetro, bico na cor)
       const { R, RR, L, D, E, layer } = g;
-      layer(); RR(0, 9, 13, 8, 3, '#c8321e'); D(3, 11, '#ff9a7a');      // tanque
-      layer(); L(6, 10, 5, 16, K, 3);
-      layer(); RR(4, 3, 15, 6, 2, M);
-      layer(); R(17, 4, 10, 3, c); R(25, 3, 3, 5, K);                   // bico na cor da arma
-      E(8, 6, 1, 1, '#ffd84a', null, D);
+      layer(); RR(0, 9, 13, 8, 3, '#c8321e'); R(2, 10, 8, 1, '#ff8a6a', D); R(1, 15, 11, 1, '#8a2014', D);   // tanque
+      R(4, 9, 1, 8, '#7a1a10', D); R(9, 9, 1, 8, '#7a1a10', D);          // cintas
+      layer(); L(6, 10, 5, 16, WD, 3); D(5, 13, WDD);
+      layer(); RR(4, 3, 14, 6, 2, M); R(5, 4, 11, 1, S, D);
+      layer(); E(8, 4, 2.4, 2.4, '#e8e4d8'); D(8, 4, K); D(9, 3, '#c0392b');   // manômetro
+      layer(); R(17, 4, 9, 3, c); R(17, 4, 9, 1, lite(c), D); R(19, 7, 5, 1, dark(c));   // bico
+      layer(); R(25, 3, 3, 5, K); D(26, 4, M); D(26, 6, M);
+      layer(); L(14, 9, 22, 8, '#5a5e68', 1); D(22, 8, '#ffd84a');       // piloto
     },
-    (g, c) => {                                            // 12 LANÇA-GRANADAS
+    (g, c) => {                                            // 12 LANÇA-GRANADAS (tambor, cano grosso na cor)
       const { R, RR, L, D, E, layer } = g;
-      layer(); L(0, 9, 7, 8, K, 4);
-      layer(); E(10, 12, 5, 5, '#3b4a22');                               // tambor
-      for (const [x, y] of [[8, 10], [12, 10], [10, 14]]) D(x, y, '#1d2a12');
-      layer(); RR(5, 2, 13, 8, 2, M);
-      layer(); RR(16, 1, 13, 8, 2, c); R(27, 2, 2, 6, HD.mul(HD.hex2rgb(c), 0.55), D);   // cano grosso na cor da arma
-      D(18, 2, '#e8ffc4');
+      layer(); L(0, 9, 7, 8, K, 5); R(0, 7, 1, 4, M);
+      layer(); E(10, 12, 5, 5, '#4a5a2a'); E(10, 12, 2, 2, '#3b4a22', null, D);   // tambor
+      for (const [x, y] of [[8, 9], [13, 10], [7, 14], [12, 15]]) { D(x, y, '#1d2a12'); D(x + 1, y, '#7a8a4a'); }
+      layer(); RR(5, 2, 13, 8, 2, M); R(6, 3, 10, 1, S, D); L(8, 10, 7, 15, K, 3);
+      layer(); RR(16, 1, 13, 8, 2, c); R(17, 2, 10, 1, lite(c), D); R(27, 2, 2, 6, dark(c), D);   // cano
+      for (let x = 19; x < 26; x += 3) R(x, 7, 1, 2, dark(c, .7), D);
+      layer(); R(9, 0, 4, 2, K); D(11, 0, '#ff4a3a');                     // mira com ponto vermelho
     },
-    (g, c) => {                                            // 13 BEXIGA
-      const { E, R, D, layer } = g;
-      layer(); E(10, 6, 5, 5, c); R(3, 6, 3, 2, c);                     // bexiga + nó
-      D(8, 3, '#e8fbff'); D(9, 3, '#e8fbff'); D(8, 4, '#c8efff');
+    (g, c) => {                                            // 13 BEXIGA (balão de água)
+      const { E, R, L, D, layer } = g;
+      layer(); E(10, 6, 5, 5, c);
+      E(11, 8, 3.4, 2.4, dark(c, .8), (x, y) => y >= 8, D);              // água balançando dentro
+      D(8, 3, '#e8fbff'); D(9, 3, '#e8fbff'); D(8, 4, '#c8efff'); D(13, 9, '#c8efff');
+      layer(); R(3, 6, 3, 2, c); D(2, 5, c); D(2, 8, c);                // nó
     },
   ];
   const BLADES = {
     faca: (g) => {
       const { R, L, D, layer } = g;
-      layer(); R(3, 10, 9, 5, '#805539'); D(5, 12, '#5a3a22'); D(8, 12, '#5a3a22');   // cabo
-      layer(); R(11, 8, 2, 9, '#555865');                                // guarda
+      layer(); R(3, 10, 9, 5, '#805539'); for (const x of [5, 7, 9]) D(x, 11, '#5a3a22'); D(6, 13, SCREW); D(10, 13, SCREW);   // cabo
+      layer(); R(11, 8, 2, 9, '#555865'); D(11, 8, ST);                   // guarda
       layer(); R(13, 10, 15, 4, '#c9d3df'); L(27, 11, 30, 12, '#c9d3df', 2);   // lâmina
-      R(13, 10, 14, 1, '#f5fbff', D);                                    // fio
+      R(13, 10, 14, 1, '#f5fbff', D); R(15, 12, 9, 1, '#9aa4b4', D);       // fio e canaleta
     },
     espada: (g) => {
-      const { R, RR, L, D, layer } = g;
-      layer(); R(0, 10, 12, 5, '#3b2a4a'); D(3, 12, '#5d4870'); D(7, 12, '#5d4870');
-      layer(); RR(12, 5, 5, 15, 1, '#e6b84a'); D(14, 12, '#c0392b');    // guarda dourada com rubi
-      layer(); R(17, 10, 64, 6, '#8fa3c3'); L(80, 11, 86, 13, '#8fa3c3', 3);
-      R(17, 10, 63, 1, '#eef5ff', D); R(19, 12, 56, 1, '#6c7f9c', D);   // fio e canaleta
+      const { R, RR, L, D, E, layer } = g;
+      layer(); E(2, 12.5, 2.5, 2.5, '#b8c0cc'); D(1, 11, '#ffffff');      // pomo
+      layer(); R(3, 10, 9, 5, '#6a4024'); for (let x = 4; x < 12; x += 2) { D(x, 10, '#3a2214'); D(x + 1, 14, '#3a2214'); D(x, 12, '#8a5a34'); }   // cabo enrolado em couro
+      layer(); RR(12, 4, 5, 17, 1, '#b8c0cc'); R(12, 4, 5, 1, '#ffffff', D); D(14, 12, '#c0392b'); D(14, 11, '#ff6a5a');   // guarda de aço com rubi
+      layer(); R(17, 10, 64, 6, '#a8b8d0'); L(80, 11, 86, 13, '#a8b8d0', 3);
+      R(17, 10, 63, 1, '#f4f8ff', D); R(19, 12, 56, 2, '#7a8ca8', D); R(17, 15, 63, 1, '#6a7a94', D);   // fio, canaleta e quina
+      D(72, 11, '#ffffff'); D(73, 10, '#ffffff'); D(71, 10, '#ffffff');    // brilho
     },
     serra0: g => saw(g, 0), serra1: g => saw(g, 1),
     chicote: (g) => {
       const { R, L, D, layer } = g;
-      layer(); R(3, 10, 12, 4, '#5a3a22'); D(6, 11, '#c98a4b'); D(10, 11, '#c98a4b');
-      layer(); L(15, 12, 22, 14, '#c98a4b', 2);
+      layer(); R(3, 10, 12, 4, '#5a3a22'); for (let x = 4; x < 15; x += 2) D(x, 11, '#c98a4b'); D(3, 12, SCREW);
+      layer(); L(15, 12, 19, 13, '#c98a4b', 2); L(19, 13, 23, 12, '#a86a38', 2); D(24, 11, '#e8c08a');
     },
     granada: (g) => {
-      const { E, R, D, layer } = g;
-      layer(); E(9, 13, 7, 8, '#4c6a2c'); for (const y of [9, 13, 17]) R(3, y, 13, 1, '#34491e', D);
-      layer(); R(6, 3, 6, 3, '#8b94a8'); R(11, 1, 2, 7, '#8b94a8');     // cabeça e alavanca
-      D(5, 9, '#a8c87a'); D(6, 8, '#a8c87a');
+      const { E, R, D, L, layer } = g;
+      layer(); E(9, 13, 7, 8, '#4c6a2c');
+      for (const y of [8, 12, 16, 19]) R(3, y, 13, 1, '#34491e', D);       // gomos
+      for (const x of [6, 9, 12]) R(x, 7, 1, 14, '#34491e', D);
+      D(5, 9, '#a8c87a'); D(6, 8, '#a8c87a'); D(5, 10, '#86a85a');
+      layer(); R(6, 3, 6, 3, '#8b94a8'); R(6, 3, 6, 1, ST, D);            // cabeça
+      layer(); L(11, 1, 14, 9, '#8b94a8', 2);                             // alavanca
+      layer(); E(4, 3, 2, 2, '#d8c08a', (x, y) => Math.hypot(x - 4, y - 3) > 1, D);   // argola do pino
     },
   };
   function saw(g, run) {
-    const { R, RR, D, layer } = g;
-    layer(); RR(0, 3, 24, 18, 3, '#ff8a1e'); R(4, 6, 10, 2, '#ffd08a', D);    // motor
-    layer(); R(3, 0, 12, 3, '#2a1a0c');                                 // alça
+    const { R, RR, D, E, layer } = g;
+    layer(); RR(0, 3, 24, 18, 3, '#ff8a1e'); R(2, 5, 12, 2, '#ffd08a', D); R(1, 18, 22, 2, '#b85a10', D);   // motor
+    for (let y = 9; y < 16; y += 2) R(15, y, 7, 1, '#2a1a0c', D);         // aletas do motor
+    E(7, 12, 3, 3, '#3a2a1a', null, D); E(7, 12, 1.5, 1.5, '#8a8a90', null, D);   // arranque
+    layer(); R(3, 0, 12, 3, '#2a1a0c'); R(3, 0, 1, 5, '#2a1a0c'); R(14, 0, 1, 5, '#2a1a0c');   // alça
     layer(); RR(24, 7, 36, 10, 4, '#3d3f4a');                           // sabre
-    layer(); RR(25, 9, 33, 6, 3, '#b9c0cc');
-    for (let x = 25 + run * 2; x < 58; x += 4) { D(x, 7, '#1b1c22'); D(x + 1, 16, '#1b1c22'); }   // corrente correndo
+    layer(); RR(25, 9, 33, 6, 3, '#b9c0cc'); R(26, 9, 30, 1, '#e8ecf2', D); D(56, 12, '#8a909c');
+    for (let x = 25 + run * 2; x < 58; x += 4) { D(x, 7, '#1b1c22'); D(x + 1, 6, '#8a909c'); D(x + 1, 16, '#1b1c22'); D(x, 17, '#8a909c'); }   // dentes da corrente correndo
   }
 
   // tamanho da grade (subpixels) de cada peça
