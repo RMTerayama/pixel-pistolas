@@ -18,7 +18,7 @@ test('todo mapa é um lugar temático e todo objeto tem desenho', () => {
     assert(def.theme, `${def.name} sem tema`);
     names.add(def.name);
     const kinds = Temas.kinds(def.theme);
-    if (!kinds) { assert(['farm', 'city'].includes(def.theme), def.name); continue; }
+    assert(kinds, `${def.name} sem desenho de tema`);
     for (const [x, y, w, h, kind] of def.props) assert(kinds.includes(kind), `${def.name}: objeto ${kind} em ${x},${y} sem desenho`);
     assert(Temas.fauna[def.theme], `${def.name} sem bichos`);
   }
