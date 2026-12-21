@@ -51,7 +51,7 @@
 
   // letras 5x7 para as placas
   const LETRA = { S: '01111100001000001110000010000111110', A: '01110100011000111111100011000110001', L: '10000100001000010000100001000011111', O: '01110100011000110001100011000101110', N: '10001110011010110011100011000110001',
-    X: '10001100010101000100010101000110001', E: '11111100001000011110100001000011111', R: '11110100011000111110101001001010001', I: '11111001000010000100001000010011111', F: '11111100001000011110100001000010000', B: '11110100011000111110100011000111110' };
+    X: '10001100010101000100010101000110001', E: '11111100001000011110100001000011111', R: '11110100011000111110101001001010001', I: '11111001000010000100001000010011111', F: '11111100001000011110100001000010000', B: '11110100011000111110100011000111110', P: '11110100011000111110100001000010000', '.': '00000000000000000000000000110001100' };
   function letreiro(o, s, cx, y, cor, k = 2, luz = null) {
     const passo = 6 * k, x0 = Math.round(cx - (s.length * passo - k) / 2);
     [...s].forEach((l, i) => { const d = LETRA[l]; for (let a = 0; a < 35; a++) if (d[a] === '1') for (let u = 0; u < k; u++) for (let v = 0; v < k; v++) {
@@ -185,16 +185,17 @@
     flor(24, -6, '#ff5a96'); flor(idx % 2 ? 39 : 40, idx % 2 ? 8 : 2, '#ffa03a');
     for (const [x, r] of [[13, 3.4], [34, 4], [40, 2.6]]) o.part(o.E(x, 46, r, r * 0.7), '#b08a70');                              // pedrinhas no pé
   };
+  const fio = s => (x, y) => (rnd(Math.round(x * 0.5 + y * 0.15), Math.round(y / 4) + s) - 0.5) * 0.62;
+  const fardo = (o, x, y, w, h, s) => {
+    o.part(o.B(x, y + 9, w, h - 9, { b: 1.5, r: 2 }), '#dca82e', { d: -0.12, textura: fio(s) });
+    o.part(o.B(x, y, w, 11, { b: 1, r: 2, n: [0, -0.6, 0.8] }), '#eec04a', { textura: fio(s + 9) });
+    for (const u of [w * 0.28, w * 0.72]) { o.part(o.B(x + u, y, 3, h, { b: 0 }), '#c0503a', { textura: (a, b) => (b % 3 === 0 ? -0.35 : 0.1) }); }
+    for (let i = 0; i < w; i += 5) { const v = rnd(i, s); o.p(x + i, y - 1 - v * 2, '#ffe28a'); o.p(x + i + 1, y - 1, '#d89a2a'); if (v > 0.5) { o.p(x + i, y + h, '#c88a24'); o.p(x + i + 1, y + h + 1, '#ffd86a'); } }
+  };
   D.feno = o => {
-    const { W } = o, fio = s => (x, y) => (rnd(Math.round(x * 0.5 + y * 0.15), Math.round(y / 4) + s) - 0.5) * 0.62;
-    const fardo = (x, y, w, h, s) => {
-      o.part(o.B(x, y + 9, w, h - 9, { b: 1.5, r: 2 }), '#dca82e', { d: -0.12, textura: fio(s) });
-      o.part(o.B(x, y, w, 11, { b: 1, r: 2, n: [0, -0.6, 0.8] }), '#eec04a', { textura: fio(s + 9) });
-      for (const u of [w * 0.28, w * 0.72]) { o.part(o.B(x + u, y, 3, h, { b: 0 }), '#c0503a', { textura: (a, b) => (b % 3 === 0 ? -0.35 : 0.1) }); }
-      for (let i = 0; i < w; i += 5) { const v = rnd(i, s); o.p(x + i, y - 1 - v * 2, '#ffe28a'); o.p(x + i + 1, y - 1, '#d89a2a'); if (v > 0.5) { o.p(x + i, y + h, '#c88a24'); o.p(x + i + 1, y + h + 1, '#ffd86a'); } }
-    };
-    fardo(1, 12, W / 2 - 3, 35, 1); fardo(W / 2 + 2, 12, W / 2 - 3, 35, 4);
-    fardo(W / 2 - 25, -6, 50, 28, 7);
+    const { W } = o;
+    fardo(o, 1, 12, W / 2 - 3, 35, 1); fardo(o, W / 2 + 2, 12, W / 2 - 3, 35, 4);
+    fardo(o, W / 2 - 25, -6, 50, 28, 7);
   };
   D.poco = o => {
     const pedra = (x, y) => { const j = Math.floor(y / 8), q = (x + (j % 2 ? 7 : 0)) % 14; return y - j * 8 < 1 || q < 1 ? -0.55 : (rnd(Math.floor((x + (j % 2 ? 7 : 0)) / 14), j) - 0.5) * 0.36; };
@@ -300,12 +301,253 @@
     o.part(o.Cil(W - 14, -22, 3, 12), '#98a2b8'); o.part(o.corta(o.E(W - 1, -17, 11, 5.4, 4), (x, y) => y > -23 + Math.sin(x * 0.5) && y < -12 + Math.sin(x * 0.5)), '#ff5a3a');
   };
 
+  // ================= Cemitério (a noite escurece tudo por cima: as cores daqui são mais claras do que parecem no jogo)
+  const PEDRA = '#a9a6ba', MUSGO = '#5f9a4c';
+  const alvenaria = (larg, alt, s = 0) => (x, y) => { const j = Math.floor(y / alt), X = x + (j % 2 ? larg / 2 : 0), q = Math.floor(X / larg), v = y - j * alt; return v < 1 || X - q * larg < 1 ? -0.5 : (rnd(q + s, j) - 0.5) * 0.34 + (v < 2 ? 0.14 : 0); };
+  const gasta = (s = 0) => (x, y) => { const v = rnd(Math.floor(x / 2) + s, Math.floor(y / 2)); return v > 0.93 ? -0.22 : v < 0.05 ? 0.16 : 0; };
+  // vão em arco: chapa cortada em meia-lua no alto
+  const arco = (o, x, y, w, h, q = { b: 1 }) => o.corta(o.B(x, y, w, h, q), (a, b) => b >= y + w / 2 || Math.hypot(a + 0.5 - x - w / 2, b + 0.5 - y - w / 2) <= w / 2);
+  function musgo(o, x, y, w, s = 0) {                         // almofada de musgo com fios pendurados
+    for (let i = 0; i < w; i += 3) { o.part(o.E(x + i, y, 2.6, 1.9), MUSGO, { linha: false, d: 0.1 }); if (rnd(i, s) > 0.55) o.col(x + i, y + 1, y + 2 + rnd(s, i) * 5, '#3f7440'); }
+  }
+  function vela(o, x, y, h) {                                 // y = pé da vela
+    o.part(o.E(x + 2, y, 4, 1.6), '#e8dcc0'); o.part(o.Cil(x, y - h, 4, h), '#fff0d0'); o.p(x, y - h + 3, '#ffffff'); o.p(x, y - h + 4, '#ffffff');
+    o.part(o.E(x + 2, y - h - 4, 2.1, 3.6), '#ffa52e', { d: 0.3 }); o.p(x + 1, y - h - 3, '#fff8d0'); o.p(x + 2, y - h - 3, '#fff8d0'); o.p(x + 2, y - h - 4, '#fff8d0');
+  }
+  function caveira(o, x, y, r) {
+    o.part(o.uni(o.E(x, y, r, r * 0.92), o.B(x - r * 0.55, y + r * 0.4, r * 1.1, r * 0.75, { b: 1, r: 1 })), '#e8e0d0');
+    for (const s of [-1, 1]) o.part(o.E(x + s * r * 0.42, y + r * 0.08, r * 0.28, r * 0.3), '#3a2440', { d: -0.4, linha: false });
+    for (let i = -1; i <= 1; i++) o.col(x + Math.round(i * r * 0.32), y + r * 0.75, y + r * 1.05, '#6a5468');
+  }
+  D.lapide = (o, idx) => {
+    const forma = idx % 3, lt = gasta(idx * 7);
+    // terra remexida e degrau
+    o.part(o.E(24, 45, 23, 4.6), '#7a5440', { d: -0.1, textura: (x, y) => (rnd(x, y) - 0.5) * 0.5 });
+    o.part(o.B(6, 38, 36, 7, { b: 1.5 }), '#8a879c');
+    if (forma === 1) {                                        // cruz celta
+      o.part(o.B(11, 31, 27, 9, { b: 1.5 }), '#9c99ae');       // segundo degrau
+      o.part(o.uni(o.B(20, -7, 9, 47, { b: 1.5 }), o.B(7, 7, 35, 9, { b: 1.5 })), PEDRA, { textura: lt });
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, g = u => [24.5 + Math.cos(a + u) * 12, 11.5 + Math.sin(a + u) * 12]; o.part(o.uni(...[0.45, 0.7, 0.95].map(u => o.C(...g(u), 2.2, ...g(u + 0.2), 2.2))), '#bcb8cc'); }
+      o.part(o.E(24.5, 11.5, 3.6, 3.6, 2), '#d6d2e0');
+      musgo(o, 9, 7, 7, idx); musgo(o, 14, 32, 8, idx + 3);
+    } else if (forma === 0) {                                 // topo redondo, com moldura e inscrição
+      o.part(arco(o, 8, -3, 32, 43, { b: 2 }), PEDRA, { textura: lt }); o.part(arco(o, 12, 1, 24, 35, { b: 1 }), '#bcb8cc', { linha: false, textura: lt });
+      o.part(o.B(22, 5, 4, 12, { b: 0 }), '#77738c', { linha: false }); o.part(o.B(18, 8, 12, 4, { b: 0 }), '#77738c', { linha: false });
+      for (const [a, b, y] of [[16, 32, 21], [18, 30, 25], [16, 31, 29]]) { o.fila(a, b, y, '#706c86'); o.fila(a, b, y + 1, '#dcd8e8'); }
+      musgo(o, 10, 36, 12, idx);
+    } else {                                                  // lasca de pedra torta e rachada, com caveira
+      const torta = o.corta(o.B(6, -4, 36, 44, { b: 2 }), (x, y) => y > -3 + Math.abs(x - 20) * 0.62 && x > 7 + (y < 10 ? (10 - y) * 0.15 : 0) && !(x > 34 && y < 14 + (x - 34) * 1.2));
+      o.part(torta, '#9c9ab4', { textura: lt }); caveira(o, 23, 14, 7.5);
+      for (const [a, b, y] of [[14, 33, 27], [17, 30, 31]]) { o.fila(a, b, y, '#66627e'); o.fila(a, b, y + 1, '#d0ccde'); }
+      let x = 35; for (let y = 15; y < 31; y++) { x += rnd(y, 4) > 0.6 ? 1 : rnd(y, 4) < 0.35 ? -1 : 0; o.p(x, y, '#5a5672'); o.p(x + 1, y, '#cac6da'); }
+      musgo(o, 9, 36, 8, idx);
+    }
+    if (idx % 2) {                                            // visita recente: velas e flores
+      vela(o, 36, 46, 11); vela(o, 42, 47, 7);
+      for (const [x, y, c] of [[4, 43, '#ff5a86'], [9, 45, '#ffd84a'], [1, 46, '#ff8ab0']]) { o.part(o.C(x + 2, y + 3, 1, x, y, 1), '#5fae4c', { linha: false }); o.part(o.E(x, y - 1, 2.8, 2.6), c); o.p(x, y - 1, '#ffffff'); }
+    } else if (idx % 6 === 2) {                               // alguém querendo sair
+      const c = '#8fc45a'; o.part(o.C(9, 46, 3.4, 8, 38, 3), c); for (const [a, b] of [[3, 33], [7, 30], [11, 31]]) o.part(o.C(8, 37, 1.9, a, b, 1.5), c); o.part(o.C(9, 38, 1.7, 14, 36, 1.4), c);
+      for (const [x, r] of [[3, 2.6], [9, 3], [14, 2.6]]) o.part(o.E(x, 47, r, r * 0.7), '#7a5440');
+    }
+  };
+  D.tumulo = (o, idx) => {
+    const { W } = o, aberto = idx % 2;
+    o.part(o.B(1, 26, W - 2, 21, { b: 1.5 }), '#8a879e', { textura: alvenaria(24, 10, 3) });
+    for (const x of [1, W / 2 - 5, W - 11]) o.part(o.B(x, 26, 10, 21, { b: 1.5 }), '#9c99ae');
+    o.part(o.B(2, 5, W - 4, 24, { b: 1 }), '#3a2c4c', { d: -0.5 });                                                            // caixa escura por dentro
+    const L = aberto ? W - 20 : W + 2;
+    if (aberto) { for (const x of [W - 13, W - 6]) { o.part(o.E(x, 14, 2.9, 3.2), '#ffe04a', { d: 0.35 }); o.p(x, 14, '#5a1c2c'); o.p(x, 15, '#5a1c2c'); }   // olhos espiando
+      for (let i = 0; i < 3; i++) o.part(o.C(W - 16 + i * 5, 29, 1.9, W - 16 + i * 5, 24, 1.7), '#8fc45a'); }                                             // dedos na borda
+    const inclina = aberto ? 0.05 : 0, tampa = o.corta(o.B(-1, -2, L, 27, { b: 2, n: [0, -0.35, 0.92] }), (x, y) => !aberto || x < L - 3 - y * 0.18);
+    o.part(tampa, '#b4b1c4', { textura: gasta(idx) }); o.part(o.B(-1, 23, L - (aberto ? 7 : 0), 5, { b: 1 }), '#8f8ca4', { d: inclina });
+    const cx = aberto ? 47 : W / 2;                                                                                           // cruz em relevo
+    o.part(o.uni(o.B(cx - 18, 8, aberto ? 36 : 42, 6, { b: 1.5 }), o.B(cx - 9, 2, 6, 18, { b: 1.5 })), '#d2cede');
+    musgo(o, W - 38, 25, 12, idx); musgo(o, 27, 24, 6, idx + 5);
+    vela(o, 12, 13, 12); vela(o, 20, 15, 8);
+  };
+  D.arvore = (o, idx) => {
+    const c = '#b48a7c', s = idx % 2 ? -1 : 1, X = x => 24 + (x - 24) * s, g = (x0, y0, r0, x1, y1, r1) => o.C(X(x0), y0, r0, X(x1), y1, r1);
+    const casca = (x, y) => (Math.sin(x * 1.5 + Math.sin(y * 0.22) * 2.2) > 0.72 ? -0.34 : Math.sin(x * 1.5 + Math.sin(y * 0.22) * 2.2) < -0.8 ? 0.14 : 0);
+    // galhos de trás, tronco torto, galhos da frente
+    o.part(o.uni(g(26, 8, 3, 34, -8, 1.8), g(34, -8, 1.8, 32, -19, 0.9), g(33, -5, 1.6, 42, -14, 0.9)), c, { d: -0.14 });
+    o.part(o.uni(g(20, 10, 3.2, 10, -4, 2), g(10, -4, 2, 12, -17, 1), g(11, -3, 1.6, 1, -10, 1), g(5, -7, 1.1, 3, -16, 0.7)), c);
+    for (const [x, r] of [[8, 3], [17, 4], [32, 4], [41, 3]]) o.part(o.C(24, 40, 5, X(x), 45, r * 0.6), c, { d: -0.08, textura: casca });
+    o.part(o.uni(g(24, 41, 10, 22, 25, 7.5), g(22, 25, 7.5, 24, 6, 5), g(24, 8, 4.4, 20, -8, 2.2), g(20, -8, 2.2, 22, -20, 1)), c, { textura: casca });
+    o.part(o.uni(g(27, 20, 3.4, 39, 11, 2.4), g(39, 11, 2.4, 47, 0, 1.3), g(40, 10, 1.7, 53, 9, 0.9)), c, { d: 0.06 });
+    // cara nos ocos do tronco
+    for (const [x, r] of [[18.5, 2.7], [27, 3.2]]) { o.part(o.E(X(x), 24, r, r * 1.25), '#3a1e30', { d: -0.4 }); o.p(X(x), 24, '#ffd23e'); o.p(X(x), 25, '#ffd23e'); }
+    o.part(o.E(X(23), 35, 3.2, 4.6), '#3a1e30', { d: -0.4 });
+    musgo(o, 13, 45, 6, idx); musgo(o, 32, 45, 7, idx + 2);
+    // corvo no galho
+    const k = '#4a4870', x = X(42); o.part(o.C(x - 5 * s, 4, 1.8, x - 9 * s, 7, 1.2), k); o.part(o.E(x, 1, 6, 4.6), k); o.part(o.E(x + 5 * s, -4, 3.9, 3.7), k, { d: 0.08 }); o.part(o.C(x + 8 * s, -4, 1.7, x + 12 * s, -3, 0.8), '#ffb02e'); o.p(x + 6 * s, -5, '#ffffff'); o.p(x + 6 * s, -4, '#ffe04a'); o.part(o.E(x - 2 * s, 1, 3.8, 2.8), k, { d: -0.14 });
+  };
+  D.abobora = (o, idx) => {
+    const c = '#ff8a24';
+    for (const [x, rx] of [[8, 8], [40, 8], [15, 10], [33, 10], [24, 11]]) o.part(o.E(x, 28, rx, 18 - Math.abs(x - 24) * 0.14, 2.3), c, { textura: (a, b) => (rnd(a, b) > 0.95 ? 0.18 : 0) });
+    o.part(o.uni(o.C(24, 11, 4, 25, 4, 3), o.C(25, 4, 3, 31, 0, 2.2)), '#7a9a3a'); o.part(o.C(20, 11, 1.2, 11, 8, 1), '#7ac04a'); o.part(o.E(9, 9, 5, 3.4), '#69b84a'); o.fila(6, 12, 9, '#3f8a3a');
+    // rosto entalhado, aceso por dentro
+    const luz = (f, y0) => { o.part(f, '#7a2a10', { d: -0.35 }); return y0; };
+    const brilho = f => o.part(f, '#ffc83a', { linha: false, d: 0.3, textura: (x, y) => (y > 32 ? 0.2 : 0) });
+    const tri = (cx, cy, r, s = 0) => o.corta(o.B(cx - r, cy - r, r * 2, r * 2, { b: 0 }), (x, y) => Math.abs(x + 0.5 - cx) < (y - cy + r) * 0.62 + 0.4 && y < cy + r + s * (x - cx));
+    if (idx % 2) { for (const x of [15, 33]) { luz(o.E(x, 23, 5.4, 6)); brilho(o.E(x, 24, 4, 4.6)); o.part(o.E(x + (x < 24 ? 1.5 : -1.5), 24, 1.5, 1.9), '#7a2a10', { linha: false }); } luz(o.E(24, 37, 6, 5.4)); brilho(o.E(24, 38, 4.4, 3.8)); }    // assustada
+    else {
+      for (const [x, s] of [[14, 0.4], [34, -0.4]]) { luz(tri(x, 23, 6.6, s)); brilho(tri(x, 24, 4.6, s)); } luz(tri(24, 30, 2.8));
+      const boca = (r, d) => o.corta(o.E(24, 30, r, r * 0.78), (x, y) => y > 32 + d && !(((x > 16 && x < 21) || (x > 29 && x < 33)) && y < 36) && !(x > 22 && x < 27 && y > 38 + (d ? -1 : 0)));
+      luz(boca(17, 0)); brilho(boca(15, 1));
+    }
+    o.p(16, 14, '#fff0b0'); o.p(17, 14, '#fff0b0'); o.p(15, 15, '#fff0b0');
+  };
+  D.anjo = o => {
+    const { W, H } = o, cx = W / 2, m = '#c8c4d8';
+    // pedestal em três degraus
+    o.part(o.B(1, H - 14, W - 2, 14, { b: 2 }), '#8a879e', { textura: alvenaria(24, 14, 5) });
+    o.part(o.B(3, H - 20, W - 6, 8, { b: 1.5, n: [0, -0.6, 0.8] }), '#9c99ae');
+    o.part(o.B(14, H - 40, W - 28, 24, { b: 2 }), PEDRA, { textura: gasta(3) }); o.part(o.B(10, H - 45, W - 20, 8, { b: 2 }), '#bcb8cc');
+    o.part(o.B(26, H - 34, W - 52, 14, { b: 1 }), '#e0a840'); for (const y of [H - 30, H - 26]) o.fila(31, W - 32, y, '#8a5a24');                    // plaqueta de bronze
+    // asas: três fileiras de penas, das pontas para o ombro
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 7; i++) { const u = i / 6; o.part(o.C(cx + s * (12 + u * 18), 8 - u * 14, 3.6, cx + s * (15 + u * 24), 44 - u * 27, 2.6), m, { d: -0.12 }); }
+      for (let i = 0; i < 6; i++) { const u = i / 5; o.part(o.C(cx + s * (10 + u * 17), 5 - u * 12, 3.4, cx + s * (12 + u * 20), 28 - u * 21, 2.6), m); }
+      o.part(o.uni(o.C(cx + s * 7, 10, 4.4, cx + s * 20, -4, 4.4), o.C(cx + s * 20, -4, 4.4, cx + s * 31, -9, 3)), m, { d: 0.08 });
+    }
+    // túnica com pregas, braços juntos em oração, cabeça de cabelo cacheado
+    const saia = o.corta(o.Cil(cx - 18, 8, 36, 44), (x, y) => Math.abs(x + 0.5 - cx) < 8 + Math.max(0, y - 22) * 0.29 + (y < 22 ? 2 : 0));
+    o.part(saia, m, { textura: (x, y) => { const v = Math.sin((x - cx) * 28 / (22 + Math.max(0, y - 22))); return y > 28 ? (v > 0.55 ? -0.3 : v < -0.7 ? 0.14 : 0) : 0; } });
+    o.part(o.Deit(cx - 11, 24, 22, 4), '#dcd8e8');
+    for (const s of [-1, 1]) { o.part(o.C(cx + s * 11, 11, 4.4, cx + s * 9, 21, 4), m, { d: 0.04 }); o.part(o.C(cx + s * 9, 21, 3.6, cx + s * 2, 15, 2.8), m, { d: 0.06 }); }
+    o.part(o.C(cx, 16, 2.8, cx, 9, 1.8), '#e4e0ee');
+    o.part(o.E(cx, 0, 9, 9, 2), '#b0acc4'); for (const [x, y] of [[-8, 5], [8, 5], [-9, 0], [9, 0], [-7, -5], [7, -5], [-3, -8], [3, -8]]) o.part(o.E(cx + x, y, 3.2, 3.2, 2), '#b8b4ca');
+    o.part(o.E(cx, 1, 6.2, 6.8, 2), '#dedaea'); for (const s of [-1, 1]) o.fila(cx + s * 3 - 1, cx + s * 3 + 1, 1, '#66627e'); o.fila(cx - 1, cx + 1, 5, '#7c7894');
+    o.part(o.corta(o.E(cx, -17, 11, 3.6), (x, y) => ((x - cx) / 11) ** 2 + ((y + 17) / 3.6) ** 2 > 0.36), '#ffd23e', { d: 0.2 });                     // auréola
+    musgo(o, 14, H - 20, 12, 2); musgo(o, W - 30, H - 45, 10, 4); musgo(o, 4, H - 2, 6, 8);
+  };
+  D.capela = o => {
+    const { W, H } = o, RH = H - 58, cx = W / 2;
+    // fachada de pedra com rodapé e contrafortes
+    o.part(o.B(1, RH - 6, W - 2, H - RH + 5, { b: 0 }), '#a09db4', { textura: (x, y) => alvenaria(20, 9, 2)(x, y) - (y < RH + 8 ? 0.36 : y < RH + 11 ? 0.14 : 0) });
+    o.part(o.B(-1, H - 8, W + 2, 8, { b: 1.5 }), '#8a879e');
+    for (const x of [-2, 84, W - 96, W - 10]) { o.part(o.B(x, RH + 6, 12, H - RH - 6, { b: 2 }), '#b0adc2'); o.part(o.B(x - 1, RH + 22, 14, 5, { b: 1 }), '#c4c0d2'); }
+    // telhado de ardósia em duas águas: a da esquerda pega a lua
+    for (const [x, n, d] of [[-4, [-0.45, -0.3, 0.84], -0.2], [cx, [0.55, -0.1, 0.8], 0]]) o.part(o.B(x, 0, W / 2 + 4, RH, { b: 0, n }), '#6c64a8', { d, textura: ripas(9, 15, RH) });
+    o.part(o.Deit(-5, RH - 4, W + 10, 7), '#8a84b8'); o.part(o.Deit(-5, -4, W + 10, 7), '#8a84b8', { textura: x => ((x + 60) % 14 < 1 ? -0.4 : 0) });
+    for (const x of [-6, W + 1]) o.part(o.Cil(x, -2, 5, RH + 4), '#8a84b8');
+    // vitrais acesos
+    for (const x of [54, W - 54]) {
+      o.part(arco(o, x - 15, H - 51, 30, 42), '#c4c0d2'); o.part(arco(o, x - 12, H - 48, 24, 36), '#3a2c4c', { d: -0.4 });
+      const cor = ['#ff5a7a', '#ffc83a', '#4ab0ff', '#6ad07a', '#b478ff'];
+      for (let a = -10; a < 10; a++) for (let b = 0; b < 32; b++) { const X = x + a, Y = H - 46 + b; if (b < 10 && Math.hypot(a + 0.5, b - 10) > 10) continue;
+        const d = Math.hypot(a + 0.5, b - 12), chumbo = Math.abs(a + 0.5) < 1 && (d > 6) || Math.abs(d - 6.5) < 0.8 || (b - 20) % 7 === 0 && b > 18; if (chumbo) { o.sobre(X, Y, '#3a2c4c'); continue; }
+        const q = d < 6 ? 1 : (a < 0 ? 0 : 2) + (b > 20 ? 2 : 0) + (b > 27 ? 1 : 0); o.sobre(X, Y, tons(cor[q % 5])[(a + b) % 9 < 2 ? 4 : b < 22 ? 3 : 2]); }
+      o.part(o.B(x - 15, H - 10, 30, 4, { b: 1 }), '#d2cede');
+    }
+    // torre do sino com agulha
+    o.part(o.B(cx - 27, 34, 54, H - 34, { b: 2 }), '#b4b1c6', { textura: (x, y) => alvenaria(18, 9, 6)(x, y) - (y < 42 ? 0.3 : 0) });
+    for (const x of [cx - 29, cx + 22]) o.part(o.B(x, 40, 7, H - 40, { b: 1.5 }), '#c8c4d6', { textura: (a, b) => (b % 14 < 1 ? -0.4 : 0) });
+    const agulha = n => s => o.corta(o.B(s < 0 ? cx - 34 : cx, -8, 34, 46, { b: 0, n }), (x, y) => Math.abs(x + 0.5 - cx) < (y + 9) * 0.72 + 1);
+    o.part(agulha([-0.5, -0.3, 0.8])(-1), '#7a70bc', { d: -0.18, textura: ripas(8, 13, 90) }); o.part(agulha([0.6, 0, 0.78])(1), '#6058a0', { textura: ripas(8, 13, 90) });
+    o.part(o.Deit(cx - 35, 35, 70, 6), '#9a94c8');
+    o.part(o.B(cx - 2, -23, 4, 17, { b: 1 }), '#ffd23e'); o.part(o.B(cx - 7, -18, 14, 4, { b: 1 }), '#ffd23e');
+    o.part(arco(o, cx - 16, 46, 32, 38), '#d2cede'); o.part(arco(o, cx - 13, 49, 26, 35), '#3a2c4c', { d: -0.5 });
+    o.part(o.Cil(cx - 1, 50, 3, 8), '#a8703a'); o.part(o.uni(o.E(cx, 64, 7, 7.5), o.Cil(cx - 8, 64, 16, 8, 0), o.B(cx - 10, 71, 20, 4, { b: 1, r: 1 })), '#f0b030'); o.part(o.E(cx, 77, 2.6, 2.6), '#c07820'); o.p(cx - 4, 62, '#fff6d0'); o.p(cx - 4, 63, '#fff6d0'); o.p(cx - 5, 65, '#fff6d0');
+    o.part(o.B(cx - 18, 83, 36, 5, { b: 1.5 }), '#d2cede');
+    // rosácea
+    o.part(o.E(cx, 109, 16, 16), '#d2cede'); o.part(o.E(cx, 109, 12.6, 12.6), '#3a2c4c', { d: -0.4 });
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; o.part(o.E(cx + Math.cos(a) * 7.8, 109 + Math.sin(a) * 7.8, 2.9, 2.9), ['#ff5a7a', '#4ab0ff'][k % 2], { d: 0.25, linha: false }); } o.part(o.E(cx, 109, 3.6, 3.6), '#ffc83a', { d: 0.3, linha: false });
+    // porta em arco, dobradiças e degraus
+    o.part(arco(o, cx - 20, H - 55, 40, 53), '#d2cede'); o.part(arco(o, cx - 16, H - 51, 32, 49), '#a8623a', { textura: tabuas(8, 4) });
+    o.col(cx, H - 50, H - 4, '#4a2430'); for (const y of [H - 34, H - 14]) for (const s of [-1, 1]) { o.part(o.B(s < 0 ? cx - 16 : cx + 4, y, 12, 3, { b: 1 }), '#6a6480'); }
+    for (const s of [-1, 1]) o.part(o.E(cx + s * 4, H - 24, 2.2, 2.2), '#ffd23e');
+    o.part(o.B(cx - 26, H - 5, 52, 7, { b: 2, n: [0, -0.6, 0.8] }), '#c4c0d2');
+    musgo(o, 4, H - 8, 15, 1); musgo(o, W - 44, H - 8, 18, 5); musgo(o, 12, RH + 1, 14, 3); musgo(o, W - 80, RH + 1, 20, 7); musgo(o, cx + 12, 84, 8, 9);
+  };
+  D.cripta = o => {
+    const { W, H } = o, RH = H - 60, cx = W / 2;
+    o.part(o.B(1, RH - 6, W - 2, H - RH + 5, { b: 0 }), '#8e8ba4', { textura: (x, y) => alvenaria(22, 10, 8)(x, y) - (y < RH + 8 ? 0.4 : y < RH + 11 ? 0.15 : 0) });
+    // laje do telhado em placas, com moldura
+    o.part(o.B(-3, 0, W + 6, RH, { b: 3, n: [0, -0.25, 0.95] }), '#807c9c', { textura: (x, y) => ((x + 300) % 36 < 1 ? -0.5 : (x + 300) % 36 < 2 ? 0.2 : 0) + (Math.abs(y - RH / 2) < 0.6 ? -0.5 : 0) + (rnd(Math.floor((x + 300) / 36), y > RH / 2 ? 1 : 0) - 0.5) * 0.3 - 0.1 });
+    o.part(o.Deit(-6, RH - 5, W + 12, 9), '#b4b1c6'); o.part(o.Deit(-5, -5, W + 10, 8), '#a4a0ba');
+    // colunas e pedestais
+    for (const x of [8, 62, W - 76, W - 22]) { o.part(o.Cil(x, RH + 4, 14, H - RH - 8), '#c0bcd0', { textura: a => (Math.round(a - x) % 4 === 0 ? -0.22 : 0) }); o.part(o.B(x - 3, RH + 2, 20, 7, { b: 1.5 }), '#cecade'); o.part(o.B(x - 3, H - 8, 20, 8, { b: 1.5 }), '#cecade'); }
+    // nichos com caveira
+    for (const x of [43, W - 43]) { o.part(arco(o, x - 11, H - 45, 22, 34), '#aaa6bc'); o.part(arco(o, x - 8, H - 42, 16, 28), '#3a2c4c', { d: -0.45 }); caveira(o, x, H - 25, 6.5); o.part(o.B(x - 12, H - 14, 24, 4, { b: 1 }), '#c8c4d6'); }
+    // frontão triangular com o letreiro
+    const f = (e, y1) => o.corta(o.B(cx - 66 + e, RH - 52 + e, 132 - 2 * e, 52 + y1 - e, { b: 1 }), (x, y) => y > RH - 52 + e + Math.max(0, Math.abs(x + 0.5 - cx) - 14 + e * 0.4) * 0.46);
+    o.part(f(0, 6), '#cecade'); o.part(f(6, 0), '#9a97b0', { textura: gasta(9) });
+    letreiro(o, 'R.I.P.', cx + 2, RH - 27, '#4a4264', 2, '#e8e4f4'); 
+    // porta de ferro com luz verde saindo de dentro, entreaberta
+    o.part(arco(o, cx - 27, H - 55, 54, 53, { b: 2 }), '#c0bcd0'); o.part(arco(o, cx - 21, H - 50, 42, 48), '#4aa07a', { d: -0.15, textura: (x, y) => (y - H + 26) / 40 + (rnd(x >> 1, y >> 1) - 0.5) * 0.2 });
+    for (let x = cx - 18; x < cx + 20; x += 8) { const t = Math.sqrt(Math.max(0, 441 - (x + 1 - cx) ** 2)); o.part(o.Cil(x, H - 29 - t, 3, 27 + t), '#6a6688'); }
+    for (const y of [H - 32, H - 12]) o.part(o.Deit(cx - 20, y, 40, 4), '#7c789a'); o.part(o.B(cx - 5, H - 26, 10, 9, { b: 1.5, r: 1 }), '#f0b030'); o.p(cx, H - 22, '#4a2430'); o.p(cx, H - 21, '#4a2430');   // cadeado
+    // tochas
+    for (const x of [cx - 38, cx + 37]) { o.part(o.C(x, H - 20, 2.2, x, H - 33, 2.8), '#8a5a3a'); o.part(o.E(x, H - 39, 4.6, 7, 1.8), '#ff7a24', { d: 0.2 }); o.part(o.E(x, H - 37, 2.6, 4), '#ffe04a', { d: 0.35, linha: false }); }
+    o.part(o.B(cx - 32, H - 4, 64, 6, { b: 2, n: [0, -0.6, 0.8] }), '#cecade');
+    musgo(o, 40, RH + 2, 18, 2); musgo(o, W - 62, RH + 2, 14, 6); musgo(o, 80, 2, 12, 4); musgo(o, W - 100, H - 2, 14, 9);
+  };
+
+  // ================= Fazenda
+  D.celeiro = o => {
+    const { W, H } = o, RH = H - 66, cx = W / 2, V1 = '#d8402e', BR = '#fff0dc', meio = Math.round(RH * 0.46);
+    // fachada de tábuas com cantoneiras brancas e baldrame de pedra
+    o.part(o.B(2, RH - 6, W - 4, H - RH + 5, { b: 0 }), V1, { textura: (x, y) => tabuas(9, 6)(x, y) - (y < RH + 8 ? 0.4 : y < RH + 11 ? 0.16 : 0) });
+    o.part(o.B(0, H - 7, W, 7, { b: 1.5 }), '#a8a2a8', { textura: alvenaria(14, 9, 3) });
+    for (const x of [1, W - 8]) o.part(o.B(x, RH, 7, H - RH, { b: 1.5 }), BR);
+    // telhado de chapa com quebra no meio: a parte de cima mais deitada, a de baixo mais em pé
+    const chapa = (x, y) => { const u = (x + 120) % 10; return (u < 2 ? 0.26 : u < 3 ? -0.3 : 0) + (rnd(Math.floor((x + 120) / 10), Math.floor(y / 31)) - 0.5) * 0.2 + (y % 31 < 1 ? -0.3 : 0); };
+    o.part(o.B(-4, 0, W + 8, meio, { b: 0, n: [0, -0.35, 0.93] }), '#de4632', { d: -0.2, textura: chapa });
+    o.part(o.B(-6, meio, W + 12, RH - meio, { b: 0, n: [0, 0.2, 0.9] }), '#c43a2e', { d: -0.04, textura: (x, y) => chapa(x, y) - (y < meio + 4 ? 0.24 : 0) });
+    o.part(o.Deit(-7, meio - 3, W + 14, 6), BR); o.part(o.Deit(-8, RH - 4, W + 16, 7), BR); o.part(o.Deit(-6, -5, W + 12, 8), BR);
+    for (const x of [-8, W + 2]) o.part(o.B(x, -2, 6, RH + 3, { b: 1.5 }), BR);
+    // claraboia, remendo de chapa nova e ferradura
+    o.part(o.B(40, 12, 40, 28, { b: 2 }), BR); o.part(o.B(44, 16, 32, 20, { b: 1 }), '#58b0e8', { textura: (x, y) => ((x + y) % 24 < 7 ? 0.35 : 0) }); o.col(60, 16, 35, '#fff0dc'); o.fila(44, 75, 26, '#fff0dc');
+    o.part(o.B(W - 66, meio + 18, 30, 24, { b: 1 }), '#a8b0c0', { textura: chapa }); for (const [a, b] of [[-63, 21], [-40, 21], [-63, 38], [-40, 38]]) o.p(W + a, meio + b, '#4a4a60');
+    // cúpula de ventilação com galo do vento
+    o.part(o.B(cx - 17, -3, 34, 30, { b: 1.5 }), BR); o.part(o.B(cx - 12, 4, 24, 18, { b: 1 }), '#8a3a34', { d: -0.2, textura: (x, y) => (y % 5 < 1 ? 0.5 : y % 5 < 2 ? -0.3 : 0) });
+    o.part(o.corta(o.B(cx - 23, -16, 46, 17, { b: 0, n: [-0.2, -0.3, 0.9] }), (x, y) => Math.abs(x + 0.5 - cx) < (y + 17) * 1.4 + 2), '#c43a2e', { textura: chapa }); o.part(o.Deit(cx - 24, -2, 48, 5), BR);
+    // hayloft: alçapão do palheiro com feno saindo, no telhado de baixo
+    const pw = 52, py = RH - 40;
+    o.part(o.corta(o.B(cx - pw / 2 - 5, py - 20, pw + 10, 64, { b: 1.5 }), (x, y) => y > py - 20 + Math.max(0, Math.abs(x + 0.5 - cx) - 5) * 0.72), BR);
+    o.part(o.corta(o.B(cx - pw / 2, py - 14, pw, 56, { b: 0 }), (x, y) => y > py - 13 + Math.max(0, Math.abs(x + 0.5 - cx) - 4) * 0.72), V1, { textura: tabuas(8, 2) });
+    o.part(o.B(cx - 16, py + 4, 32, 30, { b: 1.5 }), BR); o.part(o.B(cx - 13, py + 7, 26, 26, { b: 0 }), '#4a2028', { d: -0.5 });
+    o.part(o.corta(o.B(cx - 13, py + 7, 26, 26, { b: 0 }), (x, y) => y > py + 20 + Math.sin(x * 0.55) * 2.4 + Math.abs(x - cx) * 0.25), '#f0c040', { textura: fio(41) });
+    for (let i = 0; i < 9; i++) { const x = cx - 13 + i * 3, n = 2 + rnd(i, 3) * 7; for (let v = 0; v < n; v++) o.p(x + (v % 3 === 2 ? 1 : 0), py + 33 + v, v % 2 ? '#ffe28a' : '#dca82e'); }
+    o.part(o.Cil(cx - 2, py - 15, 4, 12), '#7a4a34'); o.part(o.E(cx, py - 1, 3.6, 3.6), '#8a92a8');                                                  // roldana
+    // portão duplo com X
+    const dw = 74, dy = H - 56, x0 = cx - dw / 2;
+    o.part(o.B(x0 - 5, dy - 5, dw + 10, H - dy + 3, { b: 1.5 }), BR);
+    for (const x of [x0, cx]) {
+      const w = dw / 2, y1 = H - 3; o.part(o.B(x, dy, w, y1 - dy, { b: 1 }), '#b8342a', { textura: tabuas(7, x) });
+      o.part(o.C(x + 4, dy + 4, 2.2, x + w - 5, y1 - 5, 2.2), BR); o.part(o.C(x + w - 5, dy + 4, 2.2, x + 4, y1 - 5, 2.2), BR);
+      for (const [a, b, c, d] of [[x, dy, w, 4], [x, y1 - 5, w, 4], [x, dy, 4, y1 - dy], [x + w - 4, dy, 4, y1 - dy]]) o.part(o.B(a, b, c, d, { b: 1 }), BR);
+    }
+    for (const s of [-1, 1]) o.part(o.B(cx + s * 7 - 1, H - 34, 3, 9, { b: 1 }), '#5a5468');
+    for (const x of [18, W - 46]) janela(o, x, H - 46, 28, 22, null);
+    for (const x of [18, W - 46]) for (const [a, b, w, h] of [[-4, -4, 36, 4], [-4, 22, 36, 4], [-4, -4, 4, 30], [28, -4, 4, 30]]) o.part(o.B(x + a, H - 46 + b, w, h, { b: 1 }), BR);
+    lampiao(o, cx - 48, H - 40); lampiao(o, cx + 47, H - 40);
+    for (let i = 0; i < 26; i++) { const x = x0 + 6 + rnd(i, 5) * 60, y = H - 3 + rnd(i, 9) * 4; o.p(x, y, '#ffe28a'); o.p(x + 1, y, '#dca82e'); o.p(x + 2, y - 1, '#ffd86a'); }
+  };
+  D.fardos = o => {
+    const { W, H } = o, n = W / 48;
+    const rolo = (x, y, r, s) => {                            // rolo de feno de frente, com a espiral
+      o.part(o.uni(o.E(x, y - 7, r, r, 2), o.E(x, y - 3, r, r, 2)), '#c8922a', { d: -0.1, textura: fio(s) });
+      o.part(o.E(x, y, r, r, 2), '#e8b63c', { textura: (a, b) => { const d = Math.hypot(a - x, b - y), g = Math.atan2(b - y, a - x) / (Math.PI * 2), v = (d / 4.6 + g + 9) % 1; return d > r - 2 ? 0.12 : (v < 0.24 ? -0.4 : v < 0.5 ? 0.18 : 0) + (rnd(a, b) - 0.5) * 0.3; } });
+      for (let i = 0; i < 12; i++) { const a = rnd(i, s) * 6.28; o.p(x + Math.cos(a) * r, y + Math.sin(a) * r, '#ffe28a'); }
+    };
+    for (let i = 0; i < n; i++) fardo(o, i * 48 + 1, 5, 46, 58, 11 + i);
+    fardo(o, W / 2 - 25 + (n > 2 ? 18 : 0), -13, 50, 32, 21);
+    if (n > 2) { fardo(o, 1, 50, 46, 45, 31); fardo(o, 49, 50, 46, 45, 34); rolo(W - 24, 72, 23, 5); }
+    else { fardo(o, W - 47, 50, 46, 45, 31); rolo(24, 72, 23, 5); }
+    // forcado encostado e chapéu esquecido no fardo
+    const fx = n > 2 ? 52 : W - 8; o.part(o.C(fx, 92, 1.7, fx - 7, 34, 1.7), '#c07a40'); o.part(o.C(fx - 13, 34, 1.2, fx - 2, 33, 1.2), '#a8b0c4'); for (const d of [-13, -7.5, -2]) o.part(o.C(fx + d, 33, 1.2, fx + d - 1.5, 20, 0.8), '#a8b0c4');
+    const hx = n > 2 ? 22 : W - 32, hy = 53; o.part(o.E(hx, hy, 13, 4.4), '#f4d078', { textura: (x, y) => ((x + y) % 3 === 0 ? -0.2 : 0) }); o.part(o.corta(o.E(hx, hy - 2, 7.4, 8), (x, y) => y < hy), '#f4d078', { textura: (x, y) => ((x + y) % 3 === 0 ? -0.2 : 0) }); o.part(o.Deit(hx - 7, hy - 4, 15, 3.4), '#e0483a');
+  };
+
   // sombra no chão (px do mundo): elipses [x, y, rx, ry]; os objetos altos ganham a sombra projetada do cenario.js
   const SOMBRA = {
     barris: (W, H) => Array.from({ length: W / 16 }, (_, i) => [i * 16 + 10, 14, 8, 2.8]), cacto: () => [[10, 15, 7, 2.2]], feno: (W, H) => [[W / 2 + 2, H - 1, W / 2 + 1, 2.6]],
     poco: () => [[18, 28, 15, 5]], carroca: (W, H) => [[W / 2 + 2, H - 2, W / 2, 4]], guardasol: () => [[20, 20, 13, 12], [24, 31, 4, 1.5]], coqueiro: () => [[13, 15, 11, 3.6]], castelo: () => [[10, 15, 10, 2.6]], barco: (W, H) => [[W / 2, H - 2, W / 2, 4]],
+    lapide: () => [[10, 15.5, 8.5, 2.2]], tumulo: (W, H) => [[W / 2 + 2, H - 0.5, W / 2 + 1, 2.4]], arvore: () => [[10, 15.5, 8, 2.6]], abobora: () => [[10, 15, 8, 2.4]], anjo: (W, H) => [[W / 2 + 2, H - 1, W / 2 + 1, 3]], fardos: (W, H) => [[W / 2 + 2, H - 1, W / 2 + 1, 3]],
   };
-  const VARIA = { casa: 3, cacto: 2, guardasol: 4 };           // quantos desenhos diferentes o índice do objeto escolhe
+  const VARIA = { casa: 3, cacto: 2, guardasol: 4, lapide: 6, tumulo: 2, arvore: 2, abobora: 2 };           // quantos desenhos diferentes o índice do objeto escolhe
   const tem = kind => !!D[kind];
   // grade pura; W, H em pixels do mundo
   function desenha(kind, W, H, idx = 0) { const o = quadro(W * SUB, H * SUB); D[kind](o, idx % (VARIA[kind] || 1)); return o.fim(); }

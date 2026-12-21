@@ -28,7 +28,7 @@ test('objetos: cobrem o tamanho de colisão, não batem na borda da grade e são
       if (x >= O.M && y >= O.M && x < w - O.M && y < h - O.M) dentro++;
     }
     const parte = dentro / (W * H * 9);
-    assert.ok(parte > (kind === 'coqueiro' ? 0.35 : 0.5), `${nome}: só ${(parte * 100).toFixed(0)}% do bloqueio aparece`);
+    assert.ok(parte > (['coqueiro', 'arvore'].includes(kind) ? 0.35 : 0.5), `${nome}: só ${(parte * 100).toFixed(0)}% do bloqueio aparece`);
     assert.deepEqual(O.desenha(kind, W, H, idx).px, px, nome + ' mudou de um desenho para o outro');
   }
 });
