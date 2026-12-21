@@ -364,6 +364,7 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `arsenal.test.js` | Entregas de caixas, coleta e troca de armas, munição, ricochete |
 | `combate.test.js` | Nascimento longe do agressor e de granadas; direção do dano; spawn cooperativo na horda (perto de companheiros vivos e longe dos zumbis; o segundo jogador nasce junto do primeiro) |
 | `emotes.test.js` | Lista e limites dos emotes, intervalo por jogador, coro, coro da Faísca no treino |
+| `expansao.test.js` | Sala de espera (administrador, troca de líder, só ele muda as opções), queda no duelo pausa e restaura sem reiniciar, voto mantido ao reconectar, precisão (um acerto por disparo; a besta atravessa 3 alvos), horda cooperativa (sem treino nem fogo amigo, derrota, votação, 10 ondas, retorno de aliado, corredores, chefes e vitória) e carga local com 16 jogadores |
 | `faca.test.js` | Alcance, arco, recarga, abate e esquiva da faca |
 | `armas.test.js` | Chicote, espada longa e motosserra (alcance, arco, usos, quebra, segurar F); lâmina cai ao morrer e outro pega; lança-granadas (também encostado na parede), lança-chamas e chinelo; `itemOf` e `bl/bu` no estado |
 | `lobby.test.js` | Salas independentes, treino, fechamento, retomada; limite de 4 salas criadas por IP (fechar uma libera; entrar em sala existente não conta) |
