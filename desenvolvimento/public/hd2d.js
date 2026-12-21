@@ -126,6 +126,13 @@
     return { w: W2, h: H2, data };
   }
 
+  // Rampa de 5 tons dos personagens v3: sombra puxada para o roxo, luz para o amarelo claro. Cada tom é cor*a + k,
+  // para as folhas PNG poderem guardar o marcador no lugar da cor. l, h = força da luz e do brilho.
+  const lin = (c, a, k, f = 1) => hex2rgb(c).map((v, i) => Math.max(0, Math.min(255, Math.round(v * a + k[i] * f))));
+  const tons = (c, { l = 0.25, h = 0.55 } = {}) => [
+    lin(c, 0.25, [58, 16, 84], 0.3), lin(c, 0.54, [104, 24, 92], 0.18), hex2rgb(c),
+    lin(c, 1 - l, [255, 240, 196], l), lin(c, 1 - h, [255, 252, 232], h)];
+
   // Sombra projetada: oval translúcida em subpixels (1/3 do pixel do mundo), que encolhe e clareia
   // com a altura (pulo, granada no ar, caixa caindo). (x, y) = centro no chão; rx = raio horizontal.
   function shadow(ctx, x, y, rx, alt = 0) {
@@ -145,7 +152,7 @@
     ctx.fillStyle = prev;
   }
 
-  const api = { LIGHT, SHADE, LINE, hex2rgb, mix, mul, ramp, grid, finish, shadow };
+  const api = { lin, tons, LIGHT, SHADE, LINE, hex2rgb, mix, mul, ramp, grid, finish, shadow };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.HD2D = api;
 })();

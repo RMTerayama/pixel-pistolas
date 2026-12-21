@@ -51,7 +51,7 @@ test('manifesto: grade, quadros, ombro, marcadores e opções coerentes', () => 
   for (const canal of ['roupa', 'pele', 'cabelo']) assert.ok(manifesto.marcadores.some(m => m.canal === canal), 'marcador de ' + canal);
   for (const [arq, info] of Object.entries(manifesto.opcoes || {})) {
     assert.ok(S.arquivos().includes(arq), 'opção para arquivo inexistente: ' + arq);
-    for (const k of Object.keys(info)) assert.ok(['luz', 'olhar', 'escondeOrelha'].includes(k), 'opção desconhecida ' + k);
+    for (const k of Object.keys(info)) assert.ok(['luz', 'olhar', 'escondeOrelha', 'prendeCabelo'].includes(k), 'opção desconhecida ' + k);
   }
 });
 

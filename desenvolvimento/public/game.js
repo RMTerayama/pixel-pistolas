@@ -777,7 +777,7 @@ function drawPlayer(p, t) {
   }
   // Braço: manga na cor da roupa e mão no tom de pele do personagem (skins.js, em subpixels com luz)
   const hand = window.SKINS && SKINS.tone ? SKINS.tone(p) : '#d5a47d';
-  if (window.SKINS && SKINS.arm) SKINS.arm(ctx, teamColor(p) || p.c || '#888888', hand, flip);
+  if (window.SKINS && SKINS.arm) SKINS.arm(ctx, teamColor(p) || p.c || '#888888', hand, flip, p);
   else {
     ctx.fillStyle = '#352c31'; ctx.fillRect(-1, -2, 7, 4);
     ctx.fillStyle = shade(p.c || '#888888', 0.8); ctx.fillRect(0, -1, 3, 2);

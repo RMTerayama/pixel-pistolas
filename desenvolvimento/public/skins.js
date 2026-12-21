@@ -112,9 +112,10 @@
     if (!manifesto || !Array.isArray(manifesto.grade) || manifesto.grade[0] !== GW || manifesto.grade[1] !== GH) throw Error('personagens.json inválido');
     const marcas = new Map();
     for (const m of manifesto.marcadores || []) { const c = HD.hex2rgb(m.cor); marcas.set((c[0] << 16) | (c[1] << 8) | c[2], m); }
-    ARTE = { ombro: manifesto.ombro || [], opcoes: manifesto.opcoes || {}, folhas, marcas };
+    ARTE = { ombro: manifesto.ombro || [], opcoes: manifesto.opcoes || {}, risco: new Set(manifesto.risco || []), folhas, marcas };
     limparCache();
   }
+  const RISCO = [47, 17, 60];
   const VIZ = [[0, -1], [-1, 0], [1, 0], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, -2], [-2, 0], [2, 0], [0, 2]];
   const troca = (m, cor) => [0, 1, 2].map(i => Math.max(0, Math.min(255, Math.round(cor[i] * m.a[i] + m.k[i]))));
 
@@ -127,6 +128,14 @@
     const meta = cat => ARTE.opcoes[arquivoDe(cat, op(cat))] || {};
     const semOrelha = meta('cabelo').escondeOrelha || meta('chapeu').escondeOrelha;
     const ordem = BRACO_NA_FRENTE.includes(pose.k) ? ORDEM.filter(c => c !== 'manga' && c !== 'mao').concat(['manga', 'mao']) : ORDEM;
+    // chapéu fechado: em cada coluna, a primeira linha do chapéu; o cabelo da frente não passa dela
+    const topo = new Array(GW).fill(-1);
+    if (meta('chapeu').prendeCabelo) {
+      const img = ARTE.folhas.get(arquivoDe('chapeu', op('chapeu')));
+      if (img) for (let x = 0; x < GW; x++) for (let y = 0; y < GH && topo[x] < 0; y++) if (img.data[(y * img.width + q * GW + x) * 4 + 3] >= 128) topo[x] = y;
+      for (let x = GW - 2; x >= 0; x--) if (topo[x] < 0) topo[x] = topo[x + 1];
+      for (let x = 1; x < GW; x++) if (topo[x] < 0) topo[x] = topo[x - 1];
+    }
     const regioes = new Map();
     let proxima = 100;                    // as regiões do grid (layer) ficam abaixo de 100
     for (const nome of ordem) {
@@ -142,12 +151,21 @@
       const dy = nome === 'olhos' || info.olhar ? look : 0;   // olhar para cima/baixo move olhos (e óculos)
       const d = img.data, W = img.width, x0 = q * GW, y0 = row * GH;
       if (x0 + GW > W || y0 + GH > img.height) continue;
+      // risco de contato: arte já sombreada escurece a borda do que está embaixo, para a parte da frente se destacar
+      if (!luz && ARTE.risco.has(nome)) {
+        const tem = (x, y) => x >= 0 && y >= 0 && x < GW && y < GH && d[((y0 + y) * W + x0 + x) * 4 + 3] >= 128;
+        for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+          const i = y * GW + x;
+          if (!g.px[i] || tem(x, y) || !(tem(x + 1, y) || tem(x - 1, y) || tem(x, y + 1) || tem(x, y - 1))) continue;
+          g.px[i] = HD.mix(HD.mul(g.px[i], 0.38), RISCO, 0.3).map(Math.round); g.det[i] = 1;
+        }
+      }
       for (let y = 0; y < GH; y++) {
         const ty = y + dy;
         if (ty < 0 || ty >= GH) continue;
         for (let x = 0; x < GW; x++) {
           const o = ((y0 + y) * W + x0 + x) * 4, a = d[o + 3];
-          if (a < 128) continue;
+          if (a < 128 || (nome === 'cabelo' && y < topo[x])) continue;
           const raw = (d[o] << 16) | (d[o + 1] << 8) | d[o + 2], m = ARTE.marcas.get(raw);
           const cor = m && cores[m.canal] ? troca(m, cores[m.canal]) : [d[o], d[o + 1], d[o + 2]];
           const key = nome + ':' + raw;
@@ -539,19 +557,56 @@
   }
 
   // Braço da frente (o da arma), no referencial já girado para a mira: x para a frente, ombro em (0, 0).
-  // Em subpixels (1/3 do pixel do mundo), com contorno, manga na cor da roupa e mão no tom da pele.
-  // flipped = o contexto foi espelhado no eixo y (personagem olhando para a esquerda): a luz troca de lado.
-  function drawArm(ctx, color, skinTone, flipped) {
-    const u = 1 / SUB, top = flipped ? 3 * u : -4 * u, bot = flipped ? -4 * u : 3 * u;
-    const c = HD.hex2rgb(color), s = HD.hex2rgb(skinTone), css = a => `rgb(${a[0]},${a[1]},${a[2]})`;
-    ctx.fillStyle = LINE; ctx.fillRect(-u, -5 * u, 18 * u, 10 * u); ctx.fillRect(17 * u, -4 * u, u, 8 * u);
-    ctx.fillStyle = css(c); ctx.fillRect(0, -4 * u, 9 * u, 8 * u);
-    ctx.fillStyle = css(HD.mix(c, HD.LIGHT, 0.3)); ctx.fillRect(0, top, 9 * u, u);
-    ctx.fillStyle = css(HD.mix(HD.mul(c, 0.72), HD.SHADE, 0.25)); ctx.fillRect(0, bot, 9 * u, u);
-    ctx.fillStyle = css(s); ctx.fillRect(9 * u, -4 * u, 8 * u, 8 * u);
-    ctx.fillStyle = css(HD.mix(s, HD.LIGHT, 0.3)); ctx.fillRect(9 * u, top, 8 * u, u);
-    ctx.fillStyle = css(HD.mix(HD.mul(s, 0.74), HD.SHADE, 0.25)); ctx.fillRect(9 * u, bot, 8 * u, u);
-    ctx.fillStyle = LINE; ctx.fillRect(16 * u, top, u, u); ctx.fillRect(16 * u, bot, u, u);   // dedos arredondados
+  // Mesmo estilo das folhas: volume em 5 tons, contorno escuro. A luz vem sempre de cima e da esquerda da tela:
+  // o desenho é refeito para 16 direções de mira (e fica em cache). p = jogador (a roupa decide a manga).
+  const BW2 = 25, BH2 = 13, BX = 6, BY = 6, bracos = new Map();   // tela do braço e posição do ombro nela, em subpixels
+  function desenhaBraco(cor, pele, manga, lx, ly) {
+    const g = new Array(BW2 * BH2).fill(null), id = new Uint8Array(BW2 * BH2);
+    const parte = (n, tons, x0, r0, x1, r1, dobra, faixa) => {     // dobra = x do vinco no tecido; faixa = tons da fita no braço
+      const novos = [];
+      for (let j = 0; j < BH2; j++) for (let i = 0; i < BW2; i++) {
+        const x = i - BX, y = j - BY, t = Math.max(0, Math.min(1, (x - x0) / (x1 - x0 || 1))), r = r0 + (r1 - r0) * t;
+        const ex = (x - x0 - (x1 - x0) * t) / r, ey = y / r, m = Math.hypot(ex, ey);
+        if (m > 1) continue;
+        const v = ex * lx + ey * ly + Math.sqrt(1 - m * m) * 0.55 - (x === dobra && y > -2 ? 0.4 : x === dobra + 1 && y > -3 ? -0.2 : 0);
+        novos.push([j * BW2 + i, (faixa && x > 1 && x < 5 ? faixa : tons)[v > 0.9 ? 4 : v > 0.66 ? 3 : v > 0.26 ? 2 : v > -0.12 ? 1 : 0]]);
+      }
+      const meu = new Set(novos.map(a => a[0]));
+      for (const [k] of novos) for (const v of [k - 1, k + 1, k - BW2, k + BW2]) if (g[v] && !meu.has(v) && id[v] !== n) { g[v] = HD.mix(HD.mul(g[v], 0.38), RISCO, 0.3); id[v] = n; }
+      for (const [k, c] of novos) { g[k] = c; id[k] = n; }
+    };
+    const r = HD.tons(cor), s = HD.tons(pele);
+    if (manga === 'longa') parte(2, r, 0, 4.9, 11, 3.2, 6);
+    else if (manga === 'regata') parte(2, s, 0, 4.4, 12, 2.7, undefined, r);
+    else { parte(1, s, 6, 3, 12, 2.7); parte(2, r, 0, 4.9, 4.4, 4.3, 3); }
+    parte(4, s, 14.4, 3.6, 14.6, 3.6);
+    const c = document.createElement('canvas'); c.width = BW2; c.height = BH2;
+    const x = c.getContext('2d');
+    g.forEach((v, k) => {
+      const i = k % BW2, j = (k / BW2) | 0;
+      if (v) x.fillStyle = `rgb(${v.map(Math.round).join(',')})`;
+      else if ((i && g[k - 1]) || (i < BW2 - 1 && g[k + 1]) || g[k - BW2] || g[k + BW2]) x.fillStyle = LINE;
+      else return;
+      x.fillRect(i, j, 1, 1);
+    });
+    return c;
+  }
+  function drawArm(ctx, color, skinTone, flipped, p) {
+    const roupa = p ? norm(p.sk, p.id)[4] : 0;
+    // de regata o braço fica de fora, com uma faixa da cor; com cor de time, a manga continua inteira para a cor aparecer
+    const manga = [2, 4, 5].includes(roupa) ? 'longa' : roupa === 1 && color === p.c ? 'regata' : 'curta';
+    // luz da tela no referencial do braço
+    let ang = flipped ? 2.1 : -2.1;
+    if (ctx.getTransform) { const m = ctx.getTransform(), u = -0.42 * m.a - 0.72 * m.b, v = -0.42 * m.c - 0.72 * m.d; ang = Math.atan2(v, u); }
+    const dir = ((Math.round(ang / (Math.PI / 8)) % 16) + 16) % 16, key = `${color}|${skinTone}|${manga}|${dir}`;
+    let img = bracos.get(key);
+    if (!img) {
+      if (bracos.size > 800) bracos.clear();
+      bracos.set(key, img = desenhaBraco(color, skinTone, manga, Math.cos(dir * Math.PI / 8) * 0.834, Math.sin(dir * Math.PI / 8) * 0.834));
+    }
+    const prev = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, -(BX + 0.5) / SUB, -(BY + 0.5) / SUB, BW2 / SUB, BH2 / SUB);
+    ctx.imageSmoothingEnabled = prev;
   }
 
   // ---------- editor na tela de entrada ----------
@@ -637,11 +692,10 @@
       HD.shadow(g, x, y + 6.5, 5.5, jz);
       const o = { moving, t, jz, rising, flip, flash: 0, emote: phase === 4 && local > 0.3 ? 0 : undefined };
       draw(g, { sk: mySkin, c: myColor }, x, y - jz, o);
-      if (!(o.emote === 0)) {                             // braço da frente com a pistola
+      if (!(o.emote === 0)) {                             // braço da frente solto, sem arma, para ver a roupa e os pés
         g.save(); g.translate(x, y - jz); if (flip) g.scale(-1, 1);
-        drawArm(g, myColor, SKIN_TONES[mySkin[0]], false);
-        g.fillStyle = '#181922'; g.fillRect(4, -1, 6, 4 / 3); g.fillRect(4 + 1 / 3, 0, 1 + 1 / 3, 2);
-        g.fillStyle = '#6a6a78'; g.fillRect(4 + 1 / 3, -2 / 3, 5, 1 / 3);
+        g.rotate(jz ? 0.3 : moving ? 0.75 + Math.sin(t * 12.5) * 0.4 : 0.8);
+        drawArm(g, myColor, SKIN_TONES[mySkin[0]], false, { sk: mySkin, c: myColor });
         g.restore();
       }
       requestAnimationFrame(anim);

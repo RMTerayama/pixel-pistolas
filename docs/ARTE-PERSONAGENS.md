@@ -5,16 +5,18 @@ Os bonecos dos jogadores são montados no jogo a partir de folhas PNG em
 é um arquivo. Para trocar o desenho de uma peça, basta trocar o PNG dela. Os zumbis e o braço da arma (que gira com a
 mira) continuam desenhados por código em `skins.js`.
 
-A arte atual (estilo v2, a partir dos mockups "modern indie") é desenhada por código em `ferramentas/personagem-v2.js`
-e convertida em PNG por `ferramentas/exportar-personagens.js`. Ela tem rosto de frente, ombros com mangas, o braço de
-trás ao lado do corpo, pernas mais compridas, tênis com sola grossa e sombra chapada em dois tons. É o ponto de
-partida: troque peça por peça.
+A arte atual (estilo v3, no espírito dos fliperamas dos anos 90) é desenhada por código em
+`ferramentas/personagem-v3.js` e convertida em PNG por `ferramentas/exportar-personagens.js`. Cada parte do corpo é uma
+forma com volume (elipse, cápsula), iluminada de cima e da esquerda e pintada em **5 tons** (`HD2D.tons`: sombra puxada
+para o roxo, luz para o amarelo claro), com dobras de tecido, mechas e um risco escuro onde uma parte encosta na outra.
+A arte já sai sombreada, por isso todas as folhas têm `"luz": false`. É o ponto de partida: troque peça por peça.
 
 ## O que não muda
 
 - A grade de cada quadro é **33 × 54** (3 subpixels por pixel do mundo = 11 × 18 do mundo). A hitbox não depende da arte.
 - O boneco olha para a **direita**. O jogo espelha sozinho para a esquerda.
-- A luz, o contorno colorido e o antisserrilhado continuam vindo do `hd2d.js` (`finish`), por cima da arte.
+- O contorno colorido e o antisserrilhado vêm do `hd2d.js` (`finish`), por cima da arte. A luz automática também, mas só
+  nas folhas sem `"luz": false` (nenhuma das atuais).
 - Não é preciso mexer em código para trocar uma folha que já existe. Opção nova no editor exige código (`OPTIONS` em
   `skins.js`) e respeita o limite de 32 opções por eixo.
 
@@ -76,10 +78,13 @@ desenha precisa só dos nove acima. Qualquer outra cor é usada como está.
 - `quadros`: os 17 nomes, na ordem das colunas.
 - `ombro`: posição `[x, y]` da faixa do time em cada quadro.
 - `marcadores`: `{cor, canal, a, k}`. `canal` é `roupa`, `pele`, `cabelo` ou `fixo` (cor fixa trocada por `k`).
+- `risco`: camadas que, em arte já sombreada, escurecem a borda do que está embaixo delas (o risco de contato entre
+  braço e tronco, chapéu e cabelo...). É feito na montagem, porque cada folha não sabe o que haverá embaixo.
 - `opcoes`: ajustes por arquivo:
   - `"luz": false`: arte já sombreada, tudo vira detalhe (só ganha contorno);
   - `"olhar": true`: a peça acompanha o olhar (óculos, tapa-olho);
-  - `"escondeOrelha": true`: o cabelo ou chapéu cobre a orelha.
+  - `"escondeOrelha": true`: o cabelo ou chapéu cobre a orelha;
+  - `"prendeCabelo": true`: chapéu fechado, o cabelo da frente não aparece por cima dele (a coroa deixa passar).
 
 ## Ferramentas (rode em `desenvolvimento/`)
 
@@ -104,8 +109,8 @@ desenha precisa só dos nove acima. Qualquer outra cor é usada como está.
 4. **Conferir:** `node ferramentas/ver-personagens.js ver.png [--folha roupa/5] [--linhas 6] [--escala 4]`
    Gera uma prancha com bonecos sorteados em todas as poses, já com luz e contorno; a última linha tem a faixa do
    time. Depois confira no jogo (`node salas.js testar` na raiz).
-5. `node ferramentas/exportar-personagens.js [--forcar] [--gerador personagem-procedural] [--saida pasta]` recria as
-   folhas a partir do desenho por código (`personagem-v2.js`; com `--gerador personagem-procedural`, o desenho antigo).
+5. `node ferramentas/exportar-personagens.js [--forcar] [--gerador personagem-v2] [--saida pasta]` recria as
+   folhas a partir do desenho por código (`personagem-v3.js`; com `--gerador personagem-v2` ou `personagem-procedural`, os estilos antigos).
    Sem `--forcar` não sobrescreve nada: serve para recuperar uma folha apagada. `--saida` grava noutra pasta, para
    comparar. Atenção: com `--forcar` na pasta do jogo, folhas redesenhadas à mão ou por IA são substituídas.
 

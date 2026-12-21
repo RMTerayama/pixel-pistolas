@@ -1,6 +1,6 @@
-// Gera as folhas PNG dos personagens a partir do desenho por código (padrão: personagem-v2.js, o estilo atual;
-// --gerador personagem-procedural refaz o desenho antigo).
-// Uso (em desenvolvimento/):  node ferramentas/exportar-personagens.js [--forcar] [--gerador personagem-procedural] [--saida pasta]
+// Gera as folhas PNG dos personagens a partir do desenho por código (padrão: personagem-v3.js, o estilo atual;
+// --gerador personagem-v2 ou personagem-procedural refaz os desenhos antigos).
+// Uso (em desenvolvimento/):  node ferramentas/exportar-personagens.js [--forcar] [--gerador personagem-v2] [--saida pasta]
 // Sem --forcar, não sobrescreve folhas que já existem (para não apagar arte nova por engano).
 // --gerador: outro desenho por código com a mesma interface (buildSlots); --saida: grava noutra pasta (para comparar).
 //
@@ -14,7 +14,8 @@ const PNG = require('../png');
 const HD = require('../public/hd2d');
 const SK = require('../public/skins');
 const arg = nome => { const i = process.argv.indexOf(nome); return i < 0 ? null : process.argv[i + 1]; };
-const PROC = require('./' + path.basename(arg('--gerador') || 'personagem-v2'));
+const PROC = require('./' + path.basename(arg('--gerador') || 'personagem-v3'));
+const SOMBREADA = !!PROC.CONTATO;                  // o gerador já pinta luz e sombra (v3)
 
 const OUT = arg('--saida') ? path.resolve(arg('--saida')) : path.join(__dirname, '..', 'public', 'arte', 'personagens');
 const FORCAR = process.argv.includes('--forcar');
@@ -40,7 +41,7 @@ const ALT = {
   cabelo: ['#c8a050', '#3c3c64', '#dedede', '#1d1a1c'],
 };
 
-const render = (sk, cores, q) => PROC.buildSlots(sk, cores, { k: q[0], f: q[1], look: 0 });
+const render = (sk, cores, q, camadas) => PROC.buildSlots(sk, cores, { k: q[0], f: q[1], look: 0, camadas });
 const aplica = (p, cor) => cor.map((v, i) => Math.max(0, Math.min(255, Math.round(v * p.a[i] + p.k[i]))));
 
 // papel de um pixel: literal (não muda com nenhum canal) ou canal + fórmula saída = cor*a + k (por componente)
@@ -94,10 +95,10 @@ function folha(camadas, sk) {
   const w = GW * QUADROS.length, h = GH * camadas.length, cel = new Array(w * h).fill(null);
   const ombro = [];
   QUADROS.forEach((q, col) => {
-    const g0 = render(sk, BASE, q);
+    const g0 = render(sk, BASE, q, camadas);
     ombro.push(g0.ombro);
     const alt = {};
-    for (const canal of Object.keys(BASE)) alt[canal] = ALT[canal].map(c => render(sk, { ...BASE, [canal]: c }, q));
+    for (const canal of Object.keys(BASE)) alt[canal] = ALT[canal].map(c => render(sk, { ...BASE, [canal]: c }, q, camadas));
     camadas.forEach((nome, row) => {
       const s0 = g0.slots.get(nome);
       if (!s0) return;
@@ -154,6 +155,13 @@ for (const p of papeis) {
   usados.add(cor);
   p.cor = cor;
   marcadores.push({ cor, canal: p.canal, a: p.a, k: p.k });
+}
+// os marcadores padrão existem sempre, mesmo sem uso no desenho por código: são os que a arte nova usa
+for (const [canal, tons] of Object.entries(PADRAO)) for (const [qual, cor] of Object.entries(tons)) {
+  if (usados.has(cor)) continue;
+  const f = papelPadrao[canal][qual], k = f([0, 0, 0]), v = f([200, 200, 200]);
+  usados.add(cor);
+  marcadores.push({ cor, canal, a: v.map((n, i) => Math.round((n - k[i]) / 2) / 100), k });
 }
 // nenhuma cor literal pode coincidir com um marcador
 for (const f of folhas) for (const c of f.cel) if (c && !c.papel && usados.has(hex(c.cor))) throw Error('cor literal igual a marcador: ' + hex(c.cor));
@@ -224,11 +232,14 @@ const manifesto = {
   quadros: QUADROS.map(([k, f]) => k + f),
   ombro: folhas[0].ombro,
   marcadores,
+  // camadas que riscam uma linha escura no que está embaixo, onde encostam
+  ...(SOMBREADA ? { risco: PROC.CONTATO } : {}),
   // por arquivo: luz false = arte já sombreada (tudo vira detalhe); olhar = acompanha os olhos (óculos);
-  // escondeOrelha = cabelo ou chapéu que cobre a orelha
+  // escondeOrelha = cabelo ou chapéu que cobre a orelha; prendeCabelo = chapéu que não deixa cabelo sair por cima
   opcoes: Object.fromEntries(folhas.map(f => {
-    const o = {};
+    const o = SOMBREADA ? { luz: false } : {};
     if ((f.cat === 'cabelo' && (f.op === 3 || f.op === 4)) || (f.cat === 'chapeu' && (f.op === 2 || f.op === 5))) o.escondeOrelha = true;
+    if (f.cat === 'chapeu' && f.op && f.op !== 4) o.prendeCabelo = true;   // só a coroa deixa o topete passar
     if (f.cat === 'acessorio' && f.op >= 1 && f.op <= 4) o.olhar = true;
     return [f.arquivo, o];
   }).filter(([, o]) => Object.keys(o).length)),

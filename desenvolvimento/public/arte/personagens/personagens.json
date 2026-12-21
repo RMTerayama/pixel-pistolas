@@ -21,37 +21,25 @@
   "sad1"
  ],
  "ombro": [
-  [20,25],
-  [20,26],
-  [20,25],
-  [20,24],
-  [20,25],
-  [20,24],
-  [20,24],
-  [20,25],
-  [22,26],
-  [20,25],
-  [20,24],
-  [20,25],
-  [20,26],
-  [19,25],
-  [21,26],
-  [20,26],
-  [20,26]
+  [17,27],
+  [17,28],
+  [18,27],
+  [18,26],
+  [18,27],
+  [18,26],
+  [17,26],
+  [17,26],
+  [20,29],
+  [17,27],
+  [17,26],
+  [17,27],
+  [17,28],
+  [16,27],
+  [18,28],
+  [17,28],
+  [17,28]
  ],
  "marcadores": [
-  {
-   "cor": "#01ffff",
-   "canal": "pele",
-   "a": [0.74,0.74,0.74],
-   "k": [5.98,4.68,9.62]
-  },
-  {
-   "cor": "#02ffff",
-   "canal": "pele",
-   "a": [0.5,0.5,0.5],
-   "k": [9.5,7.5,18]
-  },
   {
    "cor": "#00ffff",
    "canal": "pele",
@@ -59,52 +47,64 @@
    "k": [0,0,0]
   },
   {
+   "cor": "#01ffff",
+   "canal": "pele",
+   "a": [0.54,0.54,0.54],
+   "k": [18.86,4.14,16.56]
+  },
+  {
+   "cor": "#02ffff",
+   "canal": "pele",
+   "a": [0.27,0.27,0.27],
+   "k": [13.87,5.11,18.25]
+  },
+  {
    "cor": "#03ffff",
    "canal": "pele",
-   "a": [0.59,0.59,0.59],
-   "k": [9.43,6.97,15.58]
+   "a": [0.14,0.14,0.14],
+   "k": [19.78,6.88,23.22]
   },
   {
    "cor": "#04ffff",
    "canal": "pele",
-   "a": [0.75,0.75,0.75],
-   "k": [63.75,27.5,27.75]
+   "a": [0.25,0.25,0.25],
+   "k": [17.25,4.5,24.75]
   },
   {
    "cor": "#05ffff",
    "canal": "pele",
-   "a": [0.7,0.7,0.7],
-   "k": [76.5,33.3,33.3]
+   "a": [0.75,0.75,0.75],
+   "k": [63.75,60,49]
   },
   {
    "cor": "#06ffff",
    "canal": "pele",
-   "a": [0.43,0.43,0.43],
-   "k": [13.11,9.69,22.8]
-  },
-  {
-   "cor": "#ffff01",
-   "canal": "cabelo",
-   "a": [0.59,0.59,0.59],
-   "k": [9.84,6.97,15.58]
+   "a": [0.45,0.45,0.45],
+   "k": [140.25,138.6,127.6]
   },
   {
    "cor": "#07ffff",
    "canal": "pele",
-   "a": [0.86,0.861,0.86],
-   "k": [45.68,42.1704,35.756]
+   "a": [0.7,0.7,0.7],
+   "k": [76.5,24,24]
   },
   {
    "cor": "#08ffff",
    "canal": "pele",
-   "a": [0.66,0.66,0.66],
-   "k": [8.5,6.12,12.92]
+   "a": [0.07,0.07,0.07],
+   "k": [18.6,5.58,24.18]
+  },
+  {
+   "cor": "#ffff01",
+   "canal": "cabelo",
+   "a": [0.25,0.25,0.25],
+   "k": [17.25,4.5,24.75]
   },
   {
    "cor": "#09ffff",
    "canal": "pele",
-   "a": [0.748,0.755,0.754],
-   "k": [77.344,70.932,60.3284]
+   "a": [0.2,0.2,0.2],
+   "k": [31.2,21.6,31.2]
   },
   {
    "cor": "#ffff00",
@@ -115,38 +115,80 @@
   {
    "cor": "#ffff02",
    "canal": "cabelo",
-   "a": [0.757,0.76,0.758],
-   "k": [76.3862,70.416,59.8192]
-  },
-  {
-   "cor": "#0affff",
-   "canal": "pele",
-   "a": [0.78,0.78,0.78],
-   "k": [4.84,3.74,7.92]
+   "a": [0.8,0.8,0.8],
+   "k": [51,48,39.2]
   },
   {
    "cor": "#ffff03",
    "canal": "cabelo",
-   "a": [0.34,0.34,0.34],
-   "k": [16.5,12.54,28.38]
+   "a": [0.58,0.58,0.58],
+   "k": [107.1,105.84,97.44]
   },
   {
-   "cor": "#0bffff",
-   "canal": "pele",
-   "a": [0.63,0.63,0.63],
-   "k": [8.14,5.92,14.06]
+   "cor": "#ffff04",
+   "canal": "cabelo",
+   "a": [0.54,0.54,0.54],
+   "k": [18.86,4.14,16.56]
   },
   {
-   "cor": "#ff01ff",
-   "canal": "roupa",
-   "a": [0.67,0.67,0.67],
-   "k": [6.93,4.95,11.88]
+   "cor": "#ffff05",
+   "canal": "cabelo",
+   "a": [0.15,0.15,0.15],
+   "k": [18.7,5.95,22.1]
   },
   {
-   "cor": "#ff02ff",
-   "canal": "roupa",
-   "a": [0.44,0.44,0.44],
-   "k": [12.32,9.52,20.72]
+   "cor": "#ffff06",
+   "canal": "cabelo",
+   "a": [0.16,0.16,0.16],
+   "k": [42,33.6,43.68]
+  },
+  {
+   "cor": "#ffff07",
+   "canal": "cabelo",
+   "a": [0.27,0.27,0.27],
+   "k": [13.87,5.11,18.25]
+  },
+  {
+   "cor": "#ffff08",
+   "canal": "cabelo",
+   "a": [0.22,0.22,0.22],
+   "k": [27.3,17.94,28.08]
+  },
+  {
+   "cor": "#ffff09",
+   "canal": "cabelo",
+   "a": [0.07,0.07,0.07],
+   "k": [18.6,5.58,25.11]
+  },
+  {
+   "cor": "#ffff0a",
+   "canal": "cabelo",
+   "a": [0.06,0.06,0.06],
+   "k": [21.62,9.4,25.38]
+  },
+  {
+   "cor": "#ffff0b",
+   "canal": "cabelo",
+   "a": [0.07,0.07,0.07],
+   "k": [17.67,6.51,23.25]
+  },
+  {
+   "cor": "#ffff0c",
+   "canal": "cabelo",
+   "a": [0.04,0.04,0.04],
+   "k": [19.2,6.72,24]
+  },
+  {
+   "cor": "#ffff0d",
+   "canal": "cabelo",
+   "a": [0.04,0.04,0.04],
+   "k": [25.92,14.4,29.76]
+  },
+  {
+   "cor": "#ffff0e",
+   "canal": "cabelo",
+   "a": [0.01,0.01,0.01],
+   "k": [18.81,6.93,24.75]
   },
   {
    "cor": "#ff00ff",
@@ -155,138 +197,427 @@
    "k": [0,0,0]
   },
   {
+   "cor": "#ff01ff",
+   "canal": "roupa",
+   "a": [0.54,0.54,0.54],
+   "k": [18.86,4.6,16.56]
+  },
+  {
+   "cor": "#ff02ff",
+   "canal": "roupa",
+   "a": [0.25,0.25,0.25],
+   "k": [17.25,4.5,24.75]
+  },
+  {
    "cor": "#ff03ff",
    "canal": "roupa",
-   "a": [0.59,0.59,0.59],
-   "k": [9.84,6.97,15.58]
+   "a": [0.75,0.75,0.75],
+   "k": [63.75,60,49]
   },
   {
    "cor": "#ff04ff",
    "canal": "roupa",
-   "a": [0.83,0.832,0.837],
-   "k": [54.1,49.888,41.834]
+   "a": [0.45,0.45,0.45],
+   "k": [140.25,138.6,127.6]
+  },
+  {
+   "cor": "#0affff",
+   "canal": "pele",
+   "a": [0.12,0.12,0.12],
+   "k": [51.92,42.24,52.8]
   },
   {
    "cor": "#ff05ff",
    "canal": "roupa",
-   "a": [0.37,0.37,0.37],
-   "k": [15.75,11.34,26.46]
+   "a": [0.27,0.27,0.27],
+   "k": [13.87,5.11,17.52]
   },
   {
    "cor": "#ff06ff",
    "canal": "roupa",
-   "a": [0.78,0.78,0.78],
-   "k": [4.84,3.3,7.92]
+   "a": [0.15,0.15,0.15],
+   "k": [18.7,5.95,22.1]
   },
   {
    "cor": "#ff07ff",
    "canal": "roupa",
-   "a": [0.3,0.3,0.3],
-   "k": [142.8,142.8,145.6]
+   "a": [0.07,0.07,0.07],
+   "k": [18.6,6.51,24.18]
   },
   {
    "cor": "#ff08ff",
    "canal": "roupa",
-   "a": [0.4,0.4,0.4],
-   "k": [153,153,153]
+   "a": [0.21,0.21,0.21],
+   "k": [30.02,20.54,30.02]
   },
   {
    "cor": "#ff09ff",
    "canal": "roupa",
-   "a": [0.3,0.3,0.3],
-   "k": [131.6,130.9,135.1]
+   "a": [0.12,0.12,0.12],
+   "k": [51.92,43.12,52.8]
   },
   {
    "cor": "#ff0aff",
    "canal": "roupa",
-   "a": [0.45,0.45,0.45],
-   "k": [140.25,140.25,140.25]
+   "a": [0.03,0.03,0.03],
+   "k": [28.13,16.49,32.01]
   },
   {
    "cor": "#ff0bff",
    "canal": "roupa",
-   "a": [0.754,0.758,0.757],
-   "k": [76.86,70.672,59.674]
-  },
-  {
-   "cor": "#0cffff",
-   "canal": "pele",
-   "a": [0.46,0.46,0.46],
-   "k": [12.42,8.64,21.6]
+   "a": [0.02,0.02,0.02],
+   "k": [18.62,6.86,24.5]
   },
   {
    "cor": "#ff0cff",
    "canal": "roupa",
-   "a": [0.4,0.4,0.4],
-   "k": [12.6,9,21.6]
+   "a": [0.05,0.05,0.05],
+   "k": [22.8,11.4,26.6]
   },
   {
    "cor": "#ff0dff",
    "canal": "roupa",
-   "a": [0.52,0.52,0.52],
-   "k": [11.52,8.64,19.2]
+   "a": [0.04,0.04,0.04],
+   "k": [19.2,6.72,24]
   },
   {
    "cor": "#ff0eff",
    "canal": "roupa",
-   "a": [0.29,0.29,0.29],
-   "k": [17.75,13.49,31.24]
+   "a": [0.28,0.28,0.28],
+   "k": [183.6,183.6,180]
   },
   {
-   "cor": "#01fffe",
+   "cor": "#ff0fff",
+   "canal": "roupa",
+   "a": [0.15,0.15,0.15],
+   "k": [188.7,185.3,185.3]
+  },
+  {
+   "cor": "#ff10ff",
+   "canal": "roupa",
+   "a": [0.07,0.07,0.07],
+   "k": [188.79,185.07,186.93]
+  },
+  {
+   "cor": "#ff11ff",
+   "canal": "roupa",
+   "a": [0.13,0.13,0.13],
+   "k": [221.85,221.85,214.89]
+  },
+  {
+   "cor": "#ff12ff",
+   "canal": "roupa",
+   "a": [0.21,0.21,0.21],
+   "k": [201.45,200.66,193.55]
+  },
+  {
+   "cor": "#ff13ff",
+   "canal": "roupa",
+   "a": [0.16,0.16,0.16],
+   "k": [213.36,212.52,206.64]
+  },
+  {
+   "cor": "#ff14ff",
+   "canal": "roupa",
+   "a": [0.22,0.22,0.22],
+   "k": [198.9,198.9,195]
+  },
+  {
+   "cor": "#ff15ff",
+   "canal": "roupa",
+   "a": [0.12,0.12,0.12],
+   "k": [203.28,199.76,198]
+  },
+  {
+   "cor": "#ff16ff",
+   "canal": "roupa",
+   "a": [0.06,0.06,0.06],
+   "k": [67.68,58.28,70.5]
+  },
+  {
+   "cor": "#ff17ff",
+   "canal": "roupa",
+   "a": [0.03,0.03,0.03],
+   "k": [68.87,59.17,71.78]
+  },
+  {
+   "cor": "#ff18ff",
+   "canal": "roupa",
+   "a": [0.22,0.22,0.22],
+   "k": [198.12,197.34,190.32]
+  },
+  {
+   "cor": "#ff19ff",
+   "canal": "roupa",
+   "a": [0.3,0.3,0.3],
+   "k": [178.5,178.5,175]
+  },
+  {
+   "cor": "#ff1aff",
+   "canal": "roupa",
+   "a": [0.14,0.14,0.14],
+   "k": [219.3,219.3,212.42]
+  },
+  {
+   "cor": "#ff1bff",
+   "canal": "roupa",
+   "a": [0.16,0.16,0.16],
+   "k": [184.8,180.6,180.6]
+  },
+  {
+   "cor": "#ff1cff",
+   "canal": "roupa",
+   "a": [0.08,0.08,0.08],
+   "k": [183.08,179.4,182.16]
+  },
+  {
+   "cor": "#b400b4",
+   "canal": "roupa",
+   "a": [0.72,0.72,0.72],
+   "k": [0,0,0]
+  },
+  {
+   "cor": "#ff80ff",
+   "canal": "roupa",
+   "a": [0.75,0.75,0.75],
+   "k": [64,64,64]
+  },
+  {
+   "cor": "#00b4b4",
    "canal": "pele",
-   "a": [0.74,0.74,0.74],
-   "k": [5.98,4.68,9.62]
+   "a": [0.8,0.8,0.8],
+   "k": [0,0,0]
   },
   {
-   "cor": "#00fffe",
+   "cor": "#80ffff",
    "canal": "pele",
-   "a": [1,1,1],
-   "k": [0,0,0]
+   "a": [0.6,0.6,0.6],
+   "k": [102,102,102]
   },
   {
-   "cor": "#fffe00",
+   "cor": "#b4b400",
    "canal": "cabelo",
-   "a": [1,1,1],
+   "a": [0.72,0.72,0.72],
    "k": [0,0,0]
   },
   {
-   "cor": "#fffd00",
+   "cor": "#ffff80",
    "canal": "cabelo",
-   "a": [1,1,1],
-   "k": [0,0,0]
-  },
-  {
-   "cor": "#22222a",
-   "canal": "fixo",
-   "a": [0,0,0],
-   "k": [34,34,43]
+   "a": [0.65,0.65,0.65],
+   "k": [89,85,77]
   }
  ],
+ "risco": [
+  "cabeloTras",
+  "capuz",
+  "pernaTras",
+  "peTras",
+  "manga",
+  "mao",
+  "pernaFrente",
+  "peFrente",
+  "quadril",
+  "tronco",
+  "alca",
+  "barbaPeito",
+  "cabeca",
+  "cabelo",
+  "chapeu"
+ ],
  "opcoes": {
+  "corpo.png": {
+   "luz": false
+  },
+  "cabelo/0-careca.png": {
+   "luz": false
+  },
+  "cabelo/1-curto.png": {
+   "luz": false
+  },
+  "cabelo/2-moicano.png": {
+   "luz": false
+  },
   "cabelo/3-black-power.png": {
+   "luz": false,
    "escondeOrelha": true
   },
   "cabelo/4-longo.png": {
+   "luz": false,
    "escondeOrelha": true
   },
+  "cabelo/5-rabo-de-cavalo.png": {
+   "luz": false
+  },
+  "cabelo/6-topete.png": {
+   "luz": false
+  },
+  "cabelo/7-franja.png": {
+   "luz": false
+  },
+  "cabelo/8-cacheado.png": {
+   "luz": false
+  },
+  "barba/0-sem-barba.png": {
+   "luz": false
+  },
+  "barba/1-bigode.png": {
+   "luz": false
+  },
+  "barba/2-cavanhaque.png": {
+   "luz": false
+  },
+  "barba/3-por-fazer.png": {
+   "luz": false
+  },
+  "barba/4-cheia.png": {
+   "luz": false
+  },
+  "barba/5-lenhador.png": {
+   "luz": false
+  },
+  "barba/6-bigodao.png": {
+   "luz": false
+  },
+  "barba/7-costeletas.png": {
+   "luz": false
+  },
+  "roupa/0-camiseta.png": {
+   "luz": false
+  },
+  "roupa/1-regata.png": {
+   "luz": false
+  },
+  "roupa/2-jaqueta.png": {
+   "luz": false
+  },
+  "roupa/3-colete-tatico.png": {
+   "luz": false
+  },
+  "roupa/4-moletom.png": {
+   "luz": false
+  },
+  "roupa/5-terno.png": {
+   "luz": false
+  },
+  "roupa/6-listrada.png": {
+   "luz": false
+  },
+  "roupa/7-havaiana.png": {
+   "luz": false
+  },
+  "calca/0-jeans.png": {
+   "luz": false
+  },
+  "calca/1-preta.png": {
+   "luz": false
+  },
+  "calca/2-caqui.png": {
+   "luz": false
+  },
+  "calca/3-militar.png": {
+   "luz": false
+  },
+  "calca/4-branca.png": {
+   "luz": false
+  },
+  "calca/5-vinho.png": {
+   "luz": false
+  },
+  "calca/6-cinza.png": {
+   "luz": false
+  },
+  "acessorio/0-nenhum.png": {
+   "luz": false
+  },
   "acessorio/1-oculos-escuros.png": {
+   "luz": false,
    "olhar": true
   },
   "acessorio/2-tapa-olho.png": {
+   "luz": false,
    "olhar": true
   },
   "acessorio/3-oculos-redondos.png": {
+   "luz": false,
    "olhar": true
   },
   "acessorio/4-cicatriz.png": {
+   "luz": false,
    "olhar": true
   },
+  "acessorio/5-fone-de-ouvido.png": {
+   "luz": false
+  },
+  "acessorio/6-mascara.png": {
+   "luz": false
+  },
+  "acessorio/7-brinco.png": {
+   "luz": false
+  },
+  "chapeu/0-nenhum.png": {
+   "luz": false
+  },
+  "chapeu/1-bone.png": {
+   "luz": false,
+   "prendeCabelo": true
+  },
   "chapeu/2-gorro.png": {
-   "escondeOrelha": true
+   "luz": false,
+   "escondeOrelha": true,
+   "prendeCabelo": true
+  },
+  "chapeu/3-bandana.png": {
+   "luz": false,
+   "prendeCabelo": true
+  },
+  "chapeu/4-coroa.png": {
+   "luz": false
   },
   "chapeu/5-capacete.png": {
-   "escondeOrelha": true
+   "luz": false,
+   "escondeOrelha": true,
+   "prendeCabelo": true
+  },
+  "chapeu/6-cartola.png": {
+   "luz": false,
+   "prendeCabelo": true
+  },
+  "chapeu/7-cauboi.png": {
+   "luz": false,
+   "prendeCabelo": true
+  },
+  "calcado/0-sapato.png": {
+   "luz": false
+  },
+  "calcado/1-tenis.png": {
+   "luz": false
+  },
+  "calcado/2-bota.png": {
+   "luz": false
+  },
+  "calcado/3-chinelo.png": {
+   "luz": false
+  },
+  "calcado/4-coturno.png": {
+   "luz": false
+  },
+  "calcado/5-tenis-colorido.png": {
+   "luz": false
+  },
+  "costas/0-nada.png": {
+   "luz": false
+  },
+  "costas/1-capa.png": {
+   "luz": false
+  },
+  "costas/2-mochila.png": {
+   "luz": false
+  },
+  "costas/3-asas.png": {
+   "luz": false
+  },
+  "costas/4-jetpack.png": {
+   "luz": false
   }
  }
 }
