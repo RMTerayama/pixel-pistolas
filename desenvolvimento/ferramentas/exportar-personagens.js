@@ -1,6 +1,8 @@
-// Gera as folhas PNG dos personagens a partir do desenho procedural antigo (personagem-procedural.js).
-// Uso (em desenvolvimento/):  node ferramentas/exportar-personagens.js [--forcar]
+// Gera as folhas PNG dos personagens a partir do desenho por código (padrão: personagem-v2.js, o estilo atual;
+// --gerador personagem-procedural refaz o desenho antigo).
+// Uso (em desenvolvimento/):  node ferramentas/exportar-personagens.js [--forcar] [--gerador personagem-procedural] [--saida pasta]
 // Sem --forcar, não sobrescreve folhas que já existem (para não apagar arte nova por engano).
+// --gerador: outro desenho por código com a mesma interface (buildSlots); --saida: grava noutra pasta (para comparar).
 //
 // Cada opção (cabelo "Longo", roupa "Terno"...) vira um PNG com 17 quadros lado a lado (as poses) e uma linha
 // por camada da categoria. Cores que dependem da escolha do jogador (pele, cabelo, roupa) viram MARCADORES:
@@ -11,9 +13,10 @@ const path = require('path');
 const PNG = require('../png');
 const HD = require('../public/hd2d');
 const SK = require('../public/skins');
-const PROC = require('./personagem-procedural');
+const arg = nome => { const i = process.argv.indexOf(nome); return i < 0 ? null : process.argv[i + 1]; };
+const PROC = require('./' + path.basename(arg('--gerador') || 'personagem-v2'));
 
-const OUT = path.join(__dirname, '..', 'public', 'arte', 'personagens');
+const OUT = arg('--saida') ? path.resolve(arg('--saida')) : path.join(__dirname, '..', 'public', 'arte', 'personagens');
 const FORCAR = process.argv.includes('--forcar');
 const { GW, GH } = SK;
 
@@ -43,6 +46,18 @@ const aplica = (p, cor) => cor.map((v, i) => Math.max(0, Math.min(255, Math.roun
 // papel de um pixel: literal (não muda com nenhum canal) ou canal + fórmula saída = cor*a + k (por componente)
 const papeis = [];
 function papelDe(canal, amostras) {          // amostras: [[cor do canal, cor do pixel], ...]
+  // primeiro com o fator arredondado (desenho antigo); se não reproduzir as amostras, com o fator exato
+  let novo = ajusta(canal, amostras, true);
+  if (erroMax(novo, amostras) > 1) novo = ajusta(canal, amostras, false);
+  if (erroMax(novo, amostras) > 1) throw Error(canal + ': cor não segue cor*a+k');
+  // reaproveita um papel que dá as mesmas cores (diferença de no máximo 1 tom nas amostras)
+  const igual = papeis.find(p => p.canal === canal && amostras.every(([b]) => aplica(p, b).every((v, i) => Math.abs(v - aplica(novo, b)[i]) <= 1)));
+  if (igual) return igual;
+  papeis.push(novo);
+  return novo;
+}
+const erroMax = (p, amostras) => Math.max(...amostras.map(([b, o]) => Math.max(...aplica(p, b).map((v, i) => Math.abs(v - o[i])))));
+function ajusta(canal, amostras, arredonda) {
   const a = [], k = [];
   for (let c = 0; c < 3; c++) {
     const xs = amostras.map(s => s[0][c]), ys = amostras.map(s => s[1][c]);
@@ -54,11 +69,11 @@ function papelDe(canal, amostras) {          // amostras: [[cor do canal, cor do
   // tint/blend do desenho antigo usam o mesmo fator nos três canais, com 2 casas: arredonda para ele
   const am = (a[0] + a[1] + a[2]) / 3, redondo = Math.round(am * 100) / 100;
   for (let c = 0; c < 3; c++) {
-    if (Math.abs(a[c] - redondo) < 0.012) a[c] = redondo; else a[c] = Math.round(a[c] * 1000) / 1000;
+    if (arredonda && Math.abs(a[c] - redondo) < 0.012) a[c] = redondo; else a[c] = Math.round(a[c] * 1000) / 1000;
     const xs = amostras.map(s => s[0][c]), ys = amostras.map(s => s[1][c]);
     k[c] = ys.reduce((p, y, i) => p + y - a[c] * xs[i], 0) / ys.length;
     // mistura com uma cor fixa C (tint = mistura com preto): k = C * (1 - a) com C inteiro
-    if (a[c] < 1 && a[c] > 0) {
+    if (arredonda && a[c] < 1 && a[c] > 0) {
       // escolhe o C que reproduz as amostras exatamente (perto da estimativa; 0 e 255 primeiro em caso de empate)
       const est = k[c] / (1 - a[c]), xs2 = amostras.map(s => s[0][c]), ys2 = amostras.map(s => s[1][c]);
       const erro = C => xs2.reduce((e, x, i) => e + Math.abs(Math.max(0, Math.min(255, Math.round(x * a[c] + C * (1 - a[c])))) - ys2[i]), 0);
@@ -71,13 +86,7 @@ function papelDe(canal, amostras) {          // amostras: [[cor do canal, cor do
     }
     k[c] = Math.round(k[c] * 10000) / 10000;
   }
-  const novo = { canal, a, k };
-  if (amostras.some(([b, o]) => aplica(novo, b).some((v, i) => Math.abs(v - o[i]) > 1))) throw Error(canal + ': cor não segue cor*a+k');
-  // reaproveita um papel que dá as mesmas cores (diferença de no máximo 1 tom nas amostras)
-  const igual = papeis.find(p => p.canal === canal && amostras.every(([b]) => aplica(p, b).every((v, i) => Math.abs(v - aplica(novo, b)[i]) <= 1)));
-  if (igual) return igual;
-  papeis.push(novo);
-  return novo;
+  return { canal, a, k };
 }
 
 // monta uma folha: linhas = camadas, colunas = quadros. Devolve pixels com papel (para pintar depois dos marcadores).

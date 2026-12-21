@@ -50,7 +50,7 @@ function marcador(c) {
   if (!familia) return null;
   let melhor = null;
   for (const m of marcadores) if (m.canal === familia && (!melhor || dist(c, m.rgb) < dist(c, melhor.rgb))) melhor = m;
-  return melhor;
+  return melhor && dist(c, melhor.rgb) <= 80 ? melhor : null;          // dourado, laranja etc. continuam como estão
 }
 
 const atual = fs.existsSync(path.join(A.PASTA, f.arquivo)) ? A.lerPNG(path.join(A.PASTA, f.arquivo)) : null;

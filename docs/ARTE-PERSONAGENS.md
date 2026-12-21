@@ -5,8 +5,10 @@ Os bonecos dos jogadores são montados no jogo a partir de folhas PNG em
 é um arquivo. Para trocar o desenho de uma peça, basta trocar o PNG dela. Os zumbis e o braço da arma (que gira com a
 mira) continuam desenhados por código em `skins.js`.
 
-A arte atual é uma conversão fiel dos desenhos antigos por código (`ferramentas/exportar-personagens.js`), feita para
-servir de ponto de partida: troque peça por peça.
+A arte atual (estilo v2, a partir dos mockups "modern indie") é desenhada por código em `ferramentas/personagem-v2.js`
+e convertida em PNG por `ferramentas/exportar-personagens.js`. Ela tem rosto de frente, ombros com mangas, o braço de
+trás ao lado do corpo, pernas mais compridas, tênis com sola grossa e sombra chapada em dois tons. É o ponto de
+partida: troque peça por peça.
 
 ## O que não muda
 
@@ -65,7 +67,7 @@ Algumas cores não aparecem no jogo: viram a cor que o jogador escolheu. A troca
 | pele | `#00ffff` | `#00b4b4` | `#80ffff` |
 | cabelo | `#ffff00` | `#b4b400` | `#ffff80` |
 
-O manifesto tem outros tons (por exemplo `#ff01ff`, `#ff02ff`) criados pela conversão dos desenhos antigos. Quem
+O manifesto tem outros tons (por exemplo `#ff01ff`, `#ff02ff`) criados pelo exportador (sombras e brilhos calculados a partir da cor escolhida). Quem
 desenha precisa só dos nove acima. Qualquer outra cor é usada como está.
 
 ## `personagens.json` (manifesto)
@@ -102,8 +104,10 @@ desenha precisa só dos nove acima. Qualquer outra cor é usada como está.
 4. **Conferir:** `node ferramentas/ver-personagens.js ver.png [--folha roupa/5] [--linhas 6] [--escala 4]`
    Gera uma prancha com bonecos sorteados em todas as poses, já com luz e contorno; a última linha tem a faixa do
    time. Depois confira no jogo (`node salas.js testar` na raiz).
-5. `node ferramentas/exportar-personagens.js [--forcar]` recria as folhas a partir dos desenhos antigos por código
-   (`ferramentas/personagem-procedural.js`). Sem `--forcar` não sobrescreve nada: serve para recuperar uma folha apagada.
+5. `node ferramentas/exportar-personagens.js [--forcar] [--gerador personagem-procedural] [--saida pasta]` recria as
+   folhas a partir do desenho por código (`personagem-v2.js`; com `--gerador personagem-procedural`, o desenho antigo).
+   Sem `--forcar` não sobrescreve nada: serve para recuperar uma folha apagada. `--saida` grava noutra pasta, para
+   comparar. Atenção: com `--forcar` na pasta do jogo, folhas redesenhadas à mão ou por IA são substituídas.
 
 ## Dicas para pedir a uma IA
 

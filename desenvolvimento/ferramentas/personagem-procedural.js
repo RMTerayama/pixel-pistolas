@@ -247,4 +247,4 @@ function buildSlots(sk, cores, pose) {
   return g;
 }
 
-module.exports = { buildSlots, SKIN_TONES, HAIR_COLORS, PANTS };
+module.exports = { buildSlots, slotGrid, SKIN_TONES, HAIR_COLORS, PANTS };
