@@ -78,7 +78,7 @@ desenha precisa só dos nove acima. Qualquer outra cor é usada como está.
 ## `personagens.json` (manifesto)
 
 - `grade`: `[33, 54]`.
-- `quadros`: os 27 nomes, na ordem das colunas.
+- `quadros`: os 32 nomes, na ordem das colunas.
 - `ombro`: posição `[x, y]` da faixa do time em cada quadro.
 - `marcadores`: `{cor, canal, a, k}`. `canal` é `roupa`, `pele`, `cabelo` ou `fixo` (cor fixa trocada por `k`).
 - `risco`: camadas que, em arte já sombreada, escurecem a borda do que está embaixo delas (o risco de contato entre
