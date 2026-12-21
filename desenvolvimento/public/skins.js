@@ -25,7 +25,7 @@
   const OLD_AXES = 7;                  // visual salvo antes de chapéu, calçado e costas
 
   // ---------- utilidades de cor ----------
-  function hex2rgb(h) { const n = parseInt(String(h).slice(1, 7), 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  function hex2rgb(h) { if (Array.isArray(h)) return h; const n = parseInt(String(h).slice(1, 7), 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
   function sh(h, f) { const [r, g, b] = hex2rgb(h); const c = v => Math.max(0, Math.min(255, Math.round(v * f))); return [c(r), c(g), c(b)]; }
   const RGB = h => hex2rgb(h);
 
@@ -188,150 +188,239 @@
     return g;
   }
 
-  // ---------- zumbis (mesma grade, contorno, luz e animação dos personagens) ----------
+  // ---------- zumbis (mesma grade, contorno, luz e animação dos personagens; estilo v2 dos mockups) ----------
   // kind 0 Zumbi, 1 Corredor, 2 Brutamontes. v (0-3) varia roupa e cabelo.
   // frame: 0 parado, 1-4 andando/correndo, 5 mordendo. Os olhos brilham (posições em g.eyes).
-  const ROT = { blood: '#8e2430', bloodD: '#5e1620', dark: '#251621', bone: '#efe6c8' };
+  // Como os personagens v2: rosto quase de frente, pernas mais compridas, sombra chapada em dois tons (puxada
+  // para o roxo) pintada como detalhe por cima do material, roupa rasgada com a pele aparecendo.
+  const ROT = { blood: '#8e2430', bloodD: '#5e1620', dark: '#251621', bone: '#efe6c8', boneD: '#bfb08a' };
+  const SOMBRA = [46, 34, 78];
+  const somb = (c, f = 1) => HD.mix(sh(c, 1 - 0.26 * f), SOMBRA, 0.2 * f);
+  const claro = (c, f = 1) => HD.mix(sh(c, 1 + 0.08 * f), [255, 236, 200], 0.28 * f);
   function buildWalker(kind, v, frame) {
     const g = HD.grid(GW, GH), { P, D, R, E, RR, L, layer, X } = g;
     const runner = kind === 1, bite = frame === 5, step = frame >= 1 && frame <= 4 ? frame - 1 : -1;
-    const skin = runner ? '#c89a80' : '#93b86e', skD = tint(skin, 0.78);
+    const skin = runner ? '#c39478' : '#93b86e', skD = somb(skin), skDD = somb(skin, 1.8), skL = claro(skin, 0.6);
     const eye = runner ? '#ff4a3a' : '#f6ffd8';
     const top = runner ? ['#c4402f', '#d07a2a', '#3f7f8a', '#7a8a3a'][v] : ['#4a6a98', '#6a5040', '#56663a', '#6e3a4a'][v];
-    const pants = runner ? '#3a3a34' : ['#3d4a6a', '#4a4238', '#3c4436', '#4e4a5a'][v];
+    const topD = somb(top), topDD = somb(top, 1.7);
+    const pants = runner ? ['#3a3a34', '#3a342c', '#2e3438', '#3c3a30'][v] : ['#3d4a6a', '#4a4238', '#3c4436', '#4e4a5a'][v];
     const hair = runner ? ['#5a3a26', '#3a2a22', '#7a5030', '#2a2020'][v] : ['#2e3a30', '#3a3030', '#4a4a40', '#2a2622'][v];
-    // pose
+    const hairL = claro(hair, 0.8), hairD = somb(hair, 1.2);
+    // pose: o zumbi arrasta os pés curvado; o corredor dispara inclinado, com passada larga
     let lean = runner ? 3 : 1, by = 0, near = { dx: 0, lift: 0 }, far = { dx: 0, lift: 0 };
     if (step >= 0) {
       const a = runner ? 5 : 2;
       const s = [[a, -a, 0, runner ? 3 : 1, 0], [0, 0, 0, runner ? 3 : 1, -1], [-a, a, runner ? 3 : 1, 0, 0], [0, 0, runner ? 3 : 1, 0, -1]][step];
       near = { dx: s[0], lift: s[2] }; far = { dx: s[1], lift: s[3] }; by = s[4];
     }
+    if (runner) by += 1;                                   // corredor agachado
     if (bite) lean += 2;
-    const hx = 18 + lean, hy = 17 + by + (runner ? 1 : 2), tx = 10 + Math.floor(lean / 2), ty = 28 + by;
-    const inHead = (x, y) => ((x - hx) / 9.85) ** 2 + ((y - hy) / 9.35) ** 2 <= 1;
-    // braço de trás: o zumbi estende os dois para a frente; o corredor balança
-    const arm = (sx, sy, ex, ey, cl, sk) => {
-      layer(); L(sx, sy, sx + (ex - sx) * 0.4, sy + (ey - sy) * 0.4, cl, 4);
-      layer(); L(sx + (ex - sx) * 0.4, sy + (ey - sy) * 0.4, ex, ey, sk, 3);
-      layer(); E(ex, ey, 2, 1.8, sk); D(ex + 2, ey - 1, sk); D(ex + 2, ey + 1, sk);
-    };
+    const hx = 17 + lean, hy = 15 + by + (runner ? 0 : 1), tx = 10 + Math.floor(lean / 2), ty = 25 + by;
+    const RX = 9, RY = 9.2;
+    const inHead = (x, y) => ((x - hx) / (RX + 0.35)) ** 2 + ((y - hy) / (RY + 0.35)) ** 2 <= 1;
     const sw = step < 0 ? 0 : [2, 0, -2, 0][step];
-    if (runner && !bite) arm(tx + 4, ty + 3, tx - 3 - sw * 2, ty + 9, tint(top, 0.75), skD);
-    else arm(tx + 4, ty + 3, 30, ty + 2 + (bite ? -4 : 0) + sw / 2, runner ? skD : tint(top, 0.75), skD);
-    // pernas
-    const leg = (cx, o, col) => {
-      layer(); const footTop = 50 - o.lift;
-      R(cx - 2 + Math.round(o.dx / 2), 42 + by, 5, footTop - 42 - by + 1, col);
-      R(cx - 2 + o.dx, footTop - 2, 5, 3, col);
-      if (runner) { layer(); R(cx - 2 + o.dx, footTop - 3, 5, 4, o === far ? skD : skin); }
-      layer();
-      const bare = runner || v === 3;
-      RR(cx - 2 + o.dx, footTop + 1, 7, 3, 1, bare ? (o === far ? skD : skin) : (o === far ? '#3a2c26' : '#5a4232'));
-      if (bare) { D(cx + 3 + o.dx, footTop + 1, skD); D(cx + 1 + o.dx, footTop + 1, skD); }
+    // braço: manga (ou pele), antebraço e mão em garra
+    const arm = (sx, sy, ex, ey, manga, pele, fim) => {
+      if (manga) { layer(); L(sx, sy, sx + (ex - sx) * fim, sy + (ey - sy) * fim, manga, 4); D(Math.round(sx + (ex - sx) * fim), Math.round(sy + (ey - sy) * fim), somb(manga, 1.4)); }
+      const mx = manga ? sx + (ex - sx) * fim : sx, my = manga ? sy + (ey - sy) * fim : sy;
+      layer(); L(mx, my, ex, ey, pele, 3);
+      layer(); E(ex, ey, 2, 1.8, pele);
+      const dir = ex >= sx ? 1 : -1;                     // dedos em garra apontando para onde o braço vai
+      D(ex + 2 * dir, ey - 1, pele); D(ex + 3 * dir, ey - 1, somb(pele, 1.2)); D(ex + 2 * dir, ey + 1, pele); D(ex + 3 * dir, ey + 1, somb(pele, 1.2));
+      D(ex - dir, ey + 1, somb(pele, 1.2));
     };
-    leg(14, far, tint(pants, 0.75));
-    leg(20, near, pants);
-    if (!runner) { D(21 + near.dx, 46 + by, skin); D(22 + near.dx, 46 + by, skD); D(21 + near.dx, 47 + by, skD); }   // rasgo no joelho
-    layer(); RR(tx + 1, 39 + by, 13, 4, 1, pants);
-    // tronco
+
+    // ---- braço de trás (o zumbi estende os dois para a frente; o corredor balança)
+    if (runner && !bite) arm(tx + 2, ty + 3, tx - 4 - sw * 2, ty + 10, null, skD);
+    else if (runner) arm(tx + 3, ty + 3, 30, ty - 1, null, skD);
+    else arm(tx + 3, ty + 2, 30, ty + 1 + (bite ? -4 : 0) + sw / 2, topD, skD, 0.5);
+
+    // ---- pernas: pernas compridas; jeans rasgado (zumbi) ou bermuda com perna de fora (corredor)
+    const leg = (cx, o, tras) => {
+      layer();
+      const col = tras ? somb(pants, 0.9) : RGB(pants), pele = tras ? skD : RGB(skin);
+      const top0 = 39 + by, footTop = 50 - o.lift, mx = cx - 2 + Math.round(o.dx / 2), bx = cx - 2 + o.dx;
+      const w = runner ? 4 : 5;
+      if (runner) {                                      // bermuda até o joelho, canela de fora
+        R(mx, top0, 5, 5, col); for (let x = mx; x < mx + 5; x += 2) X(x, top0 + 5); R(mx, top0 + 4, 5, 1, somb(col, 0.8), D);
+        layer(); L(mx + 2, top0 + 5, bx + 2, footTop - 1, pele, 4); D(bx + 3, footTop - 2, somb(pele, 0.9)); D(mx + 3, top0 + 7, somb(pele, 0.9));
+        D(mx + 1, top0 + 8, ROT.blood);
+      } else {
+        R(mx, top0, w, Math.max(2, footTop - top0 - 1), col); R(bx, footTop - 3, w, 4, col);
+        for (let y = top0 + 1; y < footTop; y++) D((y > footTop - 4 ? bx : mx) + w - 1, y, somb(col, 0.9));
+        X(bx, footTop); X(bx + 2, footTop); X(bx + 4, footTop);                         // barra desfiada
+        if (!tras) { D(mx + 1, top0 + 6, skin); D(mx + 2, top0 + 6, skin); D(mx + 2, top0 + 7, skD); D(mx + 1, top0 + 7, skDD); }   // rasgo no joelho
+        else { D(mx + 2, top0 + 3, skD); D(mx + 3, top0 + 4, skDD); }
+      }
+      // pés: sapato velho ou descalço
+      layer();
+      const bare = runner || v === 3, pe = bare ? pele : tras ? somb('#5a4232', 0.9) : RGB('#5a4232');
+      RR(bx, footTop + 1, 7, 3, 1, pe);
+      if (bare) { D(bx + 5, footTop + 1, somb(pele, 0.8)); D(bx + 3, footTop + 1, somb(pele, 0.8)); R(bx, footTop + 3, 7, 1, somb(pele, 1.1), D); }
+      else { R(bx, footTop + 3, 7, 1, '#2a1e18', D); D(bx + 5, footTop + 1, '#7a5a44'); D(bx + 6, footTop + 2, '#e0d8c0'); }   // sola descolando
+    };
+    leg(14, far, true);
+    leg(20, near, false);
+    layer(); RR(tx + 1, 37 + by, 13, 4, 1, pants); R(tx + 1, 40 + by, 13, 1, somb(pants), D);
+    if (!runner) { layer(); R(tx + 1, 37 + by, 13, 1, '#2a2018'); D(tx + 9, 37 + by, '#8a7a5a'); }
+
+    // ---- tronco
     layer();
-    if (runner) {                                                                     // regata vermelha rasgada
-      RR(tx, ty, 15, 12, 3, top); layer(); R(tx + 1, ty, 3, 3, skin); R(tx + 11, ty, 3, 3, skin);
-      for (let x = tx + 1; x < tx + 14; x += 3) X(x, ty + 11);
-      D(tx + 6, ty + 5, ROT.blood); D(tx + 7, ty + 6, ROT.bloodD); D(tx + 11, ty + 8, ROT.blood);
-    } else {                                                                          // jaqueta aberta sobre camiseta cinza
-      RR(tx, ty, 15, 12, 3, top); layer(); R(tx + 8, ty + 1, 4, 11, '#8a8a86');
-      for (let x = tx; x < tx + 15; x += 2) X(x, ty + 12);                             // barra esfarrapada
-      X(tx, ty + 11); X(tx + 14, ty + 11);
-      D(tx + 3, ty + 6, skin); D(tx + 4, ty + 6, skD); D(tx + 3, ty + 7, skD);          // buraco
-      D(tx + 9, ty + 7, ROT.blood); D(tx + 10, ty + 8, ROT.bloodD); D(tx + 9, ty + 3, ROT.blood);
+    RR(tx, ty, 15, 13, 3, top);
+    for (let y = ty + 1; y <= ty + 4; y++) { P(tx + 15, y, top); if (y > ty + 1) P(tx + 16, y, top); }          // ombro da frente
+    for (let y = ty + 5; y <= ty + 11; y++) { D(tx + 13, y, topD); D(tx + 12, y, topD); if (y > ty + 7) D(tx + 11, y, topD); }
+    for (let y = ty + 6; y <= ty + 11; y++) D(tx + 14, y, topDD);
+    for (let x = tx + 2; x <= tx + 6; x++) D(x, ty + 1, claro(top, 0.6));
+    if (runner) {                                                                     // regata rasgada: ombros e barriga de fora
+      layer(); R(tx, ty, 4, 3, skin); R(tx + 12, ty, 3, 2, skin); E(tx + 9.5, ty, 3, 2.4, skin, (x, y) => y >= ty);
+      for (let y = ty + 1; y <= ty + 4; y++) { P(tx + 15, y, skin); if (y > ty + 1) P(tx + 16, y, skin); }
+      layer(); for (let x = tx + 1; x < tx + 14; x++) if (x % 3) P(x, ty + 12, skin); else X(x, ty + 12);
+      for (let x = tx + 2; x < tx + 13; x += 3) X(x, ty + 11);
+      D(tx + 5, ty + 5, ROT.blood); D(tx + 6, ty + 6, ROT.bloodD); D(tx + 10, ty + 8, ROT.blood); D(tx + 3, ty + 9, topDD); D(tx + 4, ty + 10, topDD);
+      D(tx + 2, ty + 1, ROT.blood); D(tx + 13, ty + 2, skD);
+    } else {                                                                          // jaqueta jeans aberta sobre camiseta cinza
+      layer(); R(tx + 7, ty + 1, 4, 12, '#8a8a86'); for (let y = ty + 2; y <= ty + 12; y++) D(tx + 10, y, '#6e6e70');
+      for (let y = ty + 1; y <= ty + 12; y++) { D(tx + 6, y, topDD); D(tx + 11, y, topDD); }
+      D(tx + 7, ty + 1, topD); D(tx + 10, ty + 1, topD);                             // gola
+      for (let x = tx; x < tx + 15; x += 2) X(x, ty + 12);                            // barra esfarrapada
+      X(tx, ty + 11); X(tx + 14, ty + 11); X(tx + 3, ty + 11);
+      D(tx + 3, ty + 6, skin); D(tx + 4, ty + 6, skD); D(tx + 3, ty + 7, skDD);       // buraco
+      D(tx + 8, ty + 7, ROT.blood); D(tx + 9, ty + 8, ROT.bloodD); D(tx + 8, ty + 3, ROT.blood); D(tx + 8, ty + 4, ROT.bloodD);
+      D(tx + 2, ty + 9, topDD); D(tx + 3, ty + 9, topDD);                             // bolso
     }
-    // cabeça pendendo para a frente
-    layer(); R(hx - 3, ty - 3, 5, 4, skD);
-    layer(); E(hx, hy, 9.5, 9, skin);
-    layer(); E(hx - 5, hy + 1, 1.5, 2, skin); D(hx - 5, hy + 2, ROT.blood);           // orelha mordida
-    for (const [x, y] of [[-3, -4], [-6, 3], [4, -6], [-1, 5]]) D(hx + x, hy + y, skD); // manchas
-    // olhos fundos que brilham
+
+    // ---- cabeça pendendo para a frente
+    layer(); R(hx - 2, hy + 7, 5, 4, skD); D(hx + 2, hy + 9, skDD);
+    layer(); E(hx, hy, RX, RY, skin);
+    for (let y = hy + 3; y <= hy + 8; y++) for (let x = hx - 8; x <= hx - 2; x++) if (inHead(x, y) && !inHead(x - 1, y + 1)) D(x, y, skD);   // queixo na sombra
+    layer(); E(hx - 7, hy + 2, 1.5, 2, skin); D(hx - 7, hy + 3, ROT.blood); D(hx - 8, hy + 1, skD);              // orelha mordida
+    for (const [x, y] of [[-3, -3], [-6, 3], [5, -5], [7, 4]]) { D(hx + x, hy + y, skD); D(hx + x + 1, hy + y, skDD); }   // manchas e cortes
+    if (runner) { D(hx - 4, hy + 4, ROT.blood); D(hx - 3, hy + 5, ROT.blood); D(hx + 6, hy - 2, ROT.blood); }
+    // olhos grandes e fundos que brilham
     g.eyes = [];
-    for (const ex of [hx + 1, hx + 6]) {
-      E(ex + 0.5, hy + 1.5, 2, 2, blend(skin, '#2a1630', 0.55), null, D);           // órbita funda (sombra, não moldura)
-      R(ex, hy + 1, 2, 2, eye, D); D(ex, hy + 1, runner ? '#ffd0c0' : '#ffffff'); g.eyes.push([ex + 0.5, hy + 1.5]);
+    const ey = hy + 1;
+    for (const ex of [hx - 2, hx + 4]) {
+      E(ex + 1, ey + 1, 2.2, 2, HD.mix(RGB(skin), [42, 22, 48], 0.55), null, D);   // órbita funda
+      R(ex, ey, 3, 3, eye, D); D(ex, ey, '#ffffff');
+      if (!runner) D(ex + 1, ey + 1, '#3a3a2a');                                    // pupila miúda
+      else D(ex + 2, ey + 2, '#c02818');
+      g.eyes.push([ex + 1.5, ey + 1.5]);
     }
-    R(hx, hy - 2, 3, 1, skD, D); R(hx + 5, hy - 2, 3, 1, skD, D);                     // sobrancelha caída
-    // boca aberta com dentes
-    const open = bite ? 4 : 3;
-    R(hx + 2, hy + 5, 6, open, ROT.dark, D);
-    for (let x = hx + 2; x < hx + 8; x += 2) D(x, hy + 5, ROT.bone);
-    D(hx + 3, hy + 4 + open, ROT.bone); D(hx + 6, hy + 4 + open, ROT.bone);
-    D(hx + 8, hy + 6, ROT.blood); D(hx + 8, hy + 7, ROT.bloodD);
+    R(hx - 3, ey - 2, 4, 1, skDD, D); R(hx + 4, ey - 2, 4, 1, skDD, D);              // sobrancelha franzida
+    if (runner) { D(hx, ey - 1, skDD); D(hx + 3, ey - 1, skDD); }
+    D(hx + 2, hy + 4, skD); D(hx + 3, hy + 4, skDD);                                  // nariz
+    // boca aberta (zumbi) ou rosnando (corredor), com dentes
+    const open = bite ? 4 : runner ? 2 : 3;
+    const mx0 = hx, mw = runner ? 6 : 4;
+    R(mx0, hy + 6, mw, open, ROT.dark, D);
+    for (let x = mx0; x < mx0 + mw; x += runner ? 1 : 2) D(x, hy + 6, ROT.bone);
+    D(mx0 + 1, hy + 5 + open, ROT.boneD); D(mx0 + mw - 2, hy + 5 + open, ROT.boneD);
+    if (runner) for (let x = mx0; x < mx0 + mw; x += 2) D(x, hy + 5 + open, ROT.bone);
+    D(mx0 + mw, hy + 7, ROT.blood); D(mx0 + mw, hy + 8, ROT.bloodD);
     // cabelo desgrenhado (o do corredor voa para trás)
     layer();
-    E(hx - 1, hy - 4, 10, 6.5, hair, (x, y) => y <= hy - 3 - (x > hx + 4 ? 2 : 0) || x < hx - 6);
-    const spikes = runner ? [[-12, -6], [-13, -2], [-10, -10], [-6, -12], [-1, -12], [3, -11]] : [[-8, -9], [-3, -11], [2, -11], [6, -9], [-10, -3], [8, -5]];
+    E(hx - 1, hy - 4, 10, 6.5, hair, (x, y) => y <= hy - 3 - (x > hx + 3 ? 1 : 0) || x < hx - 6);
+    const spikes = runner ? [[-12, -6], [-13, -2], [-10, -10], [-6, -12], [-1, -12], [3, -11], [6, -9]] : [[-8, -9], [-3, -11], [2, -11], [6, -9], [-10, -3], [9, -5], [-10, 2]];
     for (const [dx, dy] of spikes) L(hx + dx * 0.6, hy + dy * 0.6, hx + dx, hy + dy, hair, 2);
-    // braço da frente
-    if (runner && !bite) arm(tx + 9, ty + 3, tx + 17 + sw * 2, ty + 6 - Math.abs(sw), top, skin);
-    else arm(tx + 9, ty + 4, 32, ty + 4 + (bite ? -4 : 0) - sw / 2, runner ? skin : top, skin);
+    // mechas caindo na testa
+    for (const [x, n] of [[-3, 3], [0, 2], [3, 3], [6, 1]]) for (let j = 0; j < n; j++) P(hx + x, hy - 3 + j, hair);
+    for (const [dx, dy] of runner ? [[-6, -7], [-1, -8], [3, -7]] : [[-5, -7], [0, -8], [4, -6]]) { D(hx + dx, hy + dy, hairL); D(hx + dx + 1, hy + dy, hairL); }
+    for (const [dx, dy] of [[-7, -3], [-2, -5], [5, -4]]) D(hx + dx, hy + dy, hairD);
+
+    // ---- braço da frente
+    if (runner && !bite) arm(tx + 13, ty + 3, tx + 19 + sw * 2, ty + 9 - Math.abs(sw), null, skin);
+    else if (runner) arm(tx + 13, ty + 3, 32, ty + 1, null, skin);
+    else arm(tx + 13, ty + 4, 32, ty + 6 + (bite ? -4 : 0) - sw / 2, top, skin, 0.45);
     return g;
   }
-  // Brutamontes: grade maior (45x66 = 15x22 do mundo), cabeça pequena entre os ombros, colete aberto,
-  // punhos enormes com algemas e corrente.
+  // Brutamontes: grade maior (45x66 = 15x22 do mundo), corcunda, cabeça pequena e careca afundada entre os
+  // ombros, queixo para a frente com dentes de baixo, colete aberto, braços enormes com algemas e corrente.
   const BW = 45, BH = 66;
   function buildBrute(v, frame) {
-    const g = HD.grid(BW, BH), { D, R, E, RR, L, layer } = g;
+    const g = HD.grid(BW, BH), { D, R, E, RR, L, layer, X } = g;
     const bite = frame === 5, step = frame >= 1 && frame <= 4 ? frame - 1 : -1;
-    const skin = '#9b90b6', skD = tint(skin, 0.74), line = tint(skin, 0.45);
+    const skin = '#9b90b6', skD = somb(skin), skDD = somb(skin, 1.8), skL = claro(skin, 0.7);
     const vest = ['#24222c', '#3a2a22', '#22302a', '#33242e'][v], pants = ['#383a4a', '#3a342e', '#34383a', '#3a3040'][v];
-    const iron = '#7a6450', ironD = '#4e3e32', eye = '#ffa22a';
+    const vestL = claro(vest, 1.2), pantsD = somb(pants);
+    const iron = '#7a6450', ironD = '#4e3e32', ironL = '#a08a70', eye = '#ffa22a';
     const sw = step < 0 ? 0 : [2, 0, -2, 0][step], by = step === 1 || step === 3 ? -1 : 0;
     const near = { dx: step < 0 ? 0 : [3, 0, -3, 0][step], lift: step === 3 ? 2 : 0 }, far = { dx: -near.dx, lift: step === 1 ? 2 : 0 };
     const lean = bite ? 3 : 1;
     const arm = (sx, sy, fx, fy, col, front) => {
+      const cD = somb(col, front ? 1 : 0.6);
+      layer(); E(sx, sy, 6.5, 6, col); D(sx + 3, sy + 3, cD); D(sx + 4, sy + 2, cD); D(sx - 2, sy - 4, front ? skL : col);   // ombro
+      layer(); E(sx + (fx - sx) * 0.25 + 1, sy + (fy - sy) * 0.25, 5, 5, col); D(Math.round(sx + (fx - sx) * 0.25) + 4, Math.round(sy + (fy - sy) * 0.25) + 2, cD);   // bíceps
       layer(); L(sx, sy, (sx + fx) / 2, (sy + fy) / 2, col, 8);
       layer(); L((sx + fx) / 2, (sy + fy) / 2, fx, fy - 3, col, 7);
-      layer(); R(fx - 4, fy - 6, 9, 3, front ? iron : ironD); D(fx - 3, fy - 6, '#a08a70');        // algema
-      layer(); E(fx, fy + 1, front ? 5 : 4.5, 4.5, col);                                       // punho
-      D(fx + 1, fy, tint(col, 0.75)); D(fx + 3, fy, tint(col, 0.75));
+      const ex = (sx + fx) / 2, ey = (sy + fy) / 2;
+      D(Math.round(ex) + 2, Math.round(ey), cD); D(Math.round(ex) + 3, Math.round(ey) + 1, cD);   // cotovelo
+      for (let t = 0.15; t < 0.9; t += 0.12) D(Math.round(sx + (fx - sx) * t) + 3, Math.round(sy + (fy - sy) * t), cD);   // sombra ao longo do braço
+      layer(); R(fx - 4, fy - 6, 9, 3, front ? iron : ironD); R(fx - 4, fy - 6, 9, 1, front ? ironL : iron, D);   // algema
+      D(fx - 1, fy - 5, ironD); D(fx + 2, fy - 5, ironD);
+      layer(); E(fx, fy + 1, front ? 5 : 4.5, 4.5, col);                                         // punho
+      for (const x of [fx - 1, fx + 1, fx + 3]) D(x, fy, cD);
+      D(fx - 3, fy + 3, cD); D(fx + 4, fy + 2, somb(col, 1.6));
       if (!bite) for (let i = 0; i < 5; i++) {                                                  // corrente solta da algema
         const cx = fx - 6 - Math.floor(i / 2), cy = fy - 4 + i * 2;
         D(cx, cy, i % 2 ? '#6a6a76' : '#b4b4c0'); D(cx, cy + 1, '#4a4a54');
       }
     };
     // braço de trás
-    if (bite) arm(12 + lean, 26, 38, 24, skD, false); else arm(12 + lean, 26, 9 + sw, 50, skD, false);
-    // pernas grossas e pés descalços
+    if (bite) arm(12 + lean, 23, 38, 24, skD, false); else arm(11 + lean, 23, 8 + sw, 50, skD, false);
+    // pernas grossas, jeans rasgado e pés descalços
     const leg = (cx, o, col, sk) => {
       layer(); const footTop = 61 - o.lift;
       L(cx, 46 + by, cx + o.dx, footTop - 1, col, 8);
-      layer(); RR(cx - 4 + o.dx, footTop, 11, 5, 2, sk); D(cx + 4 + o.dx, footTop, tint(sk, 0.8));
+      for (let y = 48 + by; y < footTop - 1; y++) D(Math.round(cx + o.dx * (y - 46 - by) / (footTop - 47 - by)) + 3, y, somb(col, 0.9));
+      X(cx - 3 + o.dx, footTop - 1); X(cx + o.dx, footTop - 1); X(cx + 3 + o.dx, footTop - 1);
+      layer(); RR(cx - 4 + o.dx, footTop, 11, 5, 2, sk);
+      for (const x of [3, 5, 6]) D(cx + x + o.dx, footTop + 1, somb(sk, 0.8));                  // dedos
+      R(cx - 4 + o.dx, footTop + 4, 11, 1, somb(sk, 1.1), D);
     };
-    leg(17, far, tint(pants, 0.75), skD);
+    leg(17, far, somb(pants, 0.9), skD);
     leg(28, near, pants, skin);
-    layer(); RR(11, 42 + by, 23, 7, 2, pants); D(26, 50 + by, skin); D(27, 51 + by, skD);
-    // tronco enorme: peito à mostra, colete aberto, corcunda
-    layer(); RR(8 + lean, 20 + by, 28, 25, 7, skin);
-    // colete aberto: painel das costas estreito, ombro coberto e a frente aberta mostrando o peito
-    layer(); RR(8 + lean, 21 + by, 6, 22, 3, vest); RR(10 + lean, 20 + by, 14, 5, 2, vest);
-    layer(); RR(30 + lean, 21 + by, 6, 21, 3, vest);
-    for (let y = 26; y < 42; y += 4) D(10 + lean, y + by, tint(vest, 1.6));
-    for (const [x, y] of [[21, 28], [27, 28], [22, 34], [26, 34], [22, 38], [26, 38]]) D(x + lean, y + by, tint(skin, 0.82));   // músculos
-    R(20 + lean, 31 + by, 9, 1, tint(skin, 0.84), D); R(24 + lean, 32 + by, 1, 10, tint(skin, 0.86), D);
-    D(19 + lean, 26 + by, ROT.blood); D(20 + lean, 27 + by, ROT.bloodD); D(30 + lean, 36 + by, ROT.blood);
-    // cabeça pequena, careca, com cicatriz costurada, enfiada nos ombros
-    const hx = 28 + lean, hy = 17 + by + (bite ? 2 : 0);
-    layer(); R(hx - 6, hy + 4, 10, 5, skD);
-    layer(); E(hx, hy, 7.5, 7.5, skin);
-    for (let y = hy - 6; y <= hy + 1; y += 2) { D(hx - 3, y, line); D(hx - 4, y, line); D(hx - 2, y, line); }
-    L(hx - 3, hy - 7, hx - 3, hy + 2, line, 1, D);
-    R(hx + 1, hy - 2, 6, 1, skD, D);                                                            // testa franzida
-    g.eyes = [];
-    for (const ex of [hx + 1, hx + 5]) { R(ex - 1, hy - 1, 3, 2, ROT.dark, D); D(ex, hy - 1, eye); D(ex + 1, hy - 1, '#ffe0a0'); g.eyes.push([ex + 0.5, hy - 1]); }
-    const open = bite ? 4 : 2;
-    R(hx + 1, hy + 3, 6, open, ROT.dark, D); D(hx + 1, hy + 3, ROT.bone); D(hx + 4, hy + 3, ROT.bone); D(hx + 6, hy + 3, ROT.bone);
-    D(hx + 2, hy + 2 + open, ROT.bone); D(hx + 5, hy + 2 + open, ROT.bone);
+    D(27 + near.dx, 53 + by, skin); D(28 + near.dx, 53 + by, skD); D(27 + near.dx, 54 + by, skDD);   // rasgo no joelho
+    layer(); RR(11, 42 + by, 23, 7, 2, pants); R(11, 48 + by, 23, 1, pantsD, D); R(11, 42 + by, 23, 1, '#2a2018', D);
+    // tronco enorme: corcunda, peitoral, barriga
+    layer(); RR(8 + lean, 19 + by, 28, 26, 8, skin);
+    E(22 + lean, 20 + by, 13, 5, skin); for (let x = 12 + lean; x <= 32 + lean; x++) if (x < 18 + lean || x > 30 + lean) D(x, 17 + by, skL);   // trapézio (corcunda)
+    for (let y = 24 + by; y < 43 + by; y++) { D(33 + lean, y, skD); D(34 + lean, y, skDD); if (y > 30 + by) D(32 + lean, y, skD); }
+    R(19 + lean, 31 + by, 11, 1, skD, D); R(24 + lean, 32 + by, 1, 10, skD, D);              // peitoral e abdômen
+    for (const [x, y] of [[21, 35], [27, 35], [21, 39], [27, 39]]) { D(x + lean, y + by, skD); D(x + 1 + lean, y + by, skD); }
+    for (const [x, y] of [[20, 27], [26, 27]]) { D(x + lean, y + by, skL); D(x + 1 + lean, y + by, skL); }
+    for (const [x, y] of [[15, 33], [16, 34], [17, 35]]) D(x + lean, y + by, ROT.blood);     // cortes
+    D(30 + lean, 36 + by, ROT.blood); D(30 + lean, 37 + by, ROT.bloodD); D(19 + lean, 25 + by, ROT.blood);
+    for (const [x, y] of [[23, 22], [12, 29], [29, 41]]) { D(x + lean, y + by, skDD); D(x + 1 + lean, y + by, skD); }   // manchas
+    // colete aberto: costas e ombro cobertos, a frente aberta mostrando o peito
+    layer(); RR(8 + lean, 22 + by, 6, 21, 3, vest); RR(10 + lean, 18 + by, 8, 6, 2, vest);
+    for (let y = 22 + by; y < 42 + by; y++) D(9 + lean, y, vestL);
+    for (let y = 26 + by; y < 42 + by; y += 4) D(11 + lean, y, somb(vest, 1.4));
+    X(9 + lean, 42 + by); X(12 + lean, 42 + by);
+    layer(); RR(30 + lean, 24 + by, 6, 18, 3, vest); for (let y = 25 + by; y < 41 + by; y++) D(30 + lean, y, vestL);
+    X(31 + lean, 41 + by); X(34 + lean, 41 + by);
     // braço da frente
-    if (bite) arm(30 + lean, 27, 42, 28, skin, true); else arm(31 + lean, 27, 35 - sw, 51, skin, true);
+    if (bite) arm(32 + lean, 23, 42, 28, skin, true); else arm(33 + lean, 23, 36 - sw, 51, skin, true);
+    // cabeça pequena, careca, afundada nos ombros e empurrada para a frente
+    const hx = 23 + lean, hy = 17 + by + (bite ? 2 : 0);
+    layer(); R(hx - 6, hy + 4, 11, 5, skD);
+    layer(); E(hx, hy, 7.5, 7.5, skin);
+    for (let y = hy + 2; y <= hy + 7; y++) for (let x = hx - 7; x <= hx - 2; x++) if (((x - hx) / 7.85) ** 2 + ((y - hy) / 7.85) ** 2 <= 1 && ((x - 1 - hx) / 7.85) ** 2 + ((y + 1 - hy) / 7.85) ** 2 > 1) D(x, y, skD);
+    D(hx - 3, hy - 5, skL); D(hx - 2, hy - 6, skL); D(hx - 1, hy - 6, skL);                  // brilho da careca
+    for (let y = hy - 6; y <= hy + 1; y += 2) { D(hx - 4, y, skDD); D(hx - 2, y, skDD); }   // cicatriz costurada
+    L(hx - 3, hy - 7, hx - 3, hy + 2, ROT.bloodD, 1, D);
+    // testa pesada sobre olhos que brilham
+    R(hx - 5, hy - 3, 11, 2, skD, D); R(hx - 4, hy - 3, 9, 1, skDD, D);
+    g.eyes = [];
+    for (const ex of [hx - 2, hx + 2]) { R(ex - 1, hy - 1, 3, 2, ROT.dark, D); D(ex, hy - 1, eye); D(ex + 1, hy - 1, '#ffe0a0'); D(ex, hy, '#c06a10'); g.eyes.push([ex + 0.5, hy - 1]); }
+    D(hx + 1, hy + 1, skDD); D(hx, hy + 1, skD);                                                                   // nariz achatado
+    // queixo para a frente com dentes de baixo
+    const open = bite ? 4 : 2;
+    R(hx - 3, hy + 3, 8, open, ROT.dark, D);
+    for (let x = hx - 3; x < hx + 5; x += 2) D(x, hy + 2 + open, ROT.bone);
+    D(hx - 2, hy + 3, ROT.bone); D(hx + 3, hy + 3, ROT.bone);
+    D(hx - 3, hy + 1 + open, ROT.bone); D(hx + 4, hy + 1 + open, ROT.bone);                   // presas
+    R(hx - 3, hy + 3 + open, 8, 1, skD, D);
     return g;
   }
   const buildZombie = (kind, v, frame) => kind === 2 ? buildBrute(v, frame) : buildWalker(kind, v, frame);
