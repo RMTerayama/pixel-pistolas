@@ -696,6 +696,9 @@ function drawPlayer(p, t) {
   if (dc > mem.dc + 1 && Math.hypot(x - mem.x, y - mem.y) > 3) mem.dash = { x: mem.x, y: mem.y, t0: t, life: 0.22 };
   if (mem.dash) { mem.dash.life = 0.22 - (t - mem.dash.t0); if (mem.dash.life <= 0) mem.dash = null; }
   const rising = jz >= mem.jz - 0.01, dashing = !!mem.dash;
+  if (mem.jz > 0.5 && jz <= 0.5) mem.land = t;                     // acabou de cair: amortece por um instante
+  mem.vx = (mem.vx || 0) * 0.8 + (x - mem.x) * 0.2;
+  mem.back = Math.abs(mem.vx) > 0.15 && mem.vx < 0 !== Math.cos(a) < 0;   // corre para trás em relação à mira
   mem.jz = jz; mem.dc = dc; mem.x = x; mem.y = y;
   poseMem.set(p.id, mem);
   const look = Math.sin(a) < -0.6 ? -1 : Math.sin(a) > 0.6 ? 1 : 0;
@@ -744,7 +747,7 @@ function drawPlayer(p, t) {
   const step = jz ? 1 : moving ? (Math.floor(t * 8) % 2) : 0;
   // personagem personalizado (skins.js); se faltar, usa o boneco simples antigo
   const flashT = window.FX && FX.flashOf ? FX.flashOf(p.id) : 0;
-  const pose = { moving, t, jz, rising, dash: dashing, look, emote, flip, team: teamColor(p) };
+  const pose = { moving, back: mem.back, t, jz, rising, land: t - mem.land < 0.11, dash: dashing, look, emote, flip, team: teamColor(p) };
   // rastro do dash: cópias translúcidas entre o ponto de partida e o de chegada
   if (mem.dash && window.SKINS) {
     const ga = ctx.globalAlpha;
@@ -1005,7 +1008,7 @@ function frame(now) {
   if (typeof Cenario !== 'undefined') {             // água animada e reflexo de quem pisa nela (Praia)
     const me = myRenderPos();
     const onMap = view.players.map(p => p.id === myId && pred ? { ...p, x: me.x, y: me.y } : p);
-    Cenario.water(ctx, G, t, onMap, p => window.SKINS && SKINS.draw(ctx, p, Math.round(p.x), Math.round(p.y), { moving: p.mv, t, jz: 0, flip: Math.cos(p.a) < 0, team: teamColor(p) }));
+    Cenario.water(ctx, G, t, onMap, p => window.SKINS && SKINS.draw(ctx, p, Math.round(p.x), Math.round(p.y), { moving: p.mv, back: poseMem.get(p.id)?.back, t, jz: 0, flip: Math.cos(p.a) < 0, team: teamColor(p) }));
   }
   Ambiente.fauna(ctx,G,view.players,t,dt);
   drawRubble(t);

@@ -4,7 +4,7 @@
 // Sem --forcar, não sobrescreve folhas que já existem (para não apagar arte nova por engano).
 // --gerador: outro desenho por código com a mesma interface (buildSlots); --saida: grava noutra pasta (para comparar).
 //
-// Cada opção (cabelo "Longo", roupa "Terno"...) vira um PNG com 17 quadros lado a lado (as poses) e uma linha
+// Cada opção (cabelo "Longo", roupa "Terno"...) vira um PNG com 27 quadros lado a lado (as poses) e uma linha
 // por camada da categoria. Cores que dependem da escolha do jogador (pele, cabelo, roupa) viram MARCADORES:
 // cores reservadas que o jogo troca na hora (ver personagens.json e docs/ARTE-PERSONAGENS.md).
 'use strict';
@@ -41,7 +41,12 @@ const ALT = {
   cabelo: ['#c8a050', '#3c3c64', '#dedede', '#1d1a1c'],
 };
 
-const render = (sk, cores, q, camadas) => PROC.buildSlots(sk, cores, { k: q[0], f: q[1], look: 0, camadas });
+// os geradores antigos só conhecem 2 quadros parado e 4 andando: os quadros novos usam o mais próximo
+const ANTIGO = { idle: f => ['idle', f % 3 ? 1 : 0], piscar: () => ['idle', 0], walk: f => ['walk', f >> 1], land: () => ['idle', 1] };
+const render = (sk, cores, q, camadas) => {
+  const [k, f] = !SOMBREADA && ANTIGO[q[0]] ? ANTIGO[q[0]](q[1]) : q;
+  return PROC.buildSlots(sk, cores, { k, f, look: 0, camadas });
+};
 const aplica = (p, cor) => cor.map((v, i) => Math.max(0, Math.min(255, Math.round(v * p.a[i] + p.k[i]))));
 
 // papel de um pixel: literal (não muda com nenhum canal) ou canal + fórmula saída = cor*a + k (por componente)
@@ -225,7 +230,7 @@ for (const f of folhas) {
 }
 
 const manifesto = {
-  sobre: 'Folhas dos personagens. Cada PNG: 17 quadros de 33x54 lado a lado (ver "quadros"), uma linha por camada. ' +
+  sobre: 'Folhas dos personagens. Cada PNG: 27 quadros de 33x54 lado a lado (ver "quadros"), uma linha por camada. ' +
     'Alfa 255 = material (recebe luz), 254 = detalhe sobre o material da camada, 128-253 = detalhe solto (cor exata), abaixo de 128 = vazio. Cores de "marcadores" são trocadas pela pele, cabelo ou roupa do jogador. ' +
     'Guia: docs/ARTE-PERSONAGENS.md',
   grade: [GW, GH],

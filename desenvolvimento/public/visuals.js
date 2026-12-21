@@ -45,6 +45,12 @@
   const debris = [];         // bandanas voando na morte
   const souls = [];          // alminha subindo
   const dust = [];           // poeira dos passos
+  // baforada no chão, na cor do lugar
+  function puff(x, y, vx, vy, r, life) {
+    const c = typeof Cenario !== 'undefined' && G ? Cenario.dust(G) : ['#a89878'], HD = window.HD2D;
+    const rgb = HD ? HD.hex2rgb(c[c.length - 1]) : [168, 152, 120], tom = f => rgb.map((v, i) => Math.round(v + ([255, 246, 226][i] - v) * f)).join(',');
+    dust.push({ x, y, vx, vy, r, life, max: life, cor: tom(0.3), claro: tom(0.72) });
+  }
   const ghosts = [];         // rastro do dash
   const rings = [];          // anéis (escudo, pouso)
   const trails = [];         // rastros das balas
@@ -300,7 +306,7 @@
       case 'dash': {
         const p = findP(latest, e.id), c = p ? p.c : '#fff';
         for (let i = 0; i < 5; i++) ghosts.push({ x: e.x + (e.endX - e.x) * i / 5, y: e.y + (e.endY - e.y) * i / 5, c, life: 0.12 + i * 0.05 });
-        for (let i = 0; i < 6; i++) dust.push({ x: e.x + (Math.random() - 0.5) * 6, y: e.y + 5, life: 0.4, vx: (Math.random() - 0.5) * 20, vy: -8 });
+        for (let i = 0; i < 6; i++) puff(e.x + (Math.random() - 0.5) * 6, e.y + 5.5, (Math.random() - 0.5) * 34, -7, 1.7, 0.45);
         if (e.id !== myId && typeof Som !== 'undefined') { const me = findP(latest, myId); Som.play('dash', { far: 0.6, vol: 0.5, pan: me ? (e.x - me.x) / 120 : 0 }); }
         else if (typeof Som === 'undefined') tone(900, 300, 0.12, 0.05, 'triangle');
         // arrancada completa anda ~45 px; menos que isso = parou na parede
@@ -404,19 +410,29 @@
       const x = me ? info.me.x : p.x, y = me ? info.me.y : p.y, jz = me ? info.myJz : p.jz;
       const moving = me ? info.myMoving : p.mv;
       const lj = lastJz.get(p.id) || 0;
-      if (lj > 2 && jz <= 0.5) for (let i = 0; i < 8; i++) {
-        const a = i / 8 * 6.28; dust.push({ x: x + Math.cos(a) * 3, y: y + 5, life: 0.35, vx: Math.cos(a) * 25, vy: Math.sin(a) * 8 });
+      if (lj > 0.5 && jz <= 0.5) for (let i = 0; i < 8; i++) {
+        const a = i / 8 * 6.28; puff(x + Math.cos(a) * 3, y + 6, Math.cos(a) * 32, Math.sin(a) * 9 - 2, 1.5, 0.42);
       }
       lastJz.set(p.id, jz);
-      if (moving && jz < 1 && t - (lastDust.get(p.id) || 0) > 0.13) {
-        lastDust.set(p.id, t);
-        dust.push({ x: x + (Math.random() - 0.5) * 6, y: y + 6, life: 0.4, vx: (Math.random() - 0.5) * 8, vy: -6 });
+      // um pufe por passo, no quadro em que o pé toca o chão, soprado para o lado contrário da corrida
+      const passo = window.SKINS && SKINS.passoDe ? SKINS.passoDe(p.id, t) : Math.floor(t * 5), ant = lastDust.get(p.id);
+      if (moving && jz < 1 && ant && ant.passo !== passo) {
+        const dx = x - ant.x, dy = y - ant.y, d = Math.hypot(dx, dy) || 1, ux = d > 40 ? 0 : dx / d, uy = d > 40 ? 0 : dy / d;
+        for (let i = 0; i < (Painel.prefs.lightFx ? 1 : 2); i++)
+          puff(x - ux * 3 + (Math.random() - 0.5) * 3, y + 6.3 + (Math.random() - 0.5), -ux * (8 + i * 14), -uy * 8 - 6, (i ? 0.9 : 1.4) + Math.random() * 0.4, 0.36 + i * 0.1);
       }
+      if (!ant || ant.passo !== passo) lastDust.set(p.id, { passo, x, y });
     }
     for (let i = dust.length - 1; i >= 0; i--) {
       const d = dust[i]; d.life -= dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= 0.92;
       if (d.life <= 0) { dust.splice(i, 1); continue; }
-      ctx.fillStyle = `rgba(150,150,120,${d.life * 0.8})`; ctx.fillRect(Math.round(d.x), Math.round(d.y), 2, 2);
+      // baforada em subpixels: abre e some; metade de cima mais clara
+      const k = 1 - d.life / d.max, r = d.r * (0.8 + k * 0.9), al = Math.min(0.85, 1.7 * (1 - k)), q = v => Math.round(v * 3) / 3;
+      for (let j = -r; j <= r; j += 1 / 3) {
+        const hw = Math.sqrt(Math.max(0, r * r - j * j)); if (hw < 1 / 3) continue;
+        ctx.fillStyle = `rgba(${j < r * 0.2 ? d.claro : d.cor},${al.toFixed(2)})`;
+        ctx.fillRect(q(d.x - hw), q(d.y + j * 0.75), q(2 * hw), 1 / 3);
+      }
     }
     // rastro do dash
     for (let i = ghosts.length - 1; i >= 0; i--) {

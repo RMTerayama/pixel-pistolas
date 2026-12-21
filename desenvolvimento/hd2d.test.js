@@ -63,7 +63,7 @@ test('sombra projetada: oval translúcida que encolhe e clareia com a altura', (
   for (const r of chao.rects) assert.ok(Math.abs(r.x * 3 - Math.round(r.x * 3)) < 1e-6, 'alinhada em subpixels (1/3)');
 });
 
-test('pose: dash > pulo (subindo/caindo) > emote > andar (4 quadros) > parado (respira)', () => {
+test('pose: dash > pulo (subindo/caindo) > amortece > emote > andar (8 quadros) > parado (respira e pisca)', () => {
   assert.equal(S.poseOf({ dash: true, jz: 5, moving: true }).k, 'dash');
   assert.equal(S.poseOf({ jz: 5, rising: true }).k, 'jump');
   assert.equal(S.poseOf({ jz: 5, rising: false }).k, 'fall');
@@ -73,6 +73,17 @@ test('pose: dash > pulo (subindo/caindo) > emote > andar (4 quadros) > parado (r
   assert.equal(S.poseOf({ emote: 9 }).k, 'idle', 'emote sem pose (caveira) não mexe o corpo');
   const walk = new Set([0, 0.1, 0.2, 0.3].map(t => S.poseOf({ moving: true, t }).f));
   assert.equal(walk.size, 4);
+  const corrida = back => Array.from({ length: 8 }, (_, i) => S.poseOf({ moving: true, back, t: i / 20 + 0.01 }).f);
+  assert.deepEqual(corrida(false), [0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(corrida(true), [0, 7, 6, 5, 4, 3, 2, 1], 'recuando, a corrida toca ao contrário');
+  assert.equal(S.poseOf({ land: true, moving: true, emote: 3 }).k, 'land');
+  assert.equal(S.poseOf({ land: true, jz: 5, rising: true }).k, 'jump', 'pulou de novo: não amortece');
+  const parado = new Set(Array.from({ length: 480 }, (_, i) => { const q = S.poseOf({ t: i / 100 }); return q.k + q.f; }));
+  assert.deepEqual([...parado].sort(), ['idle0', 'idle1', 'idle2', 'idle3', 'idle4', 'idle5', 'piscar0'], 'respira em 6 quadros e pisca');
+  assert.equal(S.poseOf({ t: 0 }).k, 'idle', 'retrato parado (t = 0) fica de olho aberto');
+  // o passo (poeira) muda junto com os quadros em que um pé toca o chão
+  for (let t = 0, ant = null; t < 2; t += 1 / 160) { const n = S.passoDe(7, t); if (ant !== null) assert.ok(n === ant || n === ant + 1); ant = n; }
+  assert.equal(S.passoDe(7, 10.4) - S.passoDe(7, 10), 2, 'dois passos por volta de 0,4 s');
   assert.equal(S.poseOf({ moving: true, look: -1 }).look, -1);
   assert.notEqual(S.poseOf({ t: 0 }).f, S.poseOf({ t: 0.7 }).f, 'respiração alterna');
   for (const i of Object.keys(S.EMOTE_POSE)) assert.ok(+i >= 0 && +i < 12);
@@ -109,8 +120,9 @@ test('personagem: faixa do time, cor da roupa e quadros diferentes mudam o desen
   const a = key(S.buildPlayer(sk, '#e74c3c', idle)), b = key(S.buildPlayer(sk, '#3498db', idle));
   assert.notEqual(a, b);
   assert.notEqual(a, key(S.buildPlayer(sk, '#e74c3c', idle, '#3498db')));
-  const frames = new Set([0, 1, 2, 3].map(f => key(S.buildPlayer(sk, '#e74c3c', { k: 'walk', f, look: 0 }))));
-  assert.equal(frames.size, 4, '4 quadros de caminhada distintos');
+  const frames = new Set([0, 1, 2, 3, 4, 5, 6, 7].map(f => key(S.buildPlayer(sk, '#e74c3c', { k: 'walk', f, look: 0 }))));
+  assert.equal(frames.size, 8, '8 quadros de corrida distintos');
+  assert.notEqual(key(S.buildPlayer(sk, '#e74c3c', idle)), key(S.buildPlayer(sk, '#e74c3c', { k: 'piscar', f: 0, look: 0 })), 'piscada fecha os olhos');
   assert.notEqual(key(S.buildPlayer(sk, '#e74c3c', { k: 'idle', f: 0, look: -1 })), key(S.buildPlayer(sk, '#e74c3c', { k: 'idle', f: 0, look: 1 })), 'olhar acompanha a mira');
 });
 

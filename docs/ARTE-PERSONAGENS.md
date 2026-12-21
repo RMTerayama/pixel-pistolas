@@ -22,9 +22,11 @@ A arte já sai sombreada, por isso todas as folhas têm `"luz": false`. É o pon
 
 ## Formato de uma folha
 
-- **Colunas:** os 17 quadros, lado a lado, cada um com 33 px de largura, nesta ordem:
-  `idle0 idle1 walk0 walk1 walk2 walk3 jump0 fall0 dash0 up0 up1 laugh0 laugh1 dance0 dance1 sad0 sad1`
-  (parado, andando, pulo, queda, dash, braço para cima, risada, dancinha, mão no rosto).
+- **Colunas:** os 27 quadros, lado a lado, cada um com 33 px de largura, nesta ordem:
+  `idle0`–`idle5`, `piscar0`, `walk0`–`walk7`, `jump0 fall0 land0 dash0 up0 up1 laugh0 laugh1 dance0 dance1 sad0 sad1`
+  (respiração, piscada, corrida, pulo, queda, amortecer o pouso, dash, braço para cima, risada, dancinha, mão no
+  rosto). Em `walk0` e `walk4` um pé toca o chão: é nesses quadros que o jogo solta a poeira. `piscar0` tem o corpo
+  igual ao de `idle0`.
 - **Linhas:** uma por camada da categoria, cada uma com 54 px de altura:
 
 | Arquivo | Camadas (de cima para baixo na folha) |
@@ -39,7 +41,7 @@ A arte já sai sombreada, por isso todas as folhas têm `"luz": false`. É o pon
 | `calcado/N-nome.png` | `peTras`, `peFrente` |
 | `costas/N-nome.png` | `costas`, `alca` |
 
-Uma folha de roupa tem, portanto, 561 × 162 px. O número no nome é o índice da opção no editor; o nome vem do texto
+Uma folha de roupa tem, portanto, 891 × 162 px. O número no nome é o índice da opção no editor; o nome vem do texto
 da opção, sem acento.
 
 - **Ordem de desenho no jogo** (de trás para a frente):
@@ -75,7 +77,7 @@ desenha precisa só dos nove acima. Qualquer outra cor é usada como está.
 ## `personagens.json` (manifesto)
 
 - `grade`: `[33, 54]`.
-- `quadros`: os 17 nomes, na ordem das colunas.
+- `quadros`: os 27 nomes, na ordem das colunas.
 - `ombro`: posição `[x, y]` da faixa do time em cada quadro.
 - `marcadores`: `{cor, canal, a, k}`. `canal` é `roupa`, `pele`, `cabelo` ou `fixo` (cor fixa trocada por `k`).
 - `risco`: camadas que, em arte já sombreada, escurecem a borda do que está embaixo delas (o risco de contato entre

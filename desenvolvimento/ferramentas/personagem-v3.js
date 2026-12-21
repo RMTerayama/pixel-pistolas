@@ -79,7 +79,7 @@ function tela(so) {
   return { slots, slot, part, p, sobre, fila };
 }
 
-// ---------- poses (as mesmas 17 do jogo)
+// ---------- poses (as mesmas de QUADROS, em skins.js)
 const passo = q => {                                   // pé na corrida: [dx, altura, giro]
   q = ((q % 1) + 1) % 1;
   if (q < 0.45) { const u = q / 0.45; return [8 - 16 * u, u > 0.8 ? (u - 0.8) * 8 : 0, u < 0.12 ? -0.35 : u > 0.75 ? 0.5 : 0]; }
@@ -87,13 +87,24 @@ const passo = q => {                                   // pé na corrida: [dx, a
 };
 const PE = [[4, 0, 0], [-5, 0, 0]];
 function posar(k, f) {
-  const base = { by: 0, lean: 0, hdy: 0, resp: 0, atraso: 0, pes: PE, mao: [9.5, 39], frente: false, braco: 6.4 };
+  // atraso = quanto o cabelo e a capa ficam para trás do corpo (positivo = para baixo); onda = fase do pano;
+  // vento = quanto a capa sopra para trás
+  const base = { by: 0, lean: 0, hdy: 0, resp: 0, atraso: 0, onda: 0, vento: 0, pes: PE, mao: [9.5, 39], frente: false, braco: 6.4 };
+  const parado = i => {                                  // 6 quadros: enche o peito, solta, e o peso balança
+    const w = i / 6 * Math.PI * 2, baixo = 0.5 - 0.5 * Math.cos(w);
+    return { by: baixo * 1.1, resp: 1.1 - baixo * 1.1, lean: Math.sin(w) * 0.35, atraso: Math.sin(w - 0.7) * 1.1, onda: w, mao: [9.5, 39 + baixo] };
+  };
+  const corre = i => {                                   // 8 quadros: dois passos; o corpo quica a cada pé no chão
+    const c = i / 8, w = c * Math.PI * 4, giro = Math.cos(c * Math.PI * 2);
+    return { by: 0.1 + Math.cos(w) * 0.9, lean: 2 + Math.cos(w) * 0.3, atraso: Math.sin(w - 0.5) * 1.5, onda: c * Math.PI * 2, vento: 1,
+      pes: [passo(c), passo(c + 0.5)], mao: [14.5 + giro * 8.5, 38.5 - Math.abs(giro) * 2.5] };
+  };
   const q = {
-    idle: { by: f, resp: f ? 0 : 0.8, atraso: f, mao: [9.5, 39 + f] },
-    walk: { by: [0, -1, 0, -1][f], lean: 2, atraso: [1, 0, 1, 0][f], pes: [passo(f / 4), passo(f / 4 + 0.5)], mao: [[23, 36], [14, 39], [6, 36], [14, 39]][f] },
-    jump: { by: -1, atraso: 2, pes: [[4, 7, -0.25], [-4, 5, 0.6]], mao: [3, 23] },
-    fall: { by: -1, atraso: -2, pes: [[6, 2, 0.35], [-6, 3, 0.7]], mao: [2, 21] },
-    dash: { by: 2, lean: 4, atraso: -1, pes: [[8, 0, -0.35], [-10, 1.5, 0.9]], mao: [4, 35] },
+    idle: parado(f), piscar: parado(0), walk: corre(f),
+    land: { by: 4, hdy: 1, resp: -0.6, atraso: 2.4, onda: 1, pes: [[6, 0, 0], [-6, 0, 0]], mao: [4, 37] },
+    jump: { by: -1, atraso: 2, onda: 2, pes: [[4, 7, -0.25], [-4, 5, 0.6]], mao: [3, 23] },
+    fall: { by: -1, atraso: -2, onda: 4, pes: [[6, 2, 0.35], [-6, 3, 0.7]], mao: [2, 21] },
+    dash: { by: 2, lean: 4, atraso: -1, onda: 3, vento: 1.6, pes: [[8, 0, -0.35], [-10, 1.5, 0.9]], mao: [4, 35] },
     up: { by: -f, atraso: -f, mao: [4, 9 - f], braco: 10 },
     laugh: { by: f, hdy: f ? 0 : -1, atraso: f, mao: [18, 37], frente: true, braco: 7 },
     dance: { by: f, lean: f ? 1.5 : -1.5, atraso: f ? 1 : -1, pes: f ? [[4, 3, 0.4], [-5, 0, 0]] : [[4, 0, 0], [-5, 3, 0.4]], mao: f ? [3, 21] : [9, 39] },
@@ -122,13 +133,13 @@ function buildSlots(sk, cores, pose) {
   // ================= costas
   slot('costas');
   if (back === 1) {                                                    // capa: abre para trás e balança
-    const fim = 49 - Math.abs(Q.lean) * 1.5, abre = 7.5 + Math.abs(Q.lean) * 1.6 + (k === 'jump' ? 1 : k === 'fall' ? 5 : 0), y0 = py - 6;
+    const fim = 49 - Q.vento * 4.5 + (at < 0 ? at * 0.8 : 0), abre = 7 + Q.vento * 2.2 + (k === 'jump' ? 1 : k === 'fall' ? 5 : 0), y0 = py - 6;
     const capa = [roupa[0], roupa[0], roupa[1], roupa[2], roupa[3]];
     part((x, y) => {
       const u = (y - y0) / (fim - y0); if (u < 0 || u > 1) return null;
-      const e = px - 6.5 - abre * u ** 0.55 - at * u, d = px + 2;
+      const e = px - 6.5 - abre * u ** 0.55 - Math.sin(u * 4 - Q.onda) * u * (0.7 + Q.vento * 0.9), d = px + 2;
       if (x < e || x > d || y > fim - ((x + 60) % 4 < 1.5 ? 1 : 0)) return null;
-      const n = Math.sin((x - e) * 1.05 + u * 1.5); return [n * 0.7, -0.15, 0.7];
+      const n = Math.sin((x - e) * 1.05 + u * 1.5 - Q.onda); return [n * 0.7, -0.15, 0.7];
     }, capa, { th: [-0.1, 0.2, 0.62, 0.95] });
   }
   if (back === 2) {                                                    // mochila com cobertor enrolado
@@ -311,6 +322,7 @@ function buildSlots(sk, cores, pose) {
   const ey = Y + (pose.look | 0);
   if (k === 'laugh') for (const a of [2, 7]) { p(X + a, ey + 1, PRETO); p(X + a + 1, ey, PRETO); if (a === 2) { p(X + 3, ey, PRETO); p(X + 4, ey + 1, PRETO); } }
   else if (k === 'sad') { fila(X + 2, X + 4, ey + 1, PRETO); fila(X + 7, X + 8, ey + 1, PRETO); p(X + 2, ey + 3, '#8ae0ff'); p(X + 2, ey + 4, '#4fb4ff'); }
+  else if (k === 'piscar') { fila(X + 2, X + 4, ey + 1, PRETO); fila(X + 7, X + 8, ey + 1, PRETO); }
   else for (const [a, l] of [[2, 3], [7, 2]]) {
     fila(X + a, X + a + l - 1, ey - 1, PRETO); for (let j = 0; j < 3; j++) { fila(X + a, X + a + l - 1, ey + j, '#fffdf6'); p(X + a + l - 1, ey + j, PRETO); }
     if (l > 2) { p(X + a + 1, ey + 1, PRETO); p(X + a + 1, ey + 2, PRETO); p(X + a + 1, ey, '#7ad0ff'); }

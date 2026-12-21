@@ -64,25 +64,35 @@
   // Emotes com pose de corpo (índices de C.EMOTES): GG, VEM, BORA, CALMA = braço para cima;
   // KKKKK, VACILOU = risada; ♪ ♫ = dancinha; F, FOI MAL, CORAÇÃO PARTIDO = mão no rosto.
   const EMOTE_POSE = { 0: 'up', 2: 'up', 7: 'up', 8: 'up', 1: 'laugh', 5: 'laugh', 3: 'dance', 4: 'sad', 6: 'sad', 11: 'sad' };
-  // pose a partir do que o jogo sabe: {moving, t, jz, rising, dash, look, emote}
+  const RESPIRA = 2.4, CORRE = 2.5;      // segundos por respiração; voltas da corrida por segundo (2 passos cada)
+  // cada jogador anima num ritmo deslocado, para não andarem nem piscarem todos juntos
+  const fase = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) % 997; return h / 997 * 7; };
+  // número do passo da corrida: muda no instante em que um pé toca o chão (quadros walk0 e walk4)
+  const passoDe = (id, t) => Math.floor((t + fase(id)) * CORRE * 2 + 1e-6);
+  // pose a partir do que o jogo sabe: {moving, back, t, jz, rising, land, dash, look, emote}
+  // back = anda para trás em relação à mira (a corrida toca ao contrário); land = acabou de cair do pulo
   function poseOf(o = {}) {
     const t = o.t || 0, look = o.look > 0 ? 1 : o.look < 0 ? -1 : 0;
     const em = EMOTE_POSE[o.emote];
     if (o.dash) return { k: 'dash', f: 0, look };
     if (o.jz > 0.5) return { k: o.rising === false ? 'fall' : 'jump', f: 0, look: 0 };
+    if (o.land) return { k: 'land', f: 0, look: 0 };
     if (em) return { k: em, f: Math.floor(t * 5) % 2, look: 0 };
-    if (o.moving) return { k: 'walk', f: Math.floor(t * 10) % 4, look };
-    return { k: 'idle', f: Math.floor(t * 1.6) % 2, look };
+    if (o.moving) { const f = Math.floor(t * CORRE * 8 + 1e-6) % 8; return { k: 'walk', f: o.back ? (8 - f) % 8 : f, look }; }
+    const volta = Math.floor(t / RESPIRA), resto = t - volta * RESPIRA;
+    if (volta % 2 && resto < 0.13) return { k: 'piscar', f: 0, look };      // pisca uma vez a cada duas respirações
+    return { k: 'idle', f: Math.floor(resto / RESPIRA * 6) % 6, look };
   }
 
   // ---------- personagens montados a partir das folhas PNG (public/arte/personagens) ----------
-  // Cada opção (cabelo "Longo", roupa "Terno"...) é um PNG com os 17 quadros de QUADROS lado a lado e uma linha
+  // Cada opção (cabelo "Longo", roupa "Terno"...) é um PNG com os 27 quadros de QUADROS lado a lado e uma linha
   // por camada da categoria (FOLHAS). As camadas de todas as folhas são empilhadas na ORDEM abaixo. Cores
   // "marcador" (personagens.json) viram a pele, o cabelo ou a roupa do jogador: cor * a + k em cada canal.
   // Alfa 255 = material (ganha luz no acabamento do hd2d.js); alfa 254 = detalhe pintado sobre o material da
   // camada (conta como a mesma parte); alfa 128-253 = detalhe solto. Detalhe tem a cor exata (sem luz).
   // A luz por parte considera "parte" = mesma camada e mesma cor no PNG. Guia: docs/ARTE-PERSONAGENS.md.
-  const QUADROS = [['idle', 0], ['idle', 1], ['walk', 0], ['walk', 1], ['walk', 2], ['walk', 3], ['jump', 0], ['fall', 0], ['dash', 0],
+  const QUADROS = [...[0, 1, 2, 3, 4, 5].map(f => ['idle', f]), ['piscar', 0], ...[0, 1, 2, 3, 4, 5, 6, 7].map(f => ['walk', f]),
+    ['jump', 0], ['fall', 0], ['land', 0], ['dash', 0],
     ['up', 0], ['up', 1], ['laugh', 0], ['laugh', 1], ['dance', 0], ['dance', 1], ['sad', 0], ['sad', 1]];
   const FOLHAS = {
     corpo: { camadas: ['mao', 'cabeca', 'olhos', 'orelha'] },          // pele (tom vem do marcador de pele)
@@ -454,7 +464,7 @@
       return folhas.size;
     };
     try { carregarDaPasta(); } catch { ARTE = null; }
-    module.exports = { OPTIONS, N, norm, migrate, hashSkin, COLORS, COLOR_NAMES, GW, GH, BW, BH, SUB, poseOf, EMOTE_POSE, buildPlayer, buildZombie,
+    module.exports = { OPTIONS, N, norm, migrate, hashSkin, COLORS, COLOR_NAMES, GW, GH, BW, BH, SUB, poseOf, passoDe, EMOTE_POSE, buildPlayer, buildZombie,
       QUADROS, FOLHAS, ORDEM, arquivoDe, arquivos, usarArte, carregarDaPasta, SKIN_TONES, HAIR_COLORS, temArte: () => !!ARTE };
     return;
   }
@@ -472,7 +482,7 @@
     if (gd.eyes) c.eyes = gd.eyes.map(([x, y]) => [(flip ? gd.w - 1 - x : x) + 1, y + 1]);
     return c;
   }
-  const cache = new Map(), MAX_CACHE = 2400;
+  const cache = new Map(), MAX_CACHE = 3600;
   function cached(key, make) {
     let c = cache.get(key);
     if (!c) { if (cache.size > MAX_CACHE) cache.clear(); c = make(); cache.set(key, c); }
@@ -491,7 +501,7 @@
   // Desenha o personagem com os pés em (x, y+7). Retorna true se desenhou.
   // o: {moving, t, jz, flip, flash, team, rising, dash, look, emote}
   function draw(ctx, p, x, y, o) {
-    const sk = norm(p.sk, p.id), pose = poseOf(o);
+    const sk = norm(p.sk, p.id), pose = poseOf(o.t ? { ...o, t: o.t + fase(p.id) } : o);
     const shirt = o.team || p.c || '#888';   // nos modos de time a roupa é da cor do time
     const c = sprite(sk, shirt, pose, o.flip, false, o.team || '');
     if (!c) return false;
@@ -703,6 +713,6 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildEditor); else buildEditor();
 
-  window.SKINS = { draw, pronto: () => !!ARTE, recarregar: carregarArte, zombie: drawZombie, arm: drawArm, tone: p => SKIN_TONES[norm(p.sk, p.id)[0]],
+  window.SKINS = { draw, pronto: () => !!ARTE, recarregar: carregarArte, passoDe, zombie: drawZombie, arm: drawArm, tone: p => SKIN_TONES[norm(p.sk, p.id)[0]],
     current: () => ({ skin: mySkin.slice(), color: myColor }), COLORS, OPTIONS };
 })();
