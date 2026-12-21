@@ -54,6 +54,33 @@ const Hud = (() => {
     }
     ctx.restore();
   }
+  // faixa de título com pontas (como nos mockups): centro cx, topo y; o texto vai por cima, por conta de quem chama
+  function ribbon(ctx, cx, y, w, h, { fill = '#1a2130', alpha = 0.96 } = {}) {
+    const u = 1 / SUB, n = Math.round(h * SUB), e = h / 2;
+    ctx.save(); ctx.globalAlpha *= alpha;
+    const shape = (k, color, from = 0, to = n) => {          // hexágono encolhido k subpixels
+      ctx.fillStyle = color;
+      for (let i = Math.max(k, from); i < Math.min(n - k, to); i++) {
+        const hw = w / 2 + e - Math.abs(i + 0.5 - n / 2) * u - k * u * 1.4;
+        if (hw > 0) ctx.fillRect(Math.round((cx - hw) * SUB) / SUB, y + i * u, Math.round(hw * 2 * SUB) / SUB, u);
+      }
+    };
+    const f = HD.hex2rgb(fill);
+    shape(-1, OUT);
+    shape(0, GOLD.dk); shape(0, GOLD.md, 0, Math.ceil(n * 0.75)); shape(0, GOLD.lt, 0, Math.ceil(n * 0.3));
+    shape(1, GOLD.md, 1, 2); shape(1, GOLD.hi, 1, 2);
+    shape(2, OUT);
+    shape(3, rgb(f));
+    shape(3, rgb(HD.mix(f, HD.LIGHT, 0.14)), 3, 4);
+    shape(3, rgb(HD.mix(HD.mul(f, 0.7), HD.SHADE, 0.3)), n - 4, n - 3);
+    for (const sx of [-1, 1]) {                               // rebite em cada ponta
+      const rx = cx + sx * (w / 2 + e * 0.35) - 1.5 * u, ry = y + h / 2 - 1.5 * u;
+      ctx.fillStyle = OUT; ctx.fillRect(rx - u, ry - u, 5 * u, 5 * u);
+      ctx.fillStyle = GOLD.lt; ctx.fillRect(rx, ry, 3 * u, 3 * u);
+      ctx.fillStyle = GOLD.hi; ctx.fillRect(rx, ry, 2 * u, u);
+    }
+    ctx.restore();
+  }
   // barra: calha funda + preenchimento com luz em cima e sombra embaixo; segs = marcas; ghost = rastro claro
   function bar(ctx, x, y, w, h, frac, color, { ghost = null, segs = 0, t = null } = {}) {
     const c = HD.hex2rgb(color), u = 1 / SUB;
@@ -171,22 +198,32 @@ const Hud = (() => {
     'PIOR K/D': 'pior-kd', 'MIRA TORTA': 'mira-torta', 'CAMISA DE ZUMBI': 'camisa-zumbi',
   };
   const keyOf = k => MOTIF[k] ? k : BY_TITLE[k] || 'veterano';
+  // aro com bisel (luz em cima/esquerda), filete fundo e face; conquista = ouro com tachas, vexame = cobre amassado
+  // com azinhavre, bloqueado = tudo cinza
   const FRAME = {
-    ouro: { rim: '#e0a828', face: '#5a2a7a', glow: '#fff1a8' },
-    vexame: { rim: '#8a6a9a', face: '#3a2a3a', glow: '#ffb0c0' },
-    apagado: { rim: '#4a4a5a', face: '#22222c', glow: null },
+    ouro: { rim: '#e0a828', hi: '#fff0a8', dk: '#7a4a10', stud: '#fff6c8', face: '#4a2a6a', glow: '#fff1a8' },
+    vexame: { rim: '#b0623a', hi: '#f0a878', dk: '#5a2a18', stud: '#4f8a78', face: '#3a2630', glow: '#ffb0c0' },
+    apagado: { rim: '#4a4a5a', hi: '#6a6a7a', dk: '#2a2a34', stud: '#5a5a6a', face: '#22222c', glow: null },
   };
   function badgeGrid(key, kind = 'ouro') {
     const g = HD.grid(42, 42), f = FRAME[kind] || FRAME.ouro;
     g.layer();
-    if (kind === 'vexame') { g.RR(1, 1, 40, 40, 6, f.rim); g.X(1, 12); g.X(2, 12); g.X(40, 28); g.X(39, 28); g.X(30, 1); g.X(30, 2); }   // placa amassada
-    else g.E(20.5, 20.5, 20, 20, f.rim);
-    g.layer();
-    if (kind === 'vexame') g.RR(4, 4, 34, 34, 4, f.face); else g.E(20.5, 20.5, 16.5, 16.5, f.face);
+    g.E(20.5, 20.5, 20, 20, f.rim);
+    for (let a = 0; a < Math.PI * 2; a += 0.02) {                      // bisel do aro
+      const k = Math.cos(a + Math.PI * 0.75), x = 20.5 + Math.cos(a) * 19.3, y = 20.5 + Math.sin(a) * 19.3;
+      if (k > 0.5) g.D(x, y, f.hi); else if (k < -0.5) g.D(x, y, f.dk);
+    }
+    if (kind === 'vexame') {                                           // amassados, rachadura e azinhavre
+      for (const [x, y] of [[1, 13], [1, 14], [2, 14], [40, 27], [40, 28], [39, 28], [29, 1], [30, 1], [30, 2]]) g.X(x, y);
+      g.L(7, 10, 10, 13, f.dk, 1, g.D); g.L(10, 13, 9, 15, f.dk, 1, g.D);
+      for (const [x, y] of [[6, 30], [7, 31], [33, 8], [35, 31], [34, 32]]) g.D(x, y, f.stud);
+    } else for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + Math.PI / 12; g.D(20.5 + Math.cos(a) * 18, 20.5 + Math.sin(a) * 18, f.stud); }
+    g.layer(); g.E(20.5, 20.5, 16.5, 16.5, f.dk);                     // filete fundo
+    g.layer(); g.E(20.5, 20.5, 15.5, 15.5, f.face);
     MOTIF[keyOf(key)](g);
     if (kind === 'apagado') {                    // bloqueada: tudo vira cinza azulado
       for (let i = 0; i < g.px.length; i++) if (g.px[i]) { const [r, gg, b] = g.px[i], m = (r + gg + b) / 3; g.px[i] = HD.mix([m, m, m * 1.08], [40, 40, 52], 0.55); }
-    } else if (f.glow) { g.D(10, 8, f.glow); g.D(11, 7, f.glow); g.D(9, 10, f.glow); }
+    } else if (f.glow) { g.D(11, 9, f.glow); g.D(12, 8, f.glow); g.D(10, 11, f.glow); }
     return g;
   }
   const bcache = new Map();
@@ -251,7 +288,7 @@ const Hud = (() => {
     const k = frac > 0 ? 0.5 + 0.5 * Math.sin(t * Math.PI * 3) : 0;
     return '#' + HD.mix(HD.hex2rgb(HP_COLORS[2]), HD.hex2rgb('#ffe2cf'), 0.55 * k).map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
   }
-  const api = { hpColor, HP_COLORS, panel, bar, icon, iconGrid, badge, badgeGrid, drawBadge, badgeUrl, home, ICONS, MOTIF, BY_TITLE, keyOf, OUT };
+  const api = { hpColor, HP_COLORS, panel, ribbon, GOLD, bar, icon, iconGrid, badge, badgeGrid, drawBadge, badgeUrl, home, ICONS, MOTIF, BY_TITLE, keyOf, OUT };
   if (typeof window !== 'undefined') window.Hud = api;
   return api;
 })();

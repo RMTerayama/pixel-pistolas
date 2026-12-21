@@ -87,21 +87,64 @@
     ctx.save();
     ctx.globalAlpha = fade;
     // cartão
-    const cw = 240, cx = W / 2 - cw / 2, cy = H / 2 + 22;      // embaixo do "VOCÊ MORREU", longe dos anúncios
-    ctx.fillStyle = 'rgba(13,11,20,.9)'; ctx.fillRect(cx, cy, cw, 46);
-    ctx.fillStyle = e.kc || '#ff5a5a'; ctx.fillRect(cx, cy, 3, 46); ctx.fillRect(cx, cy + 45, cw, 1);
     const sem = e.kid === 0 && e.killer === '?';          // sem matador identificado
     const title = cam.self ? 'VOCÊ SE ABATEU' : sem ? 'VOCÊ FOI ABATIDO' : 'ABATIDO POR';
-    text(ctx, title, W / 2, cy + 11, '#9a93ad', 8);
-    if (!cam.self && !sem) text(ctx, e.killer, W / 2, cy + 26, e.kc || '#fff', 13);
     let info = cam.weapon;
-    if (!cam.self && cam.killerHp !== null) info += `  •  ficou com ${cam.killerHp} de vida` + (cam.killerShield ? ` + ${cam.killerShield} de escudo` : '');
-    if (e.revenge) info += '  •  VINGANÇA';
-    text(ctx, info, W / 2, cy + (cam.self || sem ? 28 : 40), cam.killerHp !== null && cam.killerHp <= 20 ? '#ffb36b' : '#e8e3d3', 8);
+    if (window.Hud) card(ctx, e, G, title, sem, t);
+    else {
+      const cw = 240, cx = W / 2 - cw / 2, cy = H / 2 + 22;      // embaixo do "VOCÊ MORREU", longe dos anúncios
+      ctx.fillStyle = 'rgba(13,11,20,.9)'; ctx.fillRect(cx, cy, cw, 46);
+      ctx.fillStyle = e.kc || '#ff5a5a'; ctx.fillRect(cx, cy, 3, 46); ctx.fillRect(cx, cy + 45, cw, 1);
+      text(ctx, title, W / 2, cy + 11, '#9a93ad', 8);
+      if (!cam.self && !sem) text(ctx, e.killer, W / 2, cy + 26, e.kc || '#fff', 13);
+      if (!cam.self && cam.killerHp !== null) info += `  •  ficou com ${cam.killerHp} de vida` + (cam.killerShield ? ` + ${cam.killerShield} de escudo` : '');
+      if (e.revenge) info += '  •  VINGANÇA';
+      text(ctx, info, W / 2, cy + (cam.self || sem ? 28 : 40), cam.killerHp !== null && cam.killerHp <= 20 ? '#ffb36b' : '#e8e3d3', 8);
+    }
     if (cam.replay) drawReplay(ctx, t);
     ctx.restore();
   }
 
+  // cartão no estilo dos mockups: faixa vermelha com o título, arma num nicho à esquerda, nome e vida de quem abateu
+  function card(ctx, e, G, title, sem, t) {
+    const cw = 228, ch = 56, cx = Math.round(W / 2 - cw / 2) - 4, cy = H / 2 + 20, u = 1 / 3;   // termina antes do replay
+    Hud.panel(ctx, cx, cy, cw, ch, { fill: '#1c2333' });
+    ctx.fillStyle = '#5a1418'; ctx.fillRect(cx + 1, cy + 1, cw - 2, 12);              // faixa do título
+    ctx.fillStyle = '#8e2a2e'; ctx.fillRect(cx + 1, cy + 1, cw - 2, 10);
+    ctx.fillStyle = '#c0484a'; ctx.fillRect(cx + 1, cy + 1, cw - 2, u);
+    ctx.fillStyle = Hud.OUT; ctx.fillRect(cx + 1, cy + 13, cw - 2, u);
+    ctx.font = 'bold 8px "Courier New", monospace';
+    const tw = ctx.measureText(title).width;
+    warn(ctx, cx + cw / 2 - tw / 2 - 9, cy + 3);
+    text(ctx, title, cx + cw / 2 + 2, cy + 10, '#ffe1c8', 8);
+    // nicho da arma (caveira para monstros da horda)
+    const sx = cx + 7, sy = cy + 18, sw = 46, sh = 32;
+    Hud.panel(ctx, sx, sy, sw, sh, { fill: '#121826', alpha: 1 });
+    const art = e.kid < 0 ? null : e.blast && e.w !== 12 ? 'granada' : e.bl ? ['faca', 'chicote', 'serra0', 'espada'][e.bl] || 'faca' : e.knife ? 'faca' : (e.w || 0);
+    if (art !== null && window.Arsenal) {
+      const sc = Math.min(3, 36 / Math.max(1, Arsenal.widthOf(art, 1)));
+      Arsenal.drawIcon(ctx, art, sx + sw / 2, sy + sh / 2, Math.max(1, Math.floor(sc)));
+    } else Hud.icon(ctx, 'caveira', sx + sw / 2, sy + sh / 2, 2);
+    // nome, vida e arma
+    const x0 = sx + sw + 8, x1 = cx + cw - 8;
+    let info = cam.weapon + (e.revenge ? '  •  VINGANÇA' : '');
+    if (!cam.self && !sem) text(ctx, e.killer, x0, cy + 26, e.kc || '#fff', 11, 'left');
+    if (!cam.self && !sem && cam.killerHp !== null) {
+      const max = G.MAX_HP || 100, frac = cam.killerHp / max;
+      text(ctx, `ficou com ${cam.killerHp} de vida` + (cam.killerShield ? ` + ${cam.killerShield} de escudo` : ''), x0, cy + 36, '#c9d3e8', 7, 'left');
+      Hud.bar(ctx, x0, cy + 39, x1 - x0, 4, frac, Hud.hpColor(frac, t), { ghost: Math.min(1, frac + (cam.killerShield || 0) / max) });
+      text(ctx, info, x0, cy + 51, cam.killerHp <= 20 ? '#ffb36b' : '#e8e3d3', 8, 'left');
+    } else text(ctx, info, x0, cy + (cam.self || sem ? 37 : 44), '#e8e3d3', 8, 'left');
+  }
+  // triângulo de aviso (8 x 7)
+  function warn(ctx, x, y) {
+    const u = 1 / 3;
+    for (let i = 0; i < 7; i++) {
+      ctx.fillStyle = Hud.OUT; ctx.fillRect(x + 4 - i * 0.6 - u, y + i, i * 1.2 + 2 * u, 1);
+      ctx.fillStyle = '#ffd36b'; ctx.fillRect(x + 4 - i * 0.6, y + i + u, Math.max(u, i * 1.2), 1 - u);
+    }
+    ctx.fillStyle = Hud.OUT; ctx.fillRect(x + 4 - u, y + 2.5, 2 * u, 2.5); ctx.fillRect(x + 4 - u, y + 5.5, 2 * u, 2 * u);
+  }
   function drawReplay(ctx, t) {
     const { G, mapLayer } = cam;
     const rt = Math.min(REPLAY, cam.age), ts = cam.endTs - REPLAY * 1000 + rt * 1000;
@@ -114,7 +157,8 @@
     const spanH = span * BOX.h / BOX.w;
     const sx = Math.max(0, Math.min(W - span, cxw - span / 2)), sy = Math.max(0, Math.min(H - spanH, cyw - spanH / 2));
     const bx = W - BOX.w - 8, by = H - BOX.h - 24, z = BOX.w / span;
-    ctx.fillStyle = '#000'; ctx.fillRect(bx - 2, by - 2, BOX.w + 4, BOX.h + 4);
+    if (window.Hud) Hud.panel(ctx, bx - 4, by - 4, BOX.w + 8, BOX.h + 8, { fill: '#000000', accent: '#ff5a5a', alpha: 1 });
+    else { ctx.fillStyle = '#000'; ctx.fillRect(bx - 2, by - 2, BOX.w + 4, BOX.h + 4); }
     ctx.save();
     ctx.beginPath(); ctx.rect(bx, by, BOX.w, BOX.h); ctx.clip();
     const R = mapLayer.width / W || 1;
@@ -139,7 +183,9 @@
     }
     ctx.restore();
     // moldura, rótulo e barra de tempo
-    ctx.strokeStyle = '#ff5a5a'; ctx.lineWidth = 1; ctx.strokeRect(bx - 1.5, by - 1.5, BOX.w + 3, BOX.h + 3);
+    if (!window.Hud) { ctx.strokeStyle = '#ff5a5a'; ctx.lineWidth = 1; ctx.strokeRect(bx - 1.5, by - 1.5, BOX.w + 3, BOX.h + 3); }
+    else { ctx.fillStyle = 'rgba(10,7,18,.7)'; ctx.fillRect(bx + 2, by + 2, 44, 11); ctx.fillStyle = 'rgba(255,255,255,.5)';      // selo REC
+      for (const [px, py] of [[bx + 1, by + 1], [bx + 43, by + 1], [bx + 1, by + 12], [bx + 43, by + 12]]) ctx.fillRect(px, py, 3, 1 / 3); }
     if (Math.floor(t * 2) % 2) { ctx.fillStyle = '#ff3b3b'; ctx.fillRect(bx + 5, by + 5, 4, 4); }
     text(ctx, 'REPLAY', bx + 12, by + 10, '#fff', 8, 'left');
     ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(bx, by + BOX.h - 3, BOX.w, 3);
