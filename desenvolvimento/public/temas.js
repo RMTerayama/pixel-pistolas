@@ -1143,7 +1143,8 @@ const Temas = (() => {
       const draw = th.props[kind];
       if (!draw) continue;
       g.save(); g.translate(i * 16, j * 16);
-      draw(k, w * 16, h * 16, idx, noise(i, j));
+      // objetos com volume em 5 tons (objetos.js); os que ainda não estão lá são desenhados aqui
+      if (!(typeof window !== 'undefined' && window.Objetos && Objetos.pinta(g, kind, w * 16, h * 16, idx))) draw(k, w * 16, h * 16, idx, noise(i, j));
       g.restore();
     }
     return true;

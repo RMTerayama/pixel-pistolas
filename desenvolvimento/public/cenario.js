@@ -61,6 +61,9 @@ const Cenario = (() => {
     const soft = new Set();
     for (const [i, j, w, h, kind] of props) if (kinds.includes(kind) && !TALL.has(kind))
       for (let b = j; b < j + h; b++) for (let a = i; a < i + w; a++) soft.add(a + ',' + b);
+    const semQuina = new Set();                      // objetos com volume próprio (objetos.js): sem o filete de luz de bloco
+    if (typeof window !== 'undefined' && window.Objetos) for (const [i, j, w, h, kind] of props) if (Objetos.tem(kind))
+      for (let b = j; b < j + h; b++) for (let a = i; a < i + w; a++) semQuina.add(a + ',' + b);
     const solid = (i, j) => wall(i, j) && !soft.has(i + ',' + j);
     // 1) sombra projetada em duas camadas (penumbra): silhueta deslocada menos a própria silhueta
     if (g.canvas && g.canvas.width) {
@@ -92,6 +95,7 @@ const Cenario = (() => {
       const x = i * TILE, y = j * TILE;
       if (soft.has(i + ',' + j)) continue;
       if (MAP[j][i] === '#') {
+        if (semQuina.has(i + ',' + j)) continue;
         if (!wall(i, j - 1)) { g.fillStyle = 'rgba(255,238,200,.34)'; g.fillRect(x, y, TILE, h); }
         if (!wall(i - 1, j)) { g.fillStyle = 'rgba(255,238,200,.18)'; g.fillRect(x, y, h, TILE); }
         if (!wall(i, j + 1)) { g.fillStyle = 'rgba(16,8,26,.5)'; g.fillRect(x, y + TILE - h, TILE, h); }

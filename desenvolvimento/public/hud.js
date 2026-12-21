@@ -252,11 +252,14 @@ const Hud = (() => {
     try {
       const i = Math.floor(Math.random() * G.MAPS.length), def = G.MAPS[i];
       const c = document.createElement('canvas'); c.id = 'homebg'; c.width = 640; c.height = 384;
+      const pinta = () => {
       if (typeof Ambiente !== 'undefined') Ambiente.preview(c, i);
       if (typeof Cenario !== 'undefined' && c.getContext) {
         const g = c.getContext('2d');
         Cenario.finish(g, { MAP: def.rows, TILE: G.TILE || 16, MAP_W: def.rows[0].length, MAP_H: def.rows.length, MAPS: G.MAPS, mapIndex: i });
       }
+      };
+      if (window.Objetos) Objetos.aquece(G.MAPS, def, pinta); else pinta();
       login.insertBefore ? login.insertBefore(c, login.firstChild) : login.prepend(c);
     } catch (e) { /* fundo é só enfeite */ }
     try {

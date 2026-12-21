@@ -907,6 +907,7 @@
     if (thumbs.has(i)) return thumbs.get(i);
     if (!podePintar) return null;
     podePintar = false;
+    if (window.Objetos && Objetos.adianta(window.GAME.MAPS[i])) return null;   // primeiro os objetos do mapa, também um por quadro
     const def = window.GAME.MAPS[i], c = document.createElement('canvas'); c.width = 40; c.height = 24;
     const g = c.getContext('2d');
     def.rows.forEach((row, y) => [...row].forEach((ch, x) => {

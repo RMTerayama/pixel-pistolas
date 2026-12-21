@@ -38,7 +38,7 @@
   // w, h = tamanho da grade; so = nomes das camadas a desenhar (as outras são ignoradas; sem ela, todas);
   // luz = outra direção da luz (desenho que o jogo gira na tela, como o corpo caído)
   function tela(W, H, so, luz = LUZ) {
-    const slots = new Map(); let s = null, id = 0;
+    const slots = new Map(), marca = new Int32Array(W * H); let s = null, id = 0;   // marca = última parte que pintou o ponto
     const slot = nome => {
       if (so && !so.includes(nome)) { s = null; return; }
       if (!slots.has(nome)) slots.set(nome, { px: new Array(W * H).fill(null), det: new Uint8Array(W * H).fill(2), lay: new Int16Array(W * H) });
@@ -63,9 +63,9 @@
         novos.push([y * W + x, (o.outra && o.outra[1](x, y) ? o.outra[0] : r)[k]]);
       }
       if (o.linha !== false) {
-        const meu = new Set(novos.map(n => n[0]));
-        for (const [i] of novos) for (const j of [i % W < W - 1 ? i + 1 : -1, i % W ? i - 1 : -1, i + W, i - W])
-          if (j >= 0 && j < W * H && !meu.has(j) && s.px[j] && s.lay[j] !== id) { s.px[j] = contato(s.px[j]); s.lay[j] = id; }
+        for (let n = 0; n < novos.length; n++) marca[novos[n][0]] = id;
+        const risca = j => { if (j >= 0 && j < W * H && marca[j] !== id && s.px[j]) { s.px[j] = contato(s.px[j]); marca[j] = id; s.lay[j] = id; } };
+        for (let n = 0; n < novos.length; n++) { const i = novos[n][0], c = i % W; if (c < W - 1) risca(i + 1); if (c) risca(i - 1); risca(i + W); risca(i - W); }
       }
       for (const [i, c] of novos) { s.px[i] = c; s.lay[i] = id; }
     };
