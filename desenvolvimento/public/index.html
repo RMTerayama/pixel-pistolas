@@ -165,6 +165,60 @@
   .conqs img, #perfil img.badge, #vergonha img.badge { width:28px; height:28px; image-rendering:pixelated; flex:none; vertical-align:middle; }
   #perfil img.badge { width:20px; height:20px; margin-right:2px; }
   #vergonha h3 { display:flex; align-items:center; gap:6px; }
+  /* ===== Mockups v2: painéis azul-ardósia com moldura de bronze, filete escuro e rebites dourados nos cantos;
+     logo dourado com contorno; botões grossos (dourado = principal, azul = secundário, vermelho = Hall) ===== */
+  :root { --slate:#1b2232; --slate2:#151b29; --bronze:#b8863a; --bronze-hi:#e8bf62; --bronze-dk:#6e4a1a; --ink:#0a0712; --gold:#ffd36b; }
+  #form, dialog { background-color:var(--slate);
+    background-image: radial-gradient(circle at 9px 9px, #fff0b8 0 2px, var(--bronze-hi) 2px 4px, var(--bronze-dk) 4px 5px, transparent 6px),
+      radial-gradient(circle at calc(100% - 9px) 9px, #fff0b8 0 2px, var(--bronze-hi) 2px 4px, var(--bronze-dk) 4px 5px, transparent 6px),
+      radial-gradient(circle at 9px calc(100% - 9px), #fff0b8 0 2px, var(--bronze-hi) 2px 4px, var(--bronze-dk) 4px 5px, transparent 6px),
+      radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), #fff0b8 0 2px, var(--bronze-hi) 2px 4px, var(--bronze-dk) 4px 5px, transparent 6px),
+      linear-gradient(180deg, #222b3e 0, var(--slate) 120px);
+    border:3px solid var(--bronze);
+    border-color: var(--bronze-hi) var(--bronze-dk) var(--bronze-dk) var(--bronze-hi);
+    box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--ink), inset 0 0 0 4px #2a3346, 8px 10px 0 #05030ab3; }
+  h1 { font-size:40px; line-height:44px; letter-spacing:3px; color:var(--gold);
+    background: linear-gradient(180deg, #fff8d8 0 30%, #ffd36b 30% 55%, #f0a030 55% 75%, #c8641e 75%) 0 0 / 100% 44px repeat-y; -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+    text-shadow:none; filter: drop-shadow(2px 0 0 #3a1a0a) drop-shadow(-2px 0 0 #3a1a0a) drop-shadow(0 2px 0 #3a1a0a) drop-shadow(0 -2px 0 #3a1a0a) drop-shadow(0 4px 0 #7a2f18) drop-shadow(3px 6px 0 #0a0712); }
+  .ctrl h2, .arsenal h2, #perfil h2, dialog h2 { display:table; margin:0 0 12px; padding:4px 14px; color:var(--gold); letter-spacing:2px;
+    background:linear-gradient(#2e2a26, #1e1a18); border:2px solid var(--bronze); border-color:var(--bronze-hi) var(--bronze-dk) var(--bronze-dk) var(--bronze-hi);
+    box-shadow: 0 0 0 2px var(--ink), 0 3px 0 2px var(--ink); clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%); padding:4px 18px; }
+  #form .arsenal, #perfil { background:var(--slate2); box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px #2a3346; border-top:0; }
+  #name, dialog input, dialog select { background:#0e1220; color:#fff; border:2px solid var(--bronze-dk); box-shadow: inset 0 2px 0 #05040a, 0 0 0 2px var(--ink); }
+  #name:focus, dialog input:focus, dialog select:focus { border-color:var(--bronze-hi); box-shadow: inset 0 2px 0 #05040a, 0 0 0 2px var(--ink), 0 0 10px #ffd36b55; }
+  button[type=submit], .room-actions button, dialog button { color:#3a1a08; letter-spacing:1px; text-shadow:0 1px 0 #ffe9a8;
+    background:linear-gradient(#ffcf5a, #f0a030 60%, #e08a2a); border:0;
+    box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px #c8701e, inset 0 3px 0 2px #fff0b0, inset 0 -4px 0 2px #b85a10, 0 4px 0 2px var(--ink); }
+  button[type=submit]:hover, .room-actions button:hover, dialog button:hover { background:linear-gradient(#ffdc7a, #f8b040 60%, #e8962e); }
+  button[type=submit]:active, .room-actions button:active, dialog button:active { transform:translateY(3px);
+    box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px #c8701e, inset 0 3px 0 2px #b85a10, 0 1px 0 2px var(--ink); }
+  button.secondary, .room-actions button.secondary, dialog button.secondary { color:#e8f2ff; text-shadow:0 1px 0 #10203a;
+    background:linear-gradient(#5a8ac8, #3a6aa8 60%, #2f5a92);
+    box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px #1e3a66, inset 0 3px 0 2px #9ac0ec, inset 0 -3px 0 2px #1e3a66, 0 3px 0 2px var(--ink); }
+  button.secondary:hover, dialog button.secondary:hover { background:linear-gradient(#6a9ad8, #4a7ab8 60%, #3a6aa8); }
+  #perfil button { color:#ffe8e8; text-shadow:0 1px 0 #3a0a0a; background:linear-gradient(#d85a4a, #b8382c 60%, #962c22);
+    box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px #6a1a14, inset 0 3px 0 2px #ff9a8a, inset 0 -3px 0 2px #6a1a14, 0 3px 0 2px var(--ink); }
+  #perfil button:hover { background:linear-gradient(#e86a5a, #c8483c 60%, #a83a2e); }
+  .sound button { color:#e8f2ff; background:linear-gradient(#3a5a88, #2a4268); box-shadow: 0 0 0 2px var(--ink), inset 0 2px 0 #6a8ac0, inset 0 -2px 0 #1a2a48; }
+  .ctrl b { background:linear-gradient(#3a4458, #262e40); color:#f4f0e4; box-shadow: 0 0 0 1px var(--ink), inset 0 1px 0 #6a7896, inset 0 -2px 0 #161c2a, 0 2px 0 1px var(--ink); }
+  .pgrid span, .conqs span { background:#202838; box-shadow: 0 0 0 1px var(--ink), inset 0 1px 0 #36415a; }
+  .conqs span.ok { color:#2a1a08; background:linear-gradient(#ffe08a, #f1b82a); box-shadow: 0 0 0 1px var(--ink), inset 0 1px 0 #fff1a8, inset 0 -2px 0 #b8860b; }
+  #roomList button { color:#f1f7ff; text-shadow:none; background:#222b3e; box-shadow: 0 0 0 2px var(--ink), inset 0 1px 0 #36415a; border:1px solid var(--bronze-dk); }
+  #roomList button:hover, #roomList button:focus { background:#2a3550; border-color:var(--bronze-hi); }
+  #roomList b { color:var(--gold); }
+  #waiting { background-color:var(--slate); }
+  #roster div { background:#151b29; }
+  #preview { border:2px solid var(--bronze); box-shadow:0 0 0 2px var(--ink); }
+  #settings legend, #rosterTitle { color:var(--gold); }
+  #skin-editor .sk-row div { background:#111624; border:1px solid #36415a; box-shadow: inset 0 1px 0 #05040a; }
+  #skin-editor .sk-row small { color:#a8b4cc; }
+  #skin-editor .sk-row button { color:#3a1a08; background:linear-gradient(#ffcf5a, #e08a2a); border:2px solid var(--ink); box-shadow: inset 0 1px 0 #fff0b0, 0 2px 0 var(--ink); }
+  #skin-editor .sk-row button:hover { background:linear-gradient(#ffe08a, #f0a030); }
+  #skin-editor .sk-rand { color:#fff; background:linear-gradient(#a878d8, #7a4ab0); border:2px solid var(--ink); box-shadow: inset 0 1px 0 #d8b8ff, 0 2px 0 var(--ink); }
+  #skin-editor .sk-colors i { border:2px solid var(--ink); box-shadow: inset 0 2px 0 #ffffff55, inset 0 -2px 0 #00000040; }
+  #skin-editor .sk-colors i.on { outline:2px solid var(--gold); }
+  #skin-editor canvas { background: radial-gradient(ellipse at 50% 85%, #4a3a20 0 30%, transparent 31%), radial-gradient(ellipse at 50% 30%, #3a4258, #161c2a 70%) !important;
+    border:2px solid var(--bronze) !important; box-shadow:0 0 0 2px var(--ink); }
 </style>
 </head>
 <body>

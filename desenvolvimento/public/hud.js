@@ -15,19 +15,42 @@ const Hud = (() => {
   const OUT = '#0a0712';                                   // contorno das molduras (roxo quase preto)
 
   // ---------- molduras e barras ----------
-  function panel(ctx, x, y, w, h, { accent = null, fill = '#151124', alpha = 0.94 } = {}) {
+  // Estilo dos mockups v2: fundo azul-ardósia, moldura de bronze com luz em cima/esquerda, filete escuro por dentro
+  // e cantoneiras douradas com rebite (só em painéis com altura para elas).
+  const GOLD = { hi: '#ffe9a8', lt: '#e8bf62', md: '#b8863a', dk: '#6e4a1a', rivet: '#4a2e10' };
+  function panel(ctx, x, y, w, h, { accent = null, fill = '#1a2130', alpha = 0.94 } = {}) {
     const f = HD.hex2rgb(fill), u = 1 / SUB;
     ctx.save(); ctx.globalAlpha *= alpha;
     ctx.fillStyle = OUT; ctx.fillRect(x - 1, y, w + 2, h); ctx.fillRect(x, y - 1, w, h + 2);   // contorno sem os cantos
     ctx.fillStyle = rgba(HD.hex2rgb(OUT), 0.45);                                              // cantos meio transparentes (AA)
     ctx.fillRect(x - 1, y - 1, 1, 1); ctx.fillRect(x + w, y - 1, 1, 1); ctx.fillRect(x - 1, y + h, 1, 1); ctx.fillRect(x + w, y + h, 1, 1);
-    ctx.fillStyle = rgb(f); ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = rgb(HD.mix(f, HD.LIGHT, 0.16)); ctx.fillRect(x, y, w, 2 * u); ctx.fillRect(x, y, u, h);   // luz
-    ctx.fillStyle = rgb(HD.mix(HD.mul(f, 0.7), HD.SHADE, 0.3)); ctx.fillRect(x, y + h - u, w, u); ctx.fillRect(x + w - u, y, u, h);
+    // moldura de bronze (2 subpixels) com luz em cima/esquerda e sombra embaixo/direita
+    ctx.fillStyle = GOLD.md; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = GOLD.lt; ctx.fillRect(x, y, w, u); ctx.fillRect(x, y, u, h);
+    ctx.fillStyle = GOLD.hi; ctx.fillRect(x + u, y, w - 2 * u, u);
+    ctx.fillStyle = GOLD.dk; ctx.fillRect(x, y + h - u, w, u); ctx.fillRect(x + w - u, y, u, h);
+    ctx.fillStyle = OUT; ctx.fillRect(x + 2 * u, y + 2 * u, w - 4 * u, h - 4 * u);              // filete escuro
+    ctx.fillStyle = rgb(f); ctx.fillRect(x + 3 * u, y + 3 * u, w - 6 * u, h - 6 * u);
+    ctx.fillStyle = rgb(HD.mix(f, HD.LIGHT, 0.14)); ctx.fillRect(x + 3 * u, y + 3 * u, w - 6 * u, u);   // luz por dentro
+    ctx.fillStyle = rgb(HD.mix(HD.mul(f, 0.7), HD.SHADE, 0.3)); ctx.fillRect(x + 3 * u, y + h - 4 * u, w - 6 * u, u);
     if (accent) {
       const a = HD.hex2rgb(accent);
-      ctx.fillStyle = rgb(a); ctx.fillRect(x + 1, y, w - 2, 2 * u);
-      ctx.fillStyle = rgb(HD.mix(a, [255, 255, 255], 0.5)); ctx.fillRect(x + 1, y, w - 2, u);
+      ctx.fillStyle = rgb(a); ctx.fillRect(x + 3 * u, y + 3 * u, w - 6 * u, u);
+      ctx.fillStyle = rgba(a, 0.35); ctx.fillRect(x + 3 * u, y + 4 * u, w - 6 * u, u);
+    }
+    if (h >= 11 && w >= 14) {                                                                  // cantoneiras em L com rebite
+      const k = h >= 30 ? 15 : 10, t = 3;
+      for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+        const ox = sx > 0 ? x - u : x + w + u - k * u, oy = sy > 0 ? y - u : y + h + u - k * u;   // caixa k x k do canto
+        const hx = ox, hy = sy > 0 ? oy : oy + (k - t) * u, vx = sx > 0 ? ox : ox + (k - t) * u, vy = oy;
+        ctx.fillStyle = OUT; ctx.fillRect(hx - u * .0, hy, k * u, t * u); ctx.fillRect(vx, vy, t * u, k * u);
+        ctx.fillStyle = GOLD.md; ctx.fillRect(hx + u, hy + u, k * u - 2 * u, t * u - 2 * u); ctx.fillRect(vx + u, vy + u, t * u - 2 * u, k * u - 2 * u);
+        ctx.fillStyle = GOLD.hi; ctx.fillRect(hx + u, hy + u, k * u - 2 * u, u * .0 + u); ctx.fillRect(vx + u, vy + u, u, k * u - 2 * u);
+        const rx = sx > 0 ? ox + u : ox + (k - 4) * u, ry = sy > 0 ? oy + u : oy + (k - 4) * u;       // rebite no canto
+        ctx.fillStyle = OUT; ctx.fillRect(rx - u, ry - u, 5 * u, 5 * u);
+        ctx.fillStyle = GOLD.lt; ctx.fillRect(rx, ry, 3 * u, 3 * u);
+        ctx.fillStyle = GOLD.hi; ctx.fillRect(rx, ry, 2 * u, u); ctx.fillStyle = GOLD.dk; ctx.fillRect(rx + 2 * u, ry + u, u, 2 * u);
+      }
     }
     ctx.restore();
   }
@@ -36,7 +59,8 @@ const Hud = (() => {
     const c = HD.hex2rgb(color), u = 1 / SUB;
     frac = Math.max(0, Math.min(1, frac || 0));
     ctx.fillStyle = OUT; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = '#211a33'; ctx.fillRect(x + u, y + u, w - 2 * u, h - 2 * u);
+    ctx.fillStyle = '#121624'; ctx.fillRect(x + u, y + u, w - 2 * u, h - 2 * u);
+    ctx.fillStyle = '#1e2438'; ctx.fillRect(x + u, y + h - 2 * u, w - 2 * u, u);
     const iw = w - 2 * u;
     if (ghost !== null && ghost > frac) {
       ctx.fillStyle = 'rgba(255,236,200,.55)'; ctx.fillRect(x + u + iw * frac, y + u, iw * (Math.min(1, ghost) - frac), h - 2 * u);
@@ -46,6 +70,8 @@ const Hud = (() => {
       ctx.fillStyle = rgb(c); ctx.fillRect(x + u, y + u, fw, h - 2 * u);
       ctx.fillStyle = rgb(HD.mix(c, HD.LIGHT, 0.45)); ctx.fillRect(x + u, y + u, fw, u);
       ctx.fillStyle = rgb(HD.mix(HD.mul(c, 0.7), HD.SHADE, 0.3)); ctx.fillRect(x + u, y + h - 2 * u, fw, u);
+      if (h >= 3) { ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(x + u, y + 2 * u, fw, u); }        // brilho de vidro
+      ctx.fillStyle = rgb(HD.mix(c, [255, 255, 255], 0.6)); ctx.fillRect(x + u + fw - u, y + u, u, h - 2 * u);   // ponta acesa
       const gx = t === null ? Infinity : ((t * 0.4) % 1.6) * iw;   // reflexo correndo de vez em quando (só com t)
       if (gx < fw - u) { ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(x + u + Math.round(gx * SUB) / SUB, y + u, u, h - 2 * u); }
     }

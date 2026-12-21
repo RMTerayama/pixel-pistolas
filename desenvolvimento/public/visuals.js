@@ -741,7 +741,7 @@
     ctx.globalAlpha = Math.max(0, slide);
     const tx = x + 8, ty = y + 7;
     if (window.Hud) {                    // HD-2D: moldura com faixa dourada e o emblema da conquista
-      Hud.panel(ctx, x, y, w, h, { accent: '#f1c40f', fill: '#1d1630', alpha: 1 });
+      Hud.panel(ctx, x, y, w, h, { accent: '#f1c40f', fill: '#1c2333', alpha: 1 });
       Hud.drawBadge(ctx, q.def.id, 'ouro', x + 15, y + h / 2, 1);
     } else {
       ctx.fillStyle = '#000'; ctx.fillRect(x + 3, y + 3, w, h);
@@ -1061,7 +1061,7 @@
       const fit = Math.floor((240 - top - 14) / 12);
       const pages = Math.ceil(awards.length / fit), page = Math.floor(t / 3) % pages;
       const shown = awards.slice(page * fit, page * fit + fit);
-      if (window.Hud) Hud.panel(ctx, tx - 6, top, 336, 16 + shown.length * 12, { accent: '#ff9a3c', fill: '#1f1a2e' });
+      if (window.Hud) Hud.panel(ctx, tx - 6, top, 336, 16 + shown.length * 12, { accent: '#ff9a3c', fill: '#1e2434' });
       else { ctx.fillStyle = 'rgba(31,26,46,.9)'; ctx.fillRect(tx - 6, top, 336, 16 + shown.length * 12); }
       ctx.font = 'bold 7px "Courier New", monospace'; ctx.textAlign = 'left'; ctx.fillStyle = '#ff9a3c';
       ctx.fillText('PRÊMIOS DO VEXAME' + (pages > 1 ? `  ${page + 1}/${pages}` : ''), tx, top + 10);
