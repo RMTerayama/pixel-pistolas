@@ -899,10 +899,14 @@
     return caosOn('rave') ? Math.abs(Math.sin((t - beatAt) * Math.PI / 0.43)) * 2 : 0;
   }
 
-  // miniatura de cada mapa (1 pixel por tile)
+  // miniatura de cada mapa (1 pixel por tile). Pintar uma leva uns 20 ms: na tela de resultado sai no máximo uma por
+  // quadro (todas juntas travavam o jogo quando a partida acabava); enquanto não está pronta, devolve null
+  let podePintar = true;
   const thumbs = new Map();
   function thumb(i) {
     if (thumbs.has(i)) return thumbs.get(i);
+    if (!podePintar) return null;
+    podePintar = false;
     const def = window.GAME.MAPS[i], c = document.createElement('canvas'); c.width = 40; c.height = 24;
     const g = c.getContext('2d');
     def.rows.forEach((row, y) => [...row].forEach((ch, x) => {
@@ -1194,6 +1198,7 @@
     }
 
     // votação do próximo mapa
+    podePintar = true;
     const choices = res.choices || [], votes = res.votes || [], mine = (res.mine || {})[info.myId];
     // até 3 opções: cartões grandes numa linha; mais que isso: grade compacta de 3 colunas
     const n = Math.min(choices.length, 9), big = n <= 3, perRow = big ? n : n>6?4:3, lines = Math.ceil(n / perRow);
@@ -1226,8 +1231,10 @@
       }
       const prev = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
       if (mi < 0) surpriseCard(ctx, big ? x + 15 : x + 6, big ? y + 8 : y + 7, big ? 120 : 60, big ? 72 : 36, t);
-      else if (big) ctx.drawImage(thumb(mi), x + 15, y + 8, 120, 72);
-      else ctx.drawImage(thumb(mi), x + 6, y + 7, 60, 36);
+      else {
+        const mini = thumb(mi);
+        if (mini) ctx.drawImage(mini, tx0, ty0, tw, th); else { ctx.fillStyle = '#121826'; ctx.fillRect(tx0, ty0, tw, th); }
+      }
       ctx.imageSmoothingEnabled = prev;
       const label = `[${k + 1}] ${mi < 0 ? 'SURPRESA!' : window.GAME.MAPS[mi].name}`, color = chosen ? '#f1c40f' : '#fff';
       if (big) text(ctx, label, x + cw / 2, y + 91, color, 8, 1);
