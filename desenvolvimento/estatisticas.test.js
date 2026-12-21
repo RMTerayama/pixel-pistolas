@@ -148,7 +148,7 @@ test('pasta .dados: na raiz do repositório (de desenvolvimento/ e de .salas/<ve
   assert.equal(pastaDados(__dirname), path.join(raiz, '.dados'));
   assert.equal(pastaDados(path.join(raiz, '.salas', 'abc123')), path.join(raiz, '.dados'));
   process.env.PP_DADOS = '/tmp/outro';
-  try { assert.equal(pastaDados(__dirname), '/tmp/outro'); } finally { delete process.env.PP_DADOS; }
+  try { assert.equal(pastaDados(__dirname), path.resolve('/tmp/outro')); } finally { delete process.env.PP_DADOS; }
 });
 
 test('Hall da Vergonha: piores marcas, médias só com 3 partidas ou mais', async t => {
