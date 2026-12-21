@@ -2,8 +2,8 @@
 
 Os bonecos dos jogadores são montados no jogo a partir de folhas PNG em
 `desenvolvimento/public/arte/personagens/`. Cada opção do editor (cabelo "Longo", roupa "Terno", chapéu "Cauboi"…)
-é um arquivo. Para trocar o desenho de uma peça, basta trocar o PNG dela. Os zumbis e o braço da arma (que gira com a
-mira) continuam desenhados por código em `skins.js`.
+é um arquivo. Para trocar o desenho de uma peça, basta trocar o PNG dela. Os zumbis (`zumbis.js`) e o braço da arma (que
+gira com a mira, em `skins.js`) continuam desenhados por código.
 
 A arte atual (estilo v3, no espírito dos fliperamas dos anos 90) é desenhada por código em
 `ferramentas/personagem-v3.js` e convertida em PNG por `ferramentas/exportar-personagens.js`. Cada parte do corpo é uma

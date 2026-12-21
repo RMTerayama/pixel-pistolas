@@ -133,6 +133,33 @@
     lin(c, 0.25, [58, 16, 84], 0.3), lin(c, 0.54, [104, 24, 92], 0.18), hex2rgb(c),
     lin(c, 1 - l, [255, 240, 196], l), lin(c, 1 - h, [255, 252, 232], h)];
 
+  // Sombreado das armas: cada região vira um volume em 5 tons (claro em cima, escuro embaixo), com brilho nas peças
+  // grossas e um risco escuro onde uma peça passa por cima da outra. Devolve outra grade, já sombreada.
+  function volume(g) {
+    const { w, h } = g, out = { w, h, px: g.px.slice(), reg: g.reg, det: new Uint8Array(w * h).fill(1) };
+    const dentro = (x, y, r) => x >= 0 && y >= 0 && x < w && y < h && !!g.px[y * w + x] && g.reg[y * w + x] === r;
+    const rampas = new Map(), rampa = c => { const k = c.join(); if (!rampas.has(k)) rampas.set(k, tons(c, { l: 0.3, h: 0.62 })); return rampas.get(k); };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, c = g.px[i], r = g.reg[i];
+      if (!c) continue;
+      if (!g.det[i]) {
+        let a = y, b = y, e = x, d = x;
+        while (dentro(x, a - 1, r)) a--; while (dentro(x, b + 1, r)) b++;
+        while (dentro(e - 1, y, r)) e--; while (dentro(d + 1, y, r)) d++;
+        const alt = b - a + 1, t = (y - a + 0.5) / alt, u = (x - e + 0.5) / (d - e + 1);
+        let k = alt === 1 ? 2 : alt === 2 ? (y === a ? 3 : 1) : t < 0.3 ? 3 : t < 0.62 ? 2 : t < 0.86 || alt < 5 ? 1 : 0;
+        if (alt > 3 && y === a && u > 0.18 && u < 0.5) k = 4;                 // brilho
+        if (x === d && d - e > 2 && k) k--;                                   // lado da sombra
+        out.px[i] = rampa(c)[k];
+      }
+      for (const [ox, oy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+        const nx = x + ox, ny = y + oy, j = ny * w + nx;
+        if (nx >= 0 && ny >= 0 && nx < w && ny < h && g.px[j] && g.reg[j] > r) { out.px[i] = mix(mul(out.px[i], 0.5), [47, 17, 60], 0.3); break; }
+      }
+    }
+    return out;
+  }
+
   // Sombra projetada: oval translúcida em subpixels (1/3 do pixel do mundo), que encolhe e clareia
   // com a altura (pulo, granada no ar, caixa caindo). (x, y) = centro no chão; rx = raio horizontal.
   function shadow(ctx, x, y, rx, alt = 0) {
@@ -152,7 +179,7 @@
     ctx.fillStyle = prev;
   }
 
-  const api = { lin, tons, LIGHT, SHADE, LINE, hex2rgb, mix, mul, ramp, grid, finish, shadow };
+  const api = { lin, tons, volume, LIGHT, SHADE, LINE, hex2rgb, mix, mul, ramp, grid, finish, shadow };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.HD2D = api;
 })();

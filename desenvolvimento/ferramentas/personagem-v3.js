@@ -11,73 +11,9 @@ const { GW: W, GH: H, SKIN_TONES, HAIR_COLORS } = SK;
 
 const RGB = h => HD.hex2rgb(h);
 const { lin, tons: ramp } = HD;
-const clareia = (r, q) => r.map(c => lin(c, 1 - q, [255, 255, 250], q));   // rampa desbotada (listras, barra do jeans)
-const tras = r => [r[0], r[0], r[1], r[2], r[2]];                         // membro do lado de trás: um tom abaixo
-const contato = c => lin(c, 0.27, [14, 5, 18]);                            // risco escuro onde uma parte encosta na outra
-const LUZ = (v => { const n = Math.hypot(...v); return v.map(x => x / n); })([-0.42, -0.72, 0.55]);
+const { clareia, tras, elip, caps, uniao, corta, osso, tela } = require('../public/volume');
 const PRETO = '#2a1024', DENTE = '#fffaf0', LATAO = '#ffd45a';
 const CALCAS = ['#3f78d8', '#383848', '#c79a5c', '#5f7a3c', '#e9e6ee', '#9a2f4e', '#868da0'];
-
-// ---------- formas: (x, y) -> normal [nx, ny, nz] ou null
-const elip = (cx, cy, rx, ry, e = 2) => (x, y) => {
-  const u = (x - cx) / rx, v = (y - cy) / ry;
-  if (Math.abs(u) ** e + Math.abs(v) ** e > 1) return null;
-  const nx = Math.sign(u) * Math.abs(u) ** (e - 1), ny = Math.sign(v) * Math.abs(v) ** (e - 1), m = Math.min(1, Math.hypot(nx, ny));
-  return [nx, ny, Math.sqrt(1 - m * m)];
-};
-const caps = (x0, y0, r0, x1, y1, r1 = r0) => (x, y) => {
-  const dx = x1 - x0, dy = y1 - y0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1)));
-  const r = r0 + (r1 - r0) * t, ex = (x - x0 - dx * t) / r, ey = (y - y0 - dy * t) / r, m = Math.hypot(ex, ey);
-  return m > 1 ? null : [ex, ey, Math.sqrt(1 - m * m)];
-};
-const uniao = (...f) => (x, y) => { let b = null; for (const g of f) { const n = g(x, y); if (n && (!b || n[2] > b[2])) b = n; } return b; };
-const corta = (f, ok) => (x, y) => ok(x, y) ? f(x, y) : null;
-// dois ossos (joelho, cotovelo): devolve a dobra e a ponta alcançada
-function osso(x0, y0, x1, y1, a, b, lado) {
-  let dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy) || 0.01; const mx = a + b - 0.05;
-  if (d > mx) { x1 = x0 + dx * mx / d; y1 = y0 + dy * mx / d; dx = x1 - x0; dy = y1 - y0; d = mx; }
-  const c = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - c * c));
-  return [x0 + dx * c / d + lado * h * dy / d, y0 + dy * c / d - lado * h * dx / d, x1, y1];
-}
-
-// ---------- camadas
-function tela(so) {
-  const slots = new Map(); let s = null, id = 0;
-  const slot = nome => {
-    if (so && !so.includes(nome)) { s = null; return; }
-    if (!slots.has(nome)) slots.set(nome, { px: new Array(W * H).fill(null), det: new Uint8Array(W * H).fill(2), lay: new Int16Array(W * H) });
-    s = slots.get(nome);
-  };
-  // o: th = limites dos tons, d = mais/menos luz, dobras = [x0, y0, x1, y1, força], textura(x, y), outra = [rampa, (x, y) => bool]
-  const part = (forma, r, o = {}) => {
-    if (!s) return;
-    id++;
-    const th = o.th || [-0.12, 0.26, 0.66, 0.9], novos = [];
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const n = forma(x, y); if (!n) continue;
-      let d = n[0] * LUZ[0] + n[1] * LUZ[1] + n[2] * LUZ[2] + (o.d || 0);
-      for (const [x0, y0, x1, y1, f] of o.dobras || []) {
-        const dx = x1 - x0, dy = y1 - y0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1)));
-        const ey = y - y0 - dy * t, q = Math.hypot(x - x0 - dx * t, ey);
-        if (q < 0.75) d -= f; else if (q < 1.7 && ey > 0) d += f * 0.55;
-      }
-      if (o.textura) d += o.textura(x, y);
-      let k = 0; while (k < 4 && d > th[k]) k++;
-      novos.push([y * W + x, (o.outra && o.outra[1](x, y) ? o.outra[0] : r)[k]]);
-    }
-    if (o.linha !== false) {
-      const meu = new Set(novos.map(n => n[0]));
-      for (const [i] of novos) for (const j of [i % W < W - 1 ? i + 1 : -1, i % W ? i - 1 : -1, i + W, i - W])
-        if (j >= 0 && j < W * H && !meu.has(j) && s.px[j] && s.lay[j] !== id) { s.px[j] = contato(s.px[j]); s.lay[j] = id; }
-    }
-    for (const [i, c] of novos) { s.px[i] = c; s.lay[i] = id; }
-  };
-  const p = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (s && x >= 0 && y >= 0 && x < W && y < H) { s.px[y * W + x] = RGB(c); s.lay[y * W + x] = ++id; } };
-  // pinta só onde a camada já tem desenho (estampas não vazam para fora)
-  const sobre = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (s && x >= 0 && y >= 0 && x < W && y < H && s.px[y * W + x]) p(x, y, c); };
-  const fila = (x0, x1, y, c, f = p) => { for (let x = Math.round(x0); x <= Math.round(x1); x++) f(x, y, c); };
-  return { slots, slot, part, p, sobre, fila };
-}
 
 // ---------- poses (as mesmas de QUADROS, em skins.js)
 const passo = q => {                                   // pé na corrida: [dx, altura, giro]
@@ -119,7 +55,7 @@ const TC = [-0.1, 0.32, 0.72, 0.98];                                            
 
 function buildSlots(sk, cores, pose) {
   const [, hair, , beard, outfit, pants, acc, hat, shoes, back] = sk, k = pose.k, f = pose.f | 0;
-  const { slots, slot, part, p, sobre, fila } = tela(pose.camadas);
+  const { slots, slot, part, p, sobre, fila } = tela(W, H, pose.camadas);
   const Q = posar(k, f), at = Q.atraso;
   const pele = ramp(cores.pele), cab = ramp(cores.cabelo, { l: 0.2, h: 0.42 }), roupa = ramp(cores.roupa);
   const branco = [RGB('#6f5f8e'), RGB('#b3a6c6'), RGB('#ece6ea'), RGB('#fffaf0'), RGB('#ffffff')];

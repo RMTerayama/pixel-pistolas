@@ -15,6 +15,8 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
   const { pickSpawn, bearing } = require('./combate').forGame(G);
 
   const players = new Map();   // id -> player
+  // visual fixo da Faísca (eixos de OPTIONS em skins.js): moicano ruivo, moletom, cicatriz, tênis colorido e jetpack
+  const FAISCA = [2, 2, 4, 0, 4, 1, 4, 0, 5, 4];
   const ghosts = new Map();    // token da aba -> placar de quem caiu (para reconectar sem perder pontos)
   let bullets = [];
   let grenades = [];
@@ -522,6 +524,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     }
     if (!bot && players.size === 1) {
       bot = addPlayer('[BOT] Faísca', null);
+      bot.skin = FAISCA;
       rules = makeRules();               // treino: todos contra todos, sem times
       rules.start();
       zone = newZone(0);

@@ -126,11 +126,11 @@ test('personagem: faixa do time, cor da roupa e quadros diferentes mudam o desen
   assert.notEqual(key(S.buildPlayer(sk, '#e74c3c', { k: 'idle', f: 0, look: -1 })), key(S.buildPlayer(sk, '#e74c3c', { k: 'idle', f: 0, look: 1 })), 'olhar acompanha a mira');
 });
 
-test('zumbis: 3 tipos x 4 variações x 6 quadros, olhos que brilham e brutamontes maior', () => {
+test('zumbis: 3 tipos x 4 variações x 11 quadros, olhos que brilham e brutamontes maior', () => {
   const key = g => g.px.map(c => c ? c.join(',') : '').join('|');
   for (let kind = 0; kind < 3; kind++) for (let v = 0; v < 4; v++) {
     const seen = new Set();
-    for (let f = 0; f < 6; f++) {
+    for (let f = 0; f < 11; f++) {
       const g = S.buildZombie(kind, v, f);
       assert.equal(g.w, kind === 2 ? S.BW : S.GW);
       assert.equal(g.eyes.length, 2, 'dois olhos');
@@ -138,7 +138,17 @@ test('zumbis: 3 tipos x 4 variações x 6 quadros, olhos que brilham e brutamont
       assert.ok(pixels(g) > (kind === 2 ? 1000 : 450));
       seen.add(key(g));
     }
-    assert.ok(seen.size >= 5, `animação do tipo ${kind}`);
+    assert.equal(seen.size, 11, `animação do tipo ${kind}`);
   }
   assert.ok(S.BH > S.GH && S.BW > S.GW);
+});
+
+test('armas: o sombreado em 5 tons mantém o contorno da peça e os detalhes, e escurece de cima para baixo', () => {
+  const g = HD.grid(8, 8);
+  g.layer(); g.R(1, 1, 6, 6, '#c06040'); g.D(3, 3, '#ffffff');
+  const v = HD.volume(g), soma = i => v.px[i].reduce((a, b) => a + b, 0);
+  for (let i = 0; i < 64; i++) assert.equal(!!v.px[i], !!g.px[i]);
+  assert.deepEqual(v.px[3 * 8 + 3], [255, 255, 255]);
+  assert.ok(soma(1 * 8 + 4) > soma(4 * 8 + 4) && soma(4 * 8 + 4) > soma(6 * 8 + 4));
+  assert.ok(v.det.every(Boolean), 'não recebe luz de novo');
 });

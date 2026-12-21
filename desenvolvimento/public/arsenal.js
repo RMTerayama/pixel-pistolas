@@ -241,7 +241,7 @@ const Arsenal = (() => {
     const key = id + (vflip ? 'v' : '');
     let c = cache.get(key);
     if (c) return c;
-    const out = HD.finish(grid(id, vflip));
+    const out = HD.finish(HD.volume(grid(id, vflip)));
     c = document.createElement('canvas'); c.width = out.w; c.height = out.h;
     const cx = c.getContext('2d'), img = cx.createImageData(out.w, out.h);
     img.data.set(out.data); cx.putImageData(img, 0, 0);
