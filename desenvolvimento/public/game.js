@@ -1284,6 +1284,39 @@ function drawEffects(dt) {
 let hpGhost = 1, hudT = 0;
 // escala de um sprite em subpixels (1/3 px) no HUD para cada subpixel cair num número inteiro de pixels da tela
 const crisp = s => { const k = VIEW.hk || 1, n = Math.max(1, Math.round(k / 3 * s)); return 3 * n / k; };
+// cartão do jogador (mockups v2): retrato com o rosto do seu personagem, nome, vida e escudo, no canto de cima
+function playerCard(m, md, hpf, hpColor) {
+  const x = 2, y = 1, w = 74, h = 33, team = teamColor(m);
+  ctx.save();
+  ctx.globalAlpha = hudFade(0, 0, x + w + 2, y + h + 2);
+  Hud.panel(ctx, x, y, w, h, { accent: team || null, alpha: 0.9 });
+  // retrato: fundo com luz em cima, o personagem ampliado e recortado na altura do rosto
+  const px = x + 4, py = y + 4, pw = 24, ph = h - 8;
+  ctx.fillStyle = Hud.OUT; ctx.fillRect(px - 1, py - 1, pw + 2, ph + 2);
+  ctx.fillStyle = '#2a3550'; ctx.fillRect(px, py, pw, ph);
+  ctx.fillStyle = '#34426a'; ctx.fillRect(px, py, pw, ph / 2);
+  ctx.fillStyle = team || m.c || '#67f1c7'; ctx.globalAlpha *= 0.35; ctx.fillRect(px, py + ph - 6, pw, 6); ctx.globalAlpha /= 0.35;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(px, py, pw, ph); ctx.clip();
+  const sc = crisp(2);
+  ctx.translate(px + pw / 2, py + ph / 2 + 5.5 * sc); ctx.scale(sc, sc);
+  SKINS.draw(ctx, m, 0, 0, { moving: false, t: 0, jz: 0, flip: false, flash: 0, team: team || '' });
+  ctx.restore();
+  if (!m.al) { ctx.fillStyle = 'rgba(10,7,18,.6)'; ctx.fillRect(px, py, pw, ph); Hud.icon(ctx, 'caveira', px + pw / 2, py + ph / 2, 1.5); }
+  ctx.fillStyle = Hud.GOLD.dk; ctx.fillRect(px, py + ph - 1 / 3, pw, 1 / 3); ctx.fillRect(px + pw - 1 / 3, py, 1 / 3, ph);
+  // nome e barras
+  const lx = px + pw + 4, bw = x + w - 4 - lx;
+  ctx.font = 'bold 7px "Courier New", monospace';
+  let name = String(m.n || '');
+  while (name.length > 1 && ctx.measureText(name).width > bw) name = name.slice(0, -1);
+  if (name !== String(m.n || '')) name = name.slice(0, -1) + '…';
+  txt(name, lx, y + 11, team || '#ffe9a8', 'left', 7);
+  Hud.icon(ctx, 'vida', lx + 2, y + 17, 2 / 3);
+  Hud.bar(ctx, lx + 6, y + 15, bw - 6, 5, hpf, hpColor, { ghost: hpGhost, t: hudT });
+  Hud.icon(ctx, 'escudo', lx + 2, y + 25, 2 / 3);
+  Hud.bar(ctx, lx + 6, y + 23, bw - 6, 4, (m.shield || 0) / G.SHIELD, '#73dafa');
+  ctx.restore();
+}
 function drawHUD(dt) {
   const m = meLatest();
   let fy = 14;
@@ -1373,6 +1406,7 @@ function drawHUD(dt) {
     else { ctx.fillStyle = '#0a1020ef'; ctx.fillRect(78, 0, 370, 15); }
     txt('ABATES ' + m.k + '    MORTES ' + m.d, 86, 10, '#ffdf88');
     txt((latest.practice ? 'TREINO' : latest.p.length + ' NA SALA') + '   [TAB] PLACAR', 202, 10, '#d2ddf8');
+    if (window.Hud && window.SKINS) playerCard(m, md, hpf, hpColor);
     const noBoxes = md.id === 'corrida' || (md.mods || []).some(id => id === 'faca' || id === 'semcaixas');
     if (md.id === 'corrida') txt(`ARMA ${m.sc}/${G.LADDER.length + 1}`, 360, 10, '#ffbd80');
     else if (m.sc !== undefined) txt('PONTOS ' + m.sc, 360, 10, '#ffe18b');
