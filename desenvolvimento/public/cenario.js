@@ -26,7 +26,7 @@ const Cenario = (() => {
     farm: { dx: 3, dy: 4, a: 0.22, col: '40,30,8' },
     city: { dx: 7, dy: 9, a: 0.26, col: '30,12,46' },           // fim de tarde: sombra longa
   };
-  const TALL = new Set(['casa', 'saloon', 'xerife', 'bilheteria', 'capela', 'cripta', 'guindaste', 'torre', 'conteiner', 'locomotiva', 'quiosque', 'celeiro']);
+  const TALL = new Set(['casa', 'saloon', 'xerife', 'bilheteria', 'capela', 'cripta', 'guindaste', 'torre', 'conteiner', 'locomotiva', 'quiosque', 'celeiro', 'predio']);
   const RUBBLE = {
     west: ['#4a2f1b', '#7f5230', '#b07a45'], station: ['#4b4741', '#7d7870', '#aaa59a'], beach: ['#4b5459', '#6f7a80', '#b3bec3'],
     cemetery: ['#2a2930', '#56555f', '#8d8b96'], port: ['#5c5950', '#8c887e', '#b9b5aa'], park: ['#3a4a2e', '#6b7a52', '#a2b07a'],

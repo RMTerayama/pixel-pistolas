@@ -1,7 +1,7 @@
 // Pixel Pistolas — objetos do cenário com volume em 5 tons (o mesmo motor dos personagens, volume.js).
 // Cada objeto é uma grade de 3 subpixels por pixel do mundo, com margem em volta para folhas e telhados que passam do
-// tamanho de colisão (que não muda: vem da grade do mapa). temas.js pede o desenho pronto com pinta(); o que ainda não
-// está aqui continua desenhado lá. As funções de desenho são puras: rodam no Node.
+// tamanho de colisão (que não muda: vem da grade do mapa). temas.js pede o desenho pronto com pinta() e guarda
+// um desenho simples de reserva. As funções de desenho são puras: rodam no Node.
 (() => {
   const node = typeof window === 'undefined';
   const HD = node ? require('./hd2d') : window.HD2D, V = node ? require('./volume') : window.Volume;
@@ -52,7 +52,7 @@
   // letras 5x7 para as placas
   const LETRA = { S: '01111100001000001110000010000111110', A: '01110100011000111111100011000110001', L: '10000100001000010000100001000011111', O: '01110100011000110001100011000101110', N: '10001110011010110011100011000110001',
     X: '10001100010101000100010101000110001', E: '11111100001000011110100001000011111', R: '11110100011000111110101001001010001', I: '11111001000010000100001000010011111', F: '11111100001000011110100001000010000', B: '11110100011000111110100011000111110', P: '11110100011000111110100001000010000', '.': '00000000000000000000000000110001100',
-    G: '01110100011000010111100011000101110', T: '11111001000010000100001000010000100', D: '11110100011000110001100011000111110', C: '01110100011000010000100001000101110', V: '10001100011000110001100010101000100' };
+    G: '01110100011000010111100011000101110', T: '11111001000010000100001000010000100', D: '11110100011000110001100011000111110', C: '01110100011000010000100001000101110', V: '10001100011000110001100010101000100', J: '00111000100001000010000101001001100', H: '10001100011000111111100011000110001', 5: '11111100001111000001000011000101110', 1: '00100011000010000100001000010001110' };
   function letreiro(o, s, cx, y, cor, k = 2, luz = null) {
     const passo = 6 * k, x0 = Math.round(cx - (s.length * passo - k) / 2);
     [...s].forEach((l, i) => { const d = LETRA[l] || ''; for (let a = 0; a < 35; a++) if (d[a] === '1') for (let u = 0; u < k; u++) for (let v = 0; v < k; v++) {
@@ -778,15 +778,220 @@
     o.part(o.corta(o.B(28, 15, 9, 9, { b: 1 }), (x, y) => x + y > 44), '#fff4e0'); o.part(o.C(14, 19, 1.8, 20, 22, 1.8), '#ffd22e');                                                 // guardanapo e casca de banana
   };
 
+  // ================= Estação
+  function rosto(o, x, y, r, pele, cabelo) {                   // passageiro na janela
+    o.part(o.E(x, y, r, r * 1.08, 2), pele, { th: [-0.8, -0.35, 0.6, 0.95] }); if (cabelo) o.part(o.corta(o.E(x, y - r * 0.35, r * 1.15, r, 2), (a, b) => b < y - r * 0.3), cabelo);
+    o.p(x - Math.round(r * 0.4), y, '#3a2030'); o.p(x + Math.round(r * 0.4), y, '#3a2030');
+  }
+  const PELE = ['#f0b48a', '#a8684a', '#ffd8b0', '#c88a5c', '#8fc45a'], CABELO = ['#6a3c2c', '#2c2438', '#ffb93e', '#c8402e', '#4a6a34'];
+  function rodinha(o, x, y, r) { o.part(o.E(x, y, r, r, 2), '#5a5870'); o.part(o.E(x, y, r * 0.55, r * 0.55, 2), '#a8b0c4'); o.part(o.E(x, y, 1.6, 1.6, 2), '#5a5870', { linha: false }); }
+  D.vagao = (o, idx) => {
+    const { W, H } = o, c = ['#3a7ed8', '#e0483a', '#3fa85a', '#f5a02c'][idx], T = 44;
+    for (const s of [0, 1]) { o.part(o.Deit(s ? W - 4 : -10, 62, 14, 9), '#5a5870'); o.part(o.B(s ? W + 5 : -11, 58, 6, 17, { b: 1.5 }), '#7a7e92'); }                     // engates
+    o.part(o.B(4, H - 14, W - 8, 10, { b: 1 }), '#4a4660'); for (const x of [26, 48, W - 48, W - 26]) rodinha(o, x, H - 7, 8);
+    for (let x = 78; x < W - 90; x += 46) o.part(o.B(x, H - 12, 30, 9, { b: 1.5 }), '#6a6e84');
+    // lateral
+    o.part(o.B(0, T - 4, W, H - T - 6, { b: 1.5, r: 3 }), c, { d: -0.04 }); o.part(o.B(1, H - 24, W - 2, 6, { b: 0 }), '#fff4e4', { linha: false }); o.part(o.B(1, H - 16, W - 2, 5, { b: 0 }), c, { d: -0.3, linha: false });
+    // portas e janelas com gente
+    const portas = [30, W - 66]; if (W > 340) portas.push(W / 2 - 18);
+    for (const x of portas) {
+      o.part(o.B(x - 2, T + 1, 40, H - T - 14, { b: 1 }), '#e8e4f0'); for (const a of [x, x + 18]) { o.part(o.B(a, T + 3, 18, H - T - 17, { b: 1 }), c, { d: 0.12 }); o.part(o.B(a + 4, T + 7, 10, 16, { b: 1, r: 2 }), '#8ad8ff', { textura: (u, v) => ((u + v) % 16 < 5 ? 0.4 : 0) }); }
+      o.p(x + 15, T + 27, '#3a2c44'); o.p(x + 20, T + 27, '#3a2c44');
+    }
+    for (let x = 5, k = 0; x < W - 24; x += 1) {
+      if (portas.some(p => x + 24 > p - 5 && x < p + 41)) continue;
+      o.part(o.B(x, T + 5, 23, 19, { b: 1.5, r: 2 }), '#e8e4f0'); o.part(o.B(x + 3, T + 8, 17, 13, { b: 0 }), '#ffd878', { d: 0.12, linha: false });
+      const v = rnd(k, idx + 3); if (v > 0.35) { const q = k === 4 && idx === 1 ? 4 : Math.floor(rnd(idx, k) * 4); const gx = x + 11, gy = T + 16; o.part(o.corta(o.E(gx, gy + 7, 8, 6, 2), (a, b) => b < T + 21), FESTA[(k + idx) % 5]); rosto(o, gx, gy, 4.4, PELE[q], CABELO[(k + q) % 5]); }
+      k++; x += 27;
+    }
+    // teto abaulado de chapa, com ar-condicionado
+    o.part(o.corta(o.Deit(-2, -8, W + 4, 58), (x, y) => x > 1 - (y > 0 ? 3 : 0) && x < W - 2 + (y > 0 ? 3 : 0)), '#b8bcd0', { th: [-0.1, 0.28, 0.72, 0.97], textura: (x, y) => ((x + 400) % 22 < 1 ? -0.4 : (x + 400) % 22 < 2 ? 0.2 : 0) });
+    o.part(o.Deit(-3, T - 1, W + 6, 5), c, { d: 0.05 });
+    for (let x = 40; x < W - 60; x += 88) {
+      o.part(o.B(x, 4, 48, 24, { b: 2.5, r: 2 }), '#d8dcea'); for (const a of [x + 13, x + 35]) { o.part(o.E(a, 15, 8.4, 7.6, 2), '#5a5870', { d: -0.3 }); for (let g = 0; g < 4; g++) { const an = g * Math.PI / 2 + 0.5; o.part(o.C(a, 15, 1.2, a + Math.cos(an) * 5.6, 15 + Math.sin(an) * 5, 1.6), '#a8b0c4', { linha: false }); } }
+      o.part(o.E(x + 66, 18, 5, 3.4, 2), '#d8dcea');
+    }
+    if (idx === 3) gato(o, W - 34, 14, '#ffb060');
+  };
+  D.locomotiva = o => {
+    const { W, H } = o, P = '#5c5a7c', LT = '#ffc83a', V = '#e0402e';
+    // chassi vermelho e limpa-trilhos
+    o.part(o.B(4, 62, W - 30, 14, { b: 2 }), V, { d: -0.08 }); o.fila(8, W - 32, 66, '#ffd878');
+    o.part(o.corta(o.B(W - 34, 58, 34, 36, { b: 0, n: [0.3, 0.1, 0.8] }), (x, y) => x < W - 26 + (y - 58) * 0.74), V, { textura: x => ((x - W + 34) % 7 < 2 ? -0.42 : 0.06) }); o.part(o.B(W - 38, 56, 24, 8, { b: 2 }), V);
+    // caldeira com cintas de latão
+    o.part(o.Deit(70, 6, W - 104, 54), P, { th: [-0.55, 0.0, 0.62, 0.93] });
+    for (const x of [92, 128, 164, 200]) o.part(o.Deit(x, 5, 6, 56), LT);
+    o.part(o.corta(o.E(W - 36, 33, 12, 28, 2), (x, y) => x > W - 38), P, { d: 0.1 }); o.part(o.E(W - 31, 33, 7, 17, 2), LT); o.part(o.E(W - 30, 33, 4, 12, 2), P);
+    // chaminé, domos, sino e farol
+    o.part(o.Cil(211, -8, 18, 20), P); o.part(o.corta(o.E(220, -10, 17, 13, 3), (x, y) => y < -4), P, { d: 0.06 }); o.part(o.E(220, -19, 15, 4, 2), LT); o.part(o.E(220, -19, 10, 2.2, 2), '#2c2438', { d: -0.4 });
+    o.part(o.uni(o.E(146, 2, 13, 12, 2), o.B(132, 4, 28, 6, { b: 1, r: 2 })), LT); o.part(o.C(181, 6, 1.6, 181, -6, 1.6), P); o.part(o.uni(o.E(181, -4, 6, 7, 2), o.B(174, 0, 14, 4, { b: 1 })), LT); o.part(o.uni(o.E(108, 4, 8, 9, 2), o.B(99, 5, 18, 5, { b: 1, r: 2 })), V);
+    o.part(o.B(W - 48, -4, 18, 17, { b: 2, r: 2 }), P); o.part(o.E(W - 30, 4, 5.5, 8, 2), '#fff0a0', { d: 0.3 });
+    // cabine com o maquinista de boné
+    o.part(o.B(4, -2, 70, 66, { b: 2 }), V); o.part(o.B(10, 38, 58, 20, { b: 1.5 }), V, { d: -0.12 }); letreiro(o, '15', 40, 42, '#ffd23e', 2, '#8a1c2c');
+    o.part(o.B(12, 8, 54, 27, { b: 2 }), LT); o.part(o.B(15, 11, 48, 21, { b: 0 }), '#ffd878', { linha: false, d: 0.1 });
+    o.part(o.corta(o.E(42, 33, 14, 9, 2), (x, y) => y < 32), '#3a7ed8'); o.part(o.E(43, 22, 7, 7, 2), '#f0b48a'); o.part(o.corta(o.E(43, 19, 8, 7, 2), (x, y) => y < 19), '#3a7ed8'); o.part(o.B(45, 17, 11, 3, { b: 1 }), '#3a7ed8', { d: -0.2 }); o.p(45, 22, '#3a2030'); o.p(49, 22, '#3a2030'); o.fila(43, 50, 25, '#e8e0ea'); o.fila(44, 49, 26, '#e8e0ea');                   // bigode branco
+    o.part(o.Deit(-4, -13, 86, 14), P); o.part(o.Deit(-6, -3, 90, 5), LT);
+    // rodas motrizes e biela
+    for (const x of [30, 96, 134, 172]) {
+      o.part(o.E(x, 78, 17, 17, 2), P, { d: -0.12 }); o.part(o.E(x, 78, 13.6, 13.6, 2), V); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; o.part(o.C(x, 78, 1.2, x + Math.cos(a) * 12, 78 + Math.sin(a) * 12, 1.2), '#8a2438', { linha: false }); } o.part(o.E(x, 78, 4, 4, 2), LT);
+    }
+    for (const x of [214, 240]) rodinha(o, x, 84, 10); o.part(o.Deit(92, 80, 86, 5), '#d8dcea'); for (const x of [96, 134, 172]) o.part(o.E(x, 82, 3.4, 3.4, 2), '#a8b0c4'); o.part(o.B(202, 62, 32, 15, { b: 2 }), P); o.part(o.Deit(176, 74, 30, 4), '#d8dcea');
+  };
+  D.pilar = o => {
+    const c = '#3f9a6a';
+    o.part(o.B(2, 36, 44, 11, { b: 2 }), '#a8a2b4', { textura: gasta(3) }); o.part(o.B(7, 28, 34, 10, { b: 2 }), '#c0bacb');
+    o.part(o.Cil(16, 0, 16, 30), c, { textura: x => (Math.round(x - 16) % 4 === 0 ? -0.3 : 0) }); for (const [y, w] of [[25, 24], [12, 20], [-3, 26]]) o.part(o.B(24 - w / 2, y, w, 5, { b: 1.5, r: 1 }), c, { d: 0.06 });
+    // cestos de flores pendurados
+    for (const s of [-1, 1]) { const x = 24 + s * 18; o.part(o.C(24 + s * 8, 0, 1.6, x, 1, 1.6), c); o.part(o.C(x, 1, 0.8, x, 8, 0.8), '#e8e4f0'); o.part(o.corta(o.E(x, 16, 7.4, 8, 2), (a, b) => b > 15), '#b8703c'); for (let k = 0; k < 6; k++) { const a = x - 6 + (k % 3) * 6, b = 11 + (k > 2 ? 4 : 0); o.part(o.E(a, b, 3.6, 3.2, 2), k % 2 ? '#4aa644' : ['#ff6a9a', '#ffd23e', '#ffffff'][(k + (s > 0)) % 3]); } }
+    // lampião
+    o.part(o.B(17, -8, 14, 5, { b: 1 }), c); o.part(o.B(16, -20, 16, 13, { b: 1, r: 1 }), '#ffd23e', { d: 0.25 }); for (const x of [17, 24, 30]) o.col(x, -19, -9, '#2a5a48'); o.part(o.corta(o.E(24, -17, 11, 5, 2), (x, y) => y < -16), c, { d: 0.1 });
+  };
+  D.banco = (o, idx) => {
+    const { W } = o, m = '#d08a4c', f = '#5a5870';
+    for (const x of [8, W - 14]) { o.part(o.C(x + 3, 4, 2.2, x + 3, 30, 2.2), f); o.part(o.C(x + 3, 32, 2.6, x, 46, 2.2), f); o.part(o.C(x + 3, 32, 2.6, x + 6, 46, 2.2), f); }
+    for (const y of [3, 12, 21]) o.part(o.B(1, y, W - 2, 8, { b: 1.5, r: 1 }), m, { textura: (x, b) => (rnd(Math.floor(x / 9), b) > 0.86 ? -0.24 : 0) });
+    o.part(o.B(-1, 30, W + 2, 8, { b: 1.5, n: [0, -0.6, 0.8] }), m, { d: 0.08 }); o.part(o.B(-1, 37, W + 2, 5, { b: 1 }), m, { d: -0.2 });
+    for (const x of [2, W - 9]) o.part(o.uni(o.C(x + 3, 20, 2.4, x + 3, 32, 2.4), o.C(x - 1, 20, 2.4, x + 7, 20, 2.4)), f);
+    if (idx) {                                                // mala e chapéu de alguém que perdeu o trem
+      o.part(o.corta(o.E(60, 13, 7, 6, 2), (x, y) => Math.hypot(x - 60, y - 13) > 4 && y < 14), '#6a3c2c'); o.part(o.B(42, 13, 37, 24, { b: 2, r: 3 }), '#b8583a'); for (const x of [48, 70]) o.part(o.B(x, 13, 4, 24, { b: 1 }), '#f0c070'); o.part(o.B(56, 20, 9, 7, { b: 1 }), '#fff0d0'); o.part(o.E(26, 30, 12, 3.6, 2), '#6a5a8a'); o.part(o.corta(o.E(26, 28, 7.4, 9, 2.4), (x, y) => y < 29), '#6a5a8a'); o.part(o.Deit(19, 25, 14, 3), '#f0483c');
+    } else { gato(o, 30, 26, '#ff9a4a'); o.part(o.corta(o.B(54, 20, 26, 14, { b: 1, n: [0, -0.4, 0.9] }), (x, y) => x > 54 + (34 - y) * 0.2), '#fff4e4'); o.fila(59, 76, 23, '#3a2c44'); o.fila(59, 76, 24, '#3a2c44'); for (const y of [27, 30]) o.fila(59, 74, y, '#8a849a'); }   // gato e jornal
+  };
+  D.banca = o => {
+    const { W, H } = o, c = '#35a860', cx = W / 2;
+    o.part(o.B(3, 24, W - 6, H - 28, { b: 0 }), '#4a2c44', { d: -0.4 });
+    // revistas penduradas, jornaleiro e balcão
+    for (let k = 0; k < 6; k++) { const x = k < 3 ? 8 + k * 9 : W - 34 + (k - 3) * 9; o.part(o.B(x, 40, 8, 12, { b: 1 }), FESTA[k % 5], { d: 0.08 }); o.fila(x + 1, x + 6, 42, '#fff4e4'); o.part(o.E(x + 4, 48, 2, 2, 2), '#fff4e4', { linha: false }); }
+    o.part(o.corta(o.E(cx, 66, 12, 12, 2), (x, y) => y < 62), '#f0f0fa'); rosto(o, cx, 50, 7, '#c88a5c', null); o.part(o.corta(o.E(cx, 47, 8.4, 6, 2), (x, y) => y < 47), c); o.part(o.B(cx - 2, 45, 13, 3, { b: 1 }), c); o.fila(cx - 4, cx + 4, 54, '#5a3a2c');
+    o.part(o.B(0, 60, W, 7, { b: 1.5, n: [0, -0.6, 0.8] }), '#f0b468'); o.part(o.B(1, 66, W - 2, H - 67, { b: 1.5 }), c, { d: -0.1 });
+    for (let k = 0; k < 6; k++) { const x = 6 + k * 14.4; o.part(o.B(x, 71, 12, 18, { b: 1 }), ['#f0483c', '#fff4e4', '#3b86f0', '#ffc62e', '#c860e0', '#fff4e4'][k]); o.part(o.B(x + 2, 73, 8, 3, { b: 0 }), k % 2 ? '#3a2c44' : '#fff4e4', { linha: false }); o.part(o.E(x + 6, 82, 3, 3.6, 2), PELE[k % 5], { linha: false }); }
+    for (const [x, y] of [[16, 57], [30, 57], [70, 57]]) { o.part(o.B(x - 7, y - 1, 14, 5, { b: 1 }), '#fff4e4'); o.fila(x - 5, x + 4, y + 1, '#8a849a'); }                                                           // pilhas de jornal
+    // toldo e placa
+    const f = x => (x + 6) % 12;
+    o.part(o.corta(o.B(-6, 6, W + 12, 34, { b: 0, n: [0, -0.35, 0.9] }), (x, y) => y < 31 + Math.sqrt(Math.max(0, 1 - ((f(x) - 5.5) / 6) ** 2)) * 6), c, { outra: ['#fff4e0', x => Math.floor((x + 6) / 12) % 2 === 0], textura: (x, y) => (f(x) < 1 ? -0.4 : 0) + (y > 29 ? -0.22 : 0) });
+    o.part(o.B(-2, -8, W + 4, 26, { b: 2, r: 2 }), '#2a7a58'); o.part(o.B(2, -4, W - 4, 18, { b: 1 }), '#ffd878'); letreiro(o, 'JORNAIS', cx, -2, '#2a5a48', 2, '#fff8dc');
+  };
+  D.bilheteria = o => {
+    const { W, H } = o, cx = W / 2, c = '#3f78b8', RH = 66;
+    o.part(o.B(2, RH - 6, W - 4, H - RH + 5, { b: 0 }), c, { textura: (x, y) => tabuas(12, 4)(x, y) * 0.8 - (y < RH + 9 ? 0.34 : 0) }); o.part(o.B(0, H - 8, W, 8, { b: 2 }), '#a8a2b4');
+    // telhado de zinco, com a ponta do relógio no meio
+    o.part(o.B(-4, 4, W + 8, RH - 4, { b: 0, n: [0, -0.25, 0.95] }), '#4a90d0', { d: -0.08, textura: (x, y) => { const u = (x + 100) % 14; return (u < 2 ? 0.26 : u < 3 ? -0.34 : 0) - y / RH * 0.12; } }); o.part(o.Deit(-6, RH - 4, W + 12, 8), '#fff0d8'); o.part(o.Deit(-6, 0, W + 12, 8), '#fff0d8');
+    // guichês com bilheteiros
+    for (const [x, k] of [[12, 0], [W - 52, 1]]) {
+      o.part(o.B(x, H - 48, 40, 32, { b: 2 }), '#fff0d8'); o.part(o.B(x + 4, H - 44, 32, 24, { b: 0 }), '#ffd878', { d: 0.12, linha: false }); o.part(o.corta(o.E(x + 20, H - 18, 11, 10, 2), (a, b) => b < H - 20), k ? '#c860e0' : '#35a860'); rosto(o, x + 20, H - 32, 6.4, PELE[k ? 1 : 2], CABELO[k ? 1 : 3]);
+      for (let a = x + 8; a < x + 36; a += 8) o.col(a, H - 44, H - 38, '#8a5a24'); o.part(o.B(x - 3, H - 20, 46, 6, { b: 1.5, n: [0, -0.5, 0.8] }), '#d08a4c');
+    }
+    o.part(arco(o, cx - 20, H - 58, 40, 56), '#fff0d8'); o.part(arco(o, cx - 16, H - 54, 32, 52), '#a8623a', { textura: tabuas(8, 2) }); o.part(o.B(cx - 10, H - 42, 20, 16, { b: 1 }), '#8ad8ff', { textura: (x, y) => ((x + y) % 18 < 5 ? 0.4 : 0) }); o.part(o.E(cx + 10, H - 18, 2.2, 2.2, 2), '#ffd23e');
+    // letreiro
+    o.part(o.B(cx - 58, RH - 10, 116, 24, { b: 2 }), '#a8283a'); o.part(o.B(cx - 54, RH - 6, 108, 16, { b: 0 }), '#ffc83a', { linha: false }); letreiro(o, 'BILHETES', cx, RH - 5, '#7a1c34', 2, '#fff6cc');
+    // torre do relógio
+    o.part(o.corta(o.B(cx - 34, -22, 68, 30, { b: 0, n: [-0.1, -0.3, 0.9] }), (x, y) => Math.abs(x + 0.5 - cx) < (y + 23) * 1.7 + 3), '#e0483a', { textura: ripas(7, 11, 60) }); o.part(o.B(cx - 26, 4, 52, 50, { b: 2 }), '#fff0d8'); o.part(o.Deit(cx - 36, 4, 72, 6), '#fff0d8');
+    o.part(o.E(cx, 31, 20, 20, 2), '#ffc83a'); o.part(o.E(cx, 31, 16.4, 16.4, 2), '#fffaf0', { th: [-0.95, -0.8, 0.2, 0.8] }); for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, r = 13; o.p(Math.round(cx + Math.cos(a) * r - 0.5), Math.round(31 + Math.sin(a) * r - 0.5), '#3a2c44'); if (k % 3 === 0) o.p(Math.round(cx + Math.cos(a) * (r - 1) - 0.5), Math.round(31 + Math.sin(a) * (r - 1) - 0.5), '#3a2c44'); }
+    o.part(o.C(cx, 31, 1.2, cx, 21, 0.9), '#3a2c44', { linha: false }); o.part(o.C(cx, 31, 1.2, cx + 7, 35, 0.9), '#3a2c44', { linha: false }); o.part(o.E(cx, 31, 2, 2, 2), '#e0483a', { linha: false });
+  };
+
+  // ================= Cidade
+  D.carro = (o, idx) => {
+    const { W, H } = o, c = ['#f0483c', '#ffc62e', '#3b8af0', '#f0f0fa', '#35b888', '#a868e0'][idx], vidro = { d: 0.02, textura: (x, y) => ((x + y) % 22 < 6 ? 0.4 : 0) }, V = '#7ac8f4';
+    if (W > H) {                                              // de lado, andando para a direita
+      for (const x of [20, 76]) o.part(o.E(x, 39, 11, 9, 2), '#3a3450', { d: -0.3 });
+      const cab = e => o.corta(o.B(16 + e, 0 + e, 60 - 2 * e, 26 - e, { b: e ? 0 : 2 }), (x, y) => x > 16 + e + Math.max(0, 22 - y) * 0.42 && x < 76 - e - Math.max(0, 22 - y) * 0.7);
+      o.part(cab(0), c, { d: 0.08 }); o.part(cab(4), V, vidro);
+      if (idx !== 5) { rosto(o, 53, 15, 4.6, PELE[idx % 4], CABELO[(idx + 1) % 5]); } o.part(o.B(42, 3, 5, 20, { b: 1 }), c);
+      o.part(o.uni(o.B(0, 19, 96, 19, { b: 2.5, r: 6 }), o.B(2, 28, 92, 12, { b: 2, r: 2 })), c); o.part(o.B(1, 34, 94, 5, { b: 1.5, r: 1 }), '#c8ccd8');
+      o.col(33, 22, 34, tons(c)[1]); o.col(62, 22, 34, tons(c)[1]); for (const x of [36, 65]) o.fila(x, x + 4, 25, '#fff4e4');
+      for (const x of [20, 76]) { o.part(o.corta(o.E(x, 38, 11.4, 11, 2), (a, b) => b < 36), c, { d: -0.12 }); o.part(o.E(x, 39, 8.6, 8.4, 2), '#4a4460'); o.part(o.E(x, 39, 4.8, 4.8, 2), '#d8dcea'); o.part(o.E(x, 39, 1.6, 1.6, 2), '#7a7e92', { linha: false }); }
+      o.part(o.E(92, 26, 3.4, 4.4, 2), '#fff0a0', { d: 0.3 }); o.part(o.B(0, 23, 4, 7, { b: 1 }), '#ff3a3a', { d: 0.15 });
+      if (idx === 1) { for (let x = 10; x < 86; x += 4) for (let v = 0; v < 2; v++) for (let u = 0; u < 4; u++) if ((x / 2 + v * 2) % 4 < 2 && x !== 30) o.sobre(x + u, 30 + v * 2, '#3a2c44'); o.part(o.B(29, -11, 30, 12, { b: 1.5, r: 2 }), '#fff0a0', { d: 0.15 }); letreiro(o, 'TAXI', 44.5, -8, '#3a2c44', 1); }
+      if (idx === 5) { o.part(o.Deit(8, -8, 78, 7), '#ff8a3a', { outra: ['#fff4e0', (x, y) => Math.abs(y + 4.5) < 1.2] }); for (const x of [30, 60]) o.part(o.C(x, -2, 1.3, x, 2, 1.3), '#5a5870'); }   // prancha no teto
+      if (idx === 4) { o.part(o.B(26, -9, 34, 11, { b: 1.5 }), '#c88048'); for (const x of [34, 50]) o.part(o.B(x, -9, 3, 11, { b: 0 }), '#6a3c2c'); o.part(o.B(38, -16, 14, 8, { b: 1.5 }), '#c860e0'); }   // mudança
+      if (idx === 0) o.part(o.B(4, 14, 14, 3, { b: 1 }), c, { d: 0.1 });                                                                                                                                     // aerofólio
+    } else {                                                  // de frente, descendo a rua
+      for (const x of [0, 39]) for (const y of [20, 74]) o.part(o.B(x, y, 9, 18, { b: 1.5, r: 3 }), '#4a4460');
+      o.part(o.B(3, 2, 42, 88, { b: 3, r: 9 }), c, { n: [0, -0.2, 0.95] }); o.part(o.B(6, 6, 36, 12, { b: 1, r: 4 }), c, { d: -0.08 }); o.part(o.B(9, 14, 30, 9, { b: 1, r: 2 }), V, vidro);
+      o.part(o.B(7, 22, 34, 26, { b: 2, r: 3 }), c, { d: 0.1 });
+      o.part(o.corta(o.B(5, 46, 38, 17, { b: 1 }), (x, y) => x > 5 + (62 - y) * 0.16 && x < 42 - (62 - y) * 0.16), V, vidro); rosto(o, 32, 56, 4.8, PELE[idx % 4], CABELO[idx % 5]); o.part(o.C(27, 62, 1.2, 37, 62, 1.2), '#3a3450');
+      o.part(o.B(6, 63, 36, 17, { b: 2, r: 3, n: [0, -0.3, 0.9] }), c, { d: 0.04 }); o.col(18, 65, 77, tons(c)[1]); o.col(29, 65, 77, tons(c)[1]);
+      o.part(o.B(5, 79, 38, 11, { b: 1.5, r: 3 }), c, { d: -0.16 }); o.part(o.B(16, 81, 16, 6, { b: 1 }), '#4a4460'); for (const x of [18, 22, 26, 30]) o.col(x, 82, 85, '#c8ccd8'); for (const x of [10, 38]) o.part(o.E(x, 83, 4, 3.6, 2), '#fff0a0', { d: 0.3 }); o.part(o.Deit(3, 88, 42, 5), '#c8ccd8');
+      for (const x of [1, 43]) o.part(o.E(x + 2, 50, 3.4, 2.6, 2), c);
+      if (idx === 3) { o.part(o.B(3, 64, 42, 13, { b: 0 }), '#3b6ae0', { linha: false }); letreiro(o, 'PP', 24, 67, '#ffffff', 1); o.part(o.B(10, 31, 28, 8, { b: 1.5, r: 2 }), '#f0303a', { d: 0.15, outra: ['#3b8af0', x => x > 23] }); o.part(o.B(21, 31, 6, 8, { b: 1 }), '#fff4e4'); }   // polícia
+      else for (const x of [19, 26]) o.part(o.B(x, 23, 4, 24, { b: 0 }), '#fff4e4', { linha: false });                                                                                                      // faixas de corrida
+    }
+  };
+  D.predio = (o, idx) => {
+    const { W, H } = o, cx = W / 2, tj = ['#d0603e', '#c08850', '#a8506a', '#d89a58'][idx], c = ['#f0483c', '#35a860', '#3b86f0', '#c860e0'][idx], CL = '#fff0d8', nome = ['CAFE', 'BAR', 'LOJA', 'PADARIA'][idx];
+    // o que tem no terraço, atrás da platibanda
+    if (idx === 0) { o.part(o.Cil(30, -16, 26, 20), '#b8703c', { textura: x => (Math.round(x) % 6 === 0 ? -0.35 : 0) }); o.part(o.corta(o.E(43, -14, 16, 9, 2), (x, y) => y < -14), '#8a4e2c'); }                        // caixa-d'água
+    else if (idx === 1) { o.part(o.C(W - 44, 0, 1.4, W - 44, -20, 1), '#a8b0c4'); for (const [y, r] of [[-19, 9], [-14, 12], [-9, 7]]) o.part(o.C(W - 44 - r, y, 1, W - 44 + r, y, 1), '#a8b0c4'); o.part(o.B(40, -12, 34, 16, { b: 2 }), '#d8dcea'); }
+    else if (idx === 2) { o.part(o.C(30, 0, 1, 30, -18, 1), '#a8b0c4'); o.part(o.C(100, 0, 1, 100, -18, 1), '#a8b0c4'); for (let x = 30; x <= 100; x++) o.p(x, -17 + Math.round(Math.sin((x - 30) / 70 * Math.PI) * 4), '#fff4e4'); [['#f0483c', 40], ['#ffc62e', 56], ['#3b86f0', 72], ['#fff4e4', 86]].forEach(([k, x], i) => o.part(o.B(x, -14, 11, 12 - (i % 2) * 3, { b: 1, r: 1 }), k)); }   // varal
+    else { o.part(o.Cil(W - 60, -20, 14, 26), '#b8583e', { textura: alvenaria(8, 5, 1) }); o.part(o.B(W - 63, -22, 20, 6, { b: 1.5 }), CL); gato(o, 60, -5, '#5a5468'); }
+    // fachada de tijolo, cornija e pilastras
+    o.part(o.B(1, 2, W - 2, H - 4, { b: 0 }), tj, { textura: (x, y) => alvenaria(11, 5, idx)(x, y) * 0.8 - (y < 13 ? 0.3 : 0) });
+    o.part(o.B(-3, -3, W + 6, 9, { b: 2 }), CL); for (let x = 4; x < W - 6; x += 12) o.part(o.B(x, 5, 6, 5, { b: 1 }), CL, { d: -0.1 });
+    for (const x of [0, W - 9]) o.part(o.B(x, 6, 9, 80, { b: 1.5 }), CL, { d: -0.06, textura: (a, b) => (b % 13 < 1 ? -0.4 : 0) });
+    // janelas
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 5; k++) {
+      const x = 19 + k * 44.5 | 0, y = 14 + r * 36, acesa = rnd(k + idx * 5, r + 2) > 0.45, v = rnd(k, r + idx * 3);
+      o.part(o.B(x - 3, y - 3, 30, 29, { b: 1.5 }), CL); o.part(o.B(x, y, 24, 22, { b: 0 }), acesa ? '#ffc858' : '#4a78b0', { d: acesa ? 0.1 : -0.1, linha: false, textura: (a, b) => ((a - x + b - y) % 24 < 5 ? 0.3 : 0) });
+      if (acesa && v > 0.55) { o.part(o.corta(o.E(x + 12, y + 22, 9, 6, 2), (a, b) => b < y + 22), FESTA[(k + r + idx) % 5]); rosto(o, x + 12, y + 12, 5, PELE[(k + idx) % (r + idx === 3 ? 5 : 4)], CABELO[(k + r) % 5]); }
+      else if (v < 0.3) for (const s of [0, 1]) o.part(o.corta(o.B(x + s * 14, y, 10, 22, { b: 0 }), (a, b) => (s ? a > x + 23 - 9 + (b - y) * 0.2 : a < x + 9 - (b - y) * 0.2)), c, { d: 0.12, linha: false, textura: a => (a % 4 < 1 ? -0.3 : 0) });
+      o.col(x + 12, y, y + 6, CL); o.fila(x, x + 23, y + 7, CL); if (!(acesa && v > 0.55)) o.col(x + 11, y, y + 21, CL);
+      o.part(o.B(x - 5, y + 22, 34, 4, { b: 1 }), CL);
+      if (v > 0.3 && v < 0.62) { o.part(o.B(x - 1, y + 18, 26, 6, { b: 1 }), '#a86038'); for (let i = 0; i < 6; i++) o.part(o.E(x + 2 + i * 4, y + 17, 2.6, 2.4, 2), i % 2 ? '#4aa644' : ['#ff6a9a', '#ffd23e', '#ffffff'][(i + k) % 3], { linha: false }); }
+    }
+    // térreo: vitrines, porta e toldo com o nome
+    o.part(o.B(0, 88, W, H - 88, { b: 1 }), '#5a4460', { d: -0.1 });
+    for (const x of [6, W - 88]) {
+      o.part(o.B(x, 102, 82, 38, { b: 2 }), CL); o.part(o.B(x + 4, 106, 74, 28, { b: 0 }), '#ffd070', { d: 0.14, linha: false, textura: (a, b) => ((a - x + b) % 52 < 7 ? 0.3 : 0) });
+      for (let k = 0; k < 5; k++) {
+        const a = x + 12 + k * 14.5, b = 133;
+        if (idx === 0) { o.part(o.corta(o.E(a + 4, b - 6, 3.6, 3.4, 2), (u, w) => Math.hypot(u - a - 4, w - b + 6) > 1.8), '#fff4e4'); o.part(o.corta(o.E(a, b - 8, 5.4, 8, 2.4), (u, w) => w > b - 9), FESTA[k]); o.p(a - 1, b - 12, '#ffffff'); o.p(a, b - 14, '#ffffff'); o.p(a - 1, b - 16, '#ffffff'); }
+        else if (idx === 1) { const g = ['#35a860', '#a8583a', '#3b86f0', '#f0b030', '#c8304a'][k]; o.part(o.uni(o.B(a - 4, b - 13, 8, 14, { b: 1, r: 2 }), o.B(a - 1.5, b - 20, 4, 9, { b: 0 })), g); o.part(o.B(a - 4, b - 8, 8, 5, { b: 0 }), '#fff4e4', { linha: false }); }
+        else if (idx === 2) { o.part(o.uni(o.corta(o.B(a - 6, b - 17, 13, 17, { b: 1 }), (u, w) => Math.abs(u - a) < 4.4 || w < b - 11)), FESTA[k]); o.part(o.E(a, b - 17, 2.4, 1.4, 2), '#ffd070', { linha: false }); }
+        else { o.part(k % 2 ? o.E(a, b - 4, 6.4, 5, 2) : o.C(a - 4, b - 3, 3.2, a + 4, b - 12, 3.2), '#e8a050'); for (const s of [-2, 1]) o.p(a + s, b - 6, '#fff0c0'); }
+      }
+      o.part(o.B(x + 1, 133, 80, 7, { b: 1.5 }), CL, { d: -0.06 });
+    }
+    o.part(o.B(cx - 26, 100, 52, 44, { b: 2 }), CL); for (const x of [cx - 21, cx + 1]) { o.part(o.B(x, 104, 20, 38, { b: 1.5 }), '#a8623a'); o.part(o.B(x + 4, 108, 12, 18, { b: 1 }), '#8ad8ff', vidroClaro); } o.part(o.E(cx - 4, 131, 1.8, 1.8, 2), '#ffd23e'); o.part(o.E(cx + 4, 131, 1.8, 1.8, 2), '#ffd23e');
+    const f = x => (x + 6) % 14;
+    o.part(o.corta(o.B(-5, 84, W + 10, 28, { b: 0, n: [0, -0.35, 0.9] }), (x, y) => y < 102 + Math.sqrt(Math.max(0, 1 - ((f(x) - 6.5) / 7) ** 2)) * 6), c, { outra: ['#fff4e0', x => Math.floor((x + 6) / 14) % 2 === 0], textura: (x, y) => (f(x) < 1 ? -0.4 : f(x) < 5 ? 0.08 : 0) + (y > 100 ? -0.24 : y > 97 ? 0.14 : 0) });
+    const n = nome.length * 6 + 8; o.part(o.B(cx - n, 79, 2 * n, 22, { b: 2, r: 2 }), '#4a3a5c'); letreiro(o, nome, cx, 83, '#ffd23e', 2, '#2c2038');
+    o.part(o.B(cx - 30, H - 4, 60, 6, { b: 2, n: [0, -0.6, 0.8] }), '#c4c0d2');
+  };
+  const vidroClaro = { textura: (x, y) => ((x + y) % 16 < 5 ? 0.4 : 0) };
+  D.floreira = o => {
+    const { W, H } = o, c = '#c8704e';
+    o.part(o.B(1, 0, W - 2, H - 12, { b: 0 }), '#6a4438', { d: -0.2 });
+    o.part(o.B(0, H - 16, W, 16, { b: 1.5 }), c, { d: -0.08, textura: alvenaria(12, 6, 2) });
+    for (const x of [0, W - 7]) o.part(o.B(x, 0, 7, H - 14, { b: 1.5 }), c, { d: 0.1, textura: (a, b) => (b % 12 < 1 ? -0.4 : 0) }); o.part(o.B(0, -2, W, 7, { b: 1.5 }), c, { d: 0.1 });
+    const n = H / 48 + 1, passo = (H - 62) / (n - 1);
+    for (let k = 0; k < n; k++) {
+      const v = ['#4aa644', '#3f9a50', '#5ab048'][k % 3], y = Math.round(18 + k * passo);
+      for (const [a, d, r] of [[12, 6, 10], [36, 7, 10], [24, 0, 11], [10, 17, 9], [38, 17, 9], [24, 14, 13]]) o.part(o.E(a, y + d - 7, r, r * 0.92, 2), v, { textura: (x2, y2) => { const q = rnd(x2 >> 1, y2 >> 1); return q > 0.86 ? 0.3 : q < 0.14 ? -0.26 : 0; } });
+      for (let i = 0; i < 6; i++) { const x = 9 + rnd(i, k) * 30, f = y - 8 + rnd(k + 4, i) * 22, cor = ['#ff6a9a', '#ffd23e', '#ffffff'][(i + k) % 3]; for (const [p, q] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) o.part(o.E(x + p, f + q, 1.7, 1.7, 2), cor, { linha: false }); o.p(x, f, '#ff9a2e'); }
+    }
+    o.part(o.B(0, H - 18, W, 6, { b: 1.5, n: [0, -0.5, 0.85] }), c, { d: 0.14 });
+  };
+  D.barreira = o => {
+    const { W, H } = o, c = '#c4c0d2';
+    for (let b = 0, k = 0; b < W; b += 48, k++) {
+      o.part(o.corta(o.B(b, 4, 48, 42, { b: 0, n: [0, -0.1, 0.95] }), (x, y) => { const e = y > 38 ? 0 : y > 28 ? (38 - y) * 0.25 : 2.5; return x >= b + e && x < b + 48 - e; }), c, { textura: (x, y) => gasta(k)(x, y) + (y > 38 ? -0.12 : y > 28 ? 0.14 : -0.06) });
+      o.part(o.B(b + 2, 2, 44, 7, { b: 1.5, n: [0, -0.7, 0.7] }), c, { d: 0.1 });
+      o.part(o.B(b + 3, 14, 42, 11, { b: 0 }), '#ff7a2e', { outra: ['#fff4e4', (x, y) => (((x + y) % 18) + 18) % 18 < 9], linha: false }); o.fila(b + 3, b + 44, 13, '#6a6484'); o.fila(b + 3, b + 44, 25, '#6a6484');
+      for (const x of [b + 14, b + 34]) o.part(o.B(x - 5, 40, 10, 6, { b: 0 }), '#4a4460', { linha: false, d: -0.3 });
+      if (k % 2 === 0) { o.part(o.B(b + 19, -2, 11, 5, { b: 1 }), '#5a5870'); o.part(o.E(b + 24.5, -7, 5.4, 6, 2), '#ffae2e', { d: 0.2 }); o.p(b + 23, -10, '#fffbe0'); o.p(b + 22, -9, '#fffbe0'); }
+    }
+  };
+
   // sombra no chão (px do mundo): elipses [x, y, rx, ry]; os objetos altos ganham a sombra projetada do cenario.js
   const SOMBRA = {
     barris: (W, H) => Array.from({ length: W / 16 }, (_, i) => [i * 16 + 10, 14, 8, 2.8]), cacto: () => [[10, 15, 7, 2.2]], feno: (W, H) => [[W / 2 + 2, H - 1, W / 2 + 1, 2.6]],
     poco: () => [[18, 28, 15, 5]], carroca: (W, H) => [[W / 2 + 2, H - 2, W / 2, 4]], guardasol: () => [[20, 20, 13, 12], [24, 31, 4, 1.5]], coqueiro: () => [[13, 15, 11, 3.6]], castelo: () => [[10, 15, 10, 2.6]], barco: (W, H) => [[W / 2, H - 2, W / 2, 4]],
     lapide: () => [[10, 15.5, 8.5, 2.2]], tumulo: (W, H) => [[W / 2 + 2, H - 0.5, W / 2 + 1, 2.4]], arvore: () => [[10, 15.5, 8, 2.6]], abobora: () => [[10, 15, 8, 2.4]], anjo: (W, H) => [[W / 2 + 2, H - 1, W / 2 + 1, 3]], fardos: (W, H) => [[W / 2 + 2, H - 1, W / 2 + 1, 3]],
     caixas: (W, H) => [[W / 2 + 1.5, H - 0.5, W / 2 + 0.5, 2.4]], tambores: (W, H) => Array.from({ length: W / 16 }, (_, i) => [i * 16 + 10, 14.5, 7.5, 2.8]),
-    carrossel: (W, H) => [[W / 2 + 4, H - 9, W / 2, 11]], roda: (W, H) => [[W / 2 + 3, H, W / 2 + 2, 4]], tenda: (W, H) => [[W / 2 + 3, H, W / 2 + 1, 4]], barraca: (W, H) => [[W / 2 + 2, H - 0.5, W / 2 + 1, 3]], xicara: () => [[18, 26, 15, 6]], balao: () => [[10, 15, 8, 2.4]], lixeira: () => [[10, 15, 8, 2.4]],
+    carrossel: (W, H) => [[W / 2 + 4, H - 9, W / 2, 11]], roda: (W, H) => [[W / 2 + 3, H, W / 2 + 2, 4]], tenda: (W, H) => [[W / 2 + 3, H, W / 2 + 1, 4]], barraca: (W, H) => [[W / 2 + 2, H - 0.5, W / 2 + 1, 3]], xicara: () => [[18, 26, 15, 6]], vagao: (W, H) => [[W / 2 + 3, H - 1, W / 2 + 2, 4]], pilar: () => [[10, 15, 9, 2.6]], banco: (W, H) => [[W / 2 + 1, H - 1, W / 2, 2.4]], banca: (W, H) => [[W / 2 + 2, H, W / 2 + 1, 3.4]],
+    carro: (W, H) => [[W / 2 + 1.5, H - 1, W / 2 + 1, 2.8]], floreira: (W, H) => [[W / 2 + 2, H - 0.5, W / 2 + 0.5, 2.8]], barreira: (W, H) => [[W / 2 + 2, H - 0.5, W / 2 + 1, 2.8]], balao: () => [[10, 15, 8, 2.4]], lixeira: () => [[10, 15, 8, 2.4]],
   };
-  const VARIA = { casa: 3, cacto: 2, guardasol: 4, lapide: 6, tumulo: 2, arvore: 2, abobora: 2, conteiner: 6, caixas: 2, tambores: 2, barraca: 5, xicara: 5 };           // quantos desenhos diferentes o índice do objeto escolhe
+  const VARIA = { casa: 3, cacto: 2, guardasol: 4, lapide: 6, tumulo: 2, arvore: 2, abobora: 2, conteiner: 6, caixas: 2, tambores: 2, barraca: 5, xicara: 5, vagao: 4, banco: 2, carro: 6, predio: 4 };           // quantos desenhos diferentes o índice do objeto escolhe
   const tem = kind => !!D[kind];
   // grade pura; W, H em pixels do mundo
   function desenha(kind, W, H, idx = 0) { const o = quadro(W * SUB, H * SUB); D[kind](o, idx % (VARIA[kind] || 1)); return o.fim(); }
@@ -801,7 +1006,7 @@
     const g = c.getContext('2d'), img = g.createImageData(out.w, out.h); img.data.set(out.data); g.putImageData(img, 0, 0);
     cache.set(k, c); return c;
   }
-  // desenha com o canto do objeto na origem do contexto; false = este objeto ainda não é daqui
+  // desenha com o canto do objeto na origem do contexto; false = este objeto não é daqui
   function pinta(g, kind, W, H, idx) {
     if (!tem(kind) || typeof document === 'undefined') return false;
     g.fillStyle = 'rgba(28,14,40,.26)';

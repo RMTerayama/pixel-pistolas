@@ -907,6 +907,7 @@ const Temas = (() => {
       }
     }
   }
+  const comoParede = (k, W, H, idx, n, i, j, def) => { for (let b = 0; b < H / 16; b++) for (let a = 0; a < W / 16; a++) T.city.wall(k, { x: a * 16, y: b * 16, i: i + a, j: j + b, n: noise(i + a, j + b), def }); };
   T.city = {
     floor(k, c) {
       const { x, y, i, j, n, row, col, def } = c;
@@ -970,6 +971,8 @@ const Temas = (() => {
       if (n > .5) { k.r('#f2c230', x + 10, y + 3, 1, 1); k.r('#e86a8a', x + 4, y + 6, 1, 1); k.r('#f6f0e0', x + 11, y + 6, 1, 1); }
     },
     props: {
+      // sem objetos.js, prédio, floreira e barreira são a própria parede do tema (também quando uma granada abre um pedaço)
+      predio: (k, ...a) => comoParede(k, ...a), floreira: (k, ...a) => comoParede(k, ...a), barreira: (k, ...a) => comoParede(k, ...a),
       // carro visto de cima, frente para a direita (em pé: frente para baixo)
       carro(k, W, H, idx) {
         const v = H > W, R = (c, x, y, w, h) => v ? k.r(c, y, x, h, w) : k.r(c, x, y, w, h);
@@ -1108,6 +1111,7 @@ const Temas = (() => {
     bilheteria: (W, H) => [[W / 2, H - 2, 52]], locomotiva: (W, H) => [[3, H - 6, 40], [W - 3, H - 6, 40]], banca: (W, H) => [[W / 2, H - 4, 30]],
     quiosque: (W, H) => [[W / 2, H - 3, 38]], torre: (W, H) => [[W / 2, H - 9, 30]],
     tumulo: () => [[5, 2, 38]], lapide: (W, H, idx) => idx % 2 ? [[13, 11, 30]] : [], abobora: () => [[8, 10, 40]], cripta: (W, H) => [[W / 2, H - 4, 36]],
+    predio: (W, H) => [[15, H - 3, 36], [W - 15, H - 3, 36]],
     capela: (W, H) => [[18, H - 7, 40], [W - 18, H - 7, 40], [W / 2, H - 4, 36]],
     guindaste: (W) => [[W / 2, 18, 46]], pilar: () => [[8, -4, 28]],
     carrossel: (W, H) => [[W / 2, H / 2, 70]], roda: (W) => [[W / 2, 6, 56]], tenda: (W, H) => [[W / 2, H - 6, 44]],
@@ -1144,7 +1148,7 @@ const Temas = (() => {
       if (!draw) continue;
       g.save(); g.translate(i * 16, j * 16);
       // objetos com volume em 5 tons (objetos.js); os que ainda não estão lá são desenhados aqui
-      if (!(typeof window !== 'undefined' && window.Objetos && Objetos.pinta(g, kind, w * 16, h * 16, idx))) draw(k, w * 16, h * 16, idx, noise(i, j));
+      if (!(typeof window !== 'undefined' && window.Objetos && Objetos.pinta(g, kind, w * 16, h * 16, idx))) draw(k, w * 16, h * 16, idx, noise(i, j), i, j, def);
       g.restore();
     }
     return true;
