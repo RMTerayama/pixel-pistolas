@@ -56,9 +56,10 @@
     if (nome && lista.length) {
       const tem = eu?.conquistas || {};
       const n = lista.filter(c => tem[c.id]).length;
-      html += `<p><i>CONQUISTAS</i> <b>${num(n)}/${lista.length}</b></p><div class="conqs">` + lista.map(c => {
+      // cartões com o emblema grande; barra de progresso dourada em cima
+      html += `<p><i>CONQUISTAS</i> <b>${num(n)}/${lista.length}</b></p><span class="cbar"><span style="width:${Math.round(100 * n / lista.length)}%"></span></span><div class="conqs">` + lista.map(c => {
         const quando = tem[c.id] ? new Date(tem[c.id]).toLocaleDateString('pt-BR') : '';
-        return `<span class="${quando ? 'ok' : ''}" title="${esc(c.d)}${quando ? ' • ' + quando : ''}">${img(c.id, quando ? 'ouro' : 'apagado', '')}${esc(c.n)}</span>`;
+        return `<span class="${quando ? 'ok' : ''}" title="${esc(c.d)}${quando ? ' • ' + quando : ''}">${img(c.id, quando ? 'ouro' : 'apagado', '')}<b>${esc(c.n)}</b><small>${quando || 'bloqueada'}</small></span>`;
       }).join('') + '</div>';
     }
     html += '<button type="button" class="secondary" id="hallBtn">HALL DA VERGONHA</button>';
@@ -71,8 +72,9 @@
     const list = $('hallList');
     if (!dlg || !list) return;
     const cats = data?.vergonha || [];
-    list.innerHTML = cats.length ? cats.map(c => `<section><h3>${img(c.t, 'vexame')}${esc(c.t)}</h3><ol>${c.top.map(r =>
-      `<li><b>${esc(r.n)}</b> <span>${esc(r.d)}</span></li>`).join('')}</ol></section>`).join('')
+    // um cartão por categoria: emblema grande, título e o pódio (1º ouro, 2º prata, 3º cobre)
+    list.innerHTML = cats.length ? cats.map(c => `<section><h3>${img(c.t, 'vexame')}${esc(c.t)}</h3><ol>${c.top.map((r, i) =>
+      `<li class="r${i + 1}"><em>${i + 1}</em><b>${esc(r.n)}</b> <span>${esc(r.d)}</span></li>`).join('')}</ol></section>`).join('')
       : '<p>Ninguém passou vergonha ainda. Jogue umas partidas (o treino não conta).</p>';
     if (!dlg.open) dlg.showModal?.();
   }

@@ -219,6 +219,33 @@
   #skin-editor .sk-colors i.on { outline:2px solid var(--gold); }
   #skin-editor canvas { background: radial-gradient(ellipse at 50% 85%, #4a3a20 0 30%, transparent 31%), radial-gradient(ellipse at 50% 30%, #3a4258, #161c2a 70%) !important;
     border:2px solid var(--bronze) !important; box-shadow:0 0 0 2px var(--ink); }
+  /* conquistas (cartões com emblema grande) e Hall da Vergonha (cartões por categoria com pódio) — mockups v2 */
+  #perfil .cbar { display:block; height:8px; margin:-2px 0 8px; background:#121624; box-shadow:0 0 0 1px var(--ink), inset 0 -1px 0 #1e2438; }
+  #perfil .cbar span { display:block; height:100%; min-width:2px; background:linear-gradient(#ffe9a8 0 2px, #f1b82a 2px 6px, #b8863a 6px); }
+  .conqs { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-bottom:4px; }
+  .conqs span { flex-direction:column; align-items:center; justify-content:flex-start; text-align:center; gap:3px; padding:6px 3px 5px;
+    font-size:8px; line-height:1.15; color:#5f6a82; background:#1a2130; box-shadow:0 0 0 1px var(--ink), inset 0 0 0 1px #2a3346; }
+  #perfil .conqs span b { color:inherit; font-size:8px; letter-spacing:.5px; }
+  .conqs span small { font-size:8px; color:#465066; }
+  .conqs img { width:42px; height:42px; filter:drop-shadow(0 2px 0 rgba(0,0,0,.45)); }
+  .conqs span.ok { color:#ffe9a8; background:radial-gradient(circle at 50% 28%, #4e3c18, #231c14 72%);
+    box-shadow:0 0 0 1px var(--ink), inset 0 0 0 1px var(--bronze), inset 0 2px 0 0 var(--bronze-hi); }
+  .conqs span.ok small { color:#c9a85a; }
+  #vergonha { width:min(700px, 94vw); }
+  #hallList { display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:10px; padding:2px; }
+  #hallList > p { grid-column:1 / -1; }
+  #hallList section { padding:8px 10px 10px; background:#1a2130; box-shadow:0 0 0 2px var(--ink), inset 0 0 0 2px #3a2a22, inset 0 3px 0 0 #b0623a; }
+  #vergonha #hallList h3 { margin:0 0 6px; gap:8px; font-size:12px; color:#ffb36b; text-shadow:0 1px 0 var(--ink); }
+  #vergonha #hallList h3 img.badge { width:42px; height:42px; filter:drop-shadow(0 2px 0 rgba(0,0,0,.45)); }
+  #vergonha #hallList ol { list-style:none; margin:0; padding:0; font-size:12px; line-height:1.3; }
+  #hallList li { display:flex; align-items:center; gap:6px; margin-top:3px; padding:3px 5px; background:#151b29; box-shadow:inset 0 -1px 0 var(--ink); }
+  #hallList li.r1 { background:linear-gradient(90deg, #3a2e18, #151b29 80%); }
+  #hallList li em { flex:none; display:grid; place-items:center; width:16px; height:16px; border-radius:50%; font:bold 10px "Courier New", monospace;
+    color:#1a1424; background:#a8b0bc; box-shadow:0 0 0 1px var(--ink), inset 0 1px 0 rgba(255,255,255,.6), inset 0 -1px 0 rgba(0,0,0,.3); }
+  #hallList li.r1 em { background:#d8a838; } #hallList li.r3 em { background:#c0703e; }
+  #hallList li b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#fff; }
+  #hallList li.r1 b { color:#ffe18b; }
+  #vergonha #hallList li span { color:#9aa4bd; font-size:11px; white-space:nowrap; }
 </style>
 </head>
 <body>
