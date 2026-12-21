@@ -7,7 +7,7 @@ function roomMenu(enter, exit) {
   const mapEl = el('roomMap');
   G.MAPS.forEach((m, i) => mapEl.append(new Option(m.name, i)));
   mapEl.value = String(Math.min(G.MAPS.length - 1, Math.max(0, +localStorage.getItem('pp_map') || 0)));
-  mapEl.onchange = () => localStorage.setItem('pp_map', mapEl.value);
+  mapEl.onchange = () => { localStorage.setItem('pp_map', mapEl.value); if (window.Objetos) Objetos.pressa(G.MAPS[+mapEl.value]); };
   for (const m of G.MODES) modeEl.append(new Option(m.name, m.id));
   for (const m of G.MODS) {
     const label = document.createElement('label'), box = document.createElement('input');
@@ -171,7 +171,8 @@ function roomMenu(enter, exit) {
       el('launch').hidden=!admin;
       el('hint').textContent=!admin ? 'Aguardando o administrador iniciar…' :
         m.members.length===1 && m.game.mode!=='zombie' ? 'Sozinho, você treina com a Faísca até alguém entrar.' : 'Todos entram juntos. Esc abre as preferências.';
-      Ambiente.preview(el('preview'),m.game.map);
+      const miniatura = () => Ambiente.preview(el('preview'),m.game.map);
+      if (window.Objetos) Objetos.pressa(G.MAPS[m.game.map] || G.MAPS[0], miniatura); else miniatura();
       if(!waiting.open) waiting.showModal();
     },
     error(text) {

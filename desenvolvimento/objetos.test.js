@@ -40,3 +40,11 @@ test('objetos: adianta faz um por vez até o mapa ficar pronto; o mapa pinta sem
   for (let i = 0; i < G.MAPS.length; i++) b.eval(`Ambiente.preview(document.createElement('canvas'), ${i})`);
   assert.deepEqual(b.errors, []);
 });
+
+test('objetos: pressa prepara o mapa da sala aos poucos e só o último pedido avisa', async () => {
+  const b = abrir();
+  b.eval('globalThis.avisos = []; Objetos.pressa(GAME.MAPS[5], () => avisos.push(5)); Objetos.pressa(GAME.MAPS[4], () => avisos.push(4)); globalThis.cedo = avisos.length');
+  assert.equal(b.eval('cedo'), 0, 'não faz tudo de uma vez');
+  for (let i = 0; i < 100 && !b.eval('avisos.length'); i++) { if (b.tick) b.tick(20); await new Promise(r => setTimeout(r, 10)); }
+  assert.equal(b.eval('avisos.join()'), '4'); assert.equal(b.eval('Objetos.adianta(GAME.MAPS[4])'), false);
+});

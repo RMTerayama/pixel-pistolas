@@ -259,7 +259,7 @@ const Hud = (() => {
         Cenario.finish(g, { MAP: def.rows, TILE: G.TILE || 16, MAP_W: def.rows[0].length, MAP_H: def.rows.length, MAPS: G.MAPS, mapIndex: i });
       }
       };
-      if (window.Objetos) Objetos.aquece(G.MAPS, def, pinta); else pinta();
+      if (window.Objetos) Objetos.aquece([G.MAPS[+localStorage.getItem('pp_map') || 0] || G.MAPS[0], ...G.MAPS], def, pinta); else pinta();
       login.insertBefore ? login.insertBefore(c, login.firstChild) : login.prepend(c);
     } catch (e) { /* fundo é só enfeite */ }
     try {
