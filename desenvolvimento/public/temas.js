@@ -620,7 +620,7 @@ const Temas = (() => {
   };
 
   // ---------------- Porto ----------------
-  // Mockup v2: pátio de concreto em placas com juntas, manchas de óleo e ferrugem, faixas amarelas pintadas,
+  // Mockup v2: pátio de concreto em placas com juntas e ferrugem, faixas amarelas pintadas,
   // avenida de asfalto, mureta com listras de perigo, contêineres de chapa ondulada, guindaste, caixotes e tambores.
   T.port = {
     floor(k, c) {
@@ -639,8 +639,7 @@ const Temas = (() => {
       k.r(v > .6 ? '#9a9c9e' : v > .3 ? '#949698' : '#8e9092', x, y, 16, 16);
       k.r('#a8aaac', x, y, 16, .5); k.r('#a8aaac', x, y, .5, 16); k.r('#6e7074', x, y + 15.5, 16, .5); k.r('#76787c', x + 15.5, y, .5, 16);
       for (let s = 0; s < 6; s++) k.r(s % 2 ? '#a4a6a8' : '#7e8084', x + Math.floor(noise(i + s, j * 2) * 30) / 2, y + Math.floor(noise(j + s * 3, i) * 30) / 2, .5, .5);
-      if (n > .975) { k.disc('#6e7074a0', x + 8, y + 8, 4); k.disc('#5a5c60a0', x + 7, y + 8.5, 2.5); k.r('#8a7a9a', x + 6, y + 6, 1.5, .5); }   // mancha de óleo
-      else if (n < .02) { k.r('#9a6a3a80', x + 3, y + 2, 2, 9); k.r('#8a5a2a80', x + 3.5, y + 9, 1, 4); }                    // escorrido de ferrugem
+      if (n < .02) { k.r('#9a6a3a80', x + 3, y + 2, 2, 9); k.r('#8a5a2a80', x + 3.5, y + 9, 1, 4); }                    // escorrido de ferrugem
       else if (n > .9 && n < .925) { for (let s = 0; s < 16; s += 4) { k.r('#d8b232', x + s, y + 6, 2, 4); } }                       // faixa de carga pintada
       if ((i * 7 + j * 3) % 23 === 0) { k.r('#5a5c60', x + 6, y + 6, 4, 4); k.r('#6e7074', x + 6.5, y + 6.5, 3, 3); k.r('#4a4c50', x + 7.5, y + 7.5, 1, 1); }   // olhal de amarração
     },
