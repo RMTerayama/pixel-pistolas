@@ -162,21 +162,39 @@
 
   // Sombra projetada: oval translúcida em subpixels (1/3 do pixel do mundo), que encolhe e clareia
   // com a altura (pulo, granada no ar, caixa caindo). (x, y) = centro no chão; rx = raio horizontal.
+  // A forma é assada uma vez por raio (a cada 0,1 px) e carimbada: a altura só muda o raio e a transparência.
+  const SOMBRA = 0.34;
   function shadow(ctx, x, y, rx, alt = 0) {
-    const k = Math.max(0.5, 1 - Math.min(0.45, alt / 26)), a = 0.34 / (1 + alt / 14);
-    const RX = rx * k, RY = Math.max(1, RX * 0.36), s = 1 / 3;
-    const q = v => Math.round(v * 3) / 3;
-    const prev = ctx.fillStyle;
+    const k = Math.max(0.5, 1 - Math.min(0.45, alt / 26)), a = SOMBRA / (1 + alt / 14);
+    const RX = Math.max(0.5, Math.round(rx * k * 10) / 10);
+    if (typeof document === 'undefined') return ovais(ctx, Math.round(x * 3) / 3, Math.round(y * 3) / 3, RX, a, 1 / 3);   // Node
+    const img = sombra(RX), ga = ctx.globalAlpha;
+    ctx.globalAlpha = ga * a / SOMBRA;
+    ctx.drawImage(img, Math.round(x * 3 - img.width / 2) / 3, Math.round(y * 3 - img.height / 2) / 3, img.width / 3, img.height / 3);
+    ctx.globalAlpha = ga;
+  }
+  // duas ovais, uma dentro da outra; u = tamanho do subpixel no contexto
+  function ovais(g, cx, cy, RX, a, u) {
+    const R = RX * 3, RY = Math.max(1, RX * 0.36) * 3, h = Math.ceil(RY) * 2 + 1, prev = g.fillStyle;
     for (const [f, alpha] of [[1, a * 0.45], [0.72, a * 0.75]]) {
-      ctx.fillStyle = `rgba(20,12,30,${alpha.toFixed(3)})`;
-      const rx2 = RX * f, ry2 = RY * f;
-      for (let dy = -ry2; dy <= ry2 + 1e-6; dy += s) {
-        const hw = rx2 * Math.sqrt(Math.max(0, 1 - (dy / ry2) ** 2));
-        if (hw < s / 2) continue;
-        ctx.fillRect(q(x - hw), q(y + dy), q(x + hw) - q(x - hw), s);
+      g.fillStyle = `rgba(20,12,30,${alpha.toFixed(3)})`;
+      for (let i = 0; i < h; i++) {
+        const dy = i - (h - 1) / 2, hw = Math.round(R * f * Math.sqrt(Math.max(0, 1 - (dy / (RY * f)) ** 2)));
+        if (hw > 0) g.fillRect(cx - hw * u, cy + (dy - 0.5) * u, hw * 2 * u, u);
       }
     }
-    ctx.fillStyle = prev;
+    g.fillStyle = prev;
+  }
+  const sombras = new Map();             // raio -> canvas em subpixels
+  function sombra(RX) {
+    let cv = sombras.get(RX);
+    if (cv) return cv;
+    cv = document.createElement('canvas');
+    cv.width = Math.ceil(RX * 3) * 2 + 2; cv.height = Math.ceil(Math.max(1, RX * 0.36) * 3) * 2 + 1;
+    ovais(cv.getContext('2d'), cv.width / 2, cv.height / 2, RX, SOMBRA, 1);
+    if (sombras.size > 200) sombras.clear();
+    sombras.set(RX, cv);
+    return cv;
   }
 
   const api = { lin, tons, volume, LIGHT, SHADE, LINE, hex2rgb, mix, mul, ramp, grid, finish, shadow };

@@ -9,6 +9,7 @@ global.document = {
     c.getContext = () => ({
       createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
       putImageData: img => { c.pixels = img.data; },
+      fillRect() {},                                   // sombra (hd2d.js): desenhada com retângulos, sem pixels
     });
     return c;
   },
@@ -28,7 +29,8 @@ function fakeCtx() {
   });
   return ctx;
 }
-const images = ctx => ctx.calls.filter(c => c[0] === 'drawImage').map(c => c[1]);
+const sprites = ctx => ctx.calls.filter(c => c[0] === 'drawImage' && c[1].pixels);   // sem a sombra do chão
+const images = ctx => sprites(ctx).map(c => c[1]);
 
 test('cada mapa tem luz própria (direção para baixo/direita, cor e força) e a Cidade tem a sombra mais longa', () => {
   const themes = G.MAPS.map(m => m.theme);
@@ -68,7 +70,7 @@ test('kit de cura e raio: sprite aceso e apagado (recarregando) diferentes, dese
     Cenario.item(off, [200, 120, isBolt, 5], 1);
     const a = images(on)[0], b = images(off)[0];
     assert.ok(a && b && a !== b);
-    const [, , x, y, w, h] = on.calls.find(c => c[0] === 'drawImage');
+    const [, , x, y, w, h] = sprites(on)[0];
     assert.ok(Math.abs(x + w / 2 - 200) < 1 && y < 120 && y + h <= 126, 'centrado no item, com a base na sombra');
   }
 });

@@ -306,15 +306,19 @@ const Cenario = (() => {
       }
     }
     ctx.restore();
-    // espuma na beira: linha branca que vai e volta
+    // espuma na beira: linha branca que vai e volta. Colunas vizinhas na mesma altura viram um retângulo só
+    const faixas = [], n = TILE * 3;
     for (let i = 0; i < G.MAP_W; i++) {
-      const x = i * TILE, base = bottom + Math.sin(t * 1.6 + i * 0.6) * 1.5;
-      for (let s = 0; s < TILE; s += 1 / 3) {
-        const yy = Math.round((base + Math.sin((x + s) * 0.45 + t * 2.4) * 0.8) * 3) / 3;
-        ctx.fillStyle = 'rgba(250,255,255,.75)'; ctx.fillRect(x + s, yy, 1 / 3, 1 / 3);
-        ctx.fillStyle = 'rgba(200,240,250,.35)'; ctx.fillRect(x + s, yy + 1 / 3, 1 / 3, 2 / 3);
+      const base = bottom + Math.sin(t * 1.6 + i * 0.6) * 1.5;
+      for (let s = 0; s < n; s++) {
+        const c = i * n + s, yy = Math.round((base + Math.sin(c / 3 * 0.45 + t * 2.4) * 0.8) * 3), u = faixas[faixas.length - 1];
+        if (u && u[1] === yy) u[2]++; else faixas.push([c, yy, 1]);
       }
     }
+    ctx.fillStyle = 'rgba(250,255,255,.75)';
+    for (const [c, yy, l] of faixas) ctx.fillRect(c / 3, yy / 3, l / 3, 1 / 3);
+    ctx.fillStyle = 'rgba(200,240,250,.35)';
+    for (const [c, yy, l] of faixas) ctx.fillRect(c / 3, (yy + 1) / 3, l / 3, 2 / 3);
     // marolas em volta de quem anda na água
     for (const p of players) if (p.al && p.y < bottom + 4 && p.mv) {
       const f = (t * 1.5 + p.id * 0.37) % 1;

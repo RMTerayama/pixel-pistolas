@@ -18,7 +18,37 @@ const Hud = (() => {
   // Estilo dos mockups v2: fundo azul-ardósia, moldura de bronze com luz em cima/esquerda, filete escuro por dentro
   // e cantoneiras douradas com rebite (só em painéis com altura para elas).
   const GOLD = { hi: '#ffe9a8', lt: '#e8bf62', md: '#b8863a', dk: '#6e4a1a', rivet: '#4a2e10' };
-  function panel(ctx, x, y, w, h, { accent = null, fill = '#1a2130', alpha = 0.94 } = {}) {
+  // O painel é assado na resolução da tela na segunda vez que aparece no mesmo lugar e tamanho; daí em diante é
+  // uma imagem só. O que anda pela tela (feed, avisos) muda de fração de pixel a cada quadro e segue desenhado direto.
+  const paineis = new Map(), vistos = new Set();
+  const PIXELS = 6e6;                                      // teto de memória dos painéis assados (~24 MB)
+  let pixels = 0;
+  function panel(ctx, x, y, w, h, opts = {}) {
+    const m = typeof document !== 'undefined' && ctx.globalAlpha === 1 && ctx.getTransform ? ctx.getTransform() : null;
+    if (!m || m.b || m.c || !(m.a > 0) || !(m.d > 0)) return moldura(ctx, x, y, w, h, opts);
+    const X = m.a * (x - 1) + m.e, Y = m.d * (y - 1) + m.f, ix = Math.floor(X), iy = Math.floor(Y);
+    const cw = Math.ceil(m.a * (w + 2)) + 2, ch = Math.ceil(m.d * (h + 2)) + 2;
+    const key = [m.a.toFixed(4), m.d.toFixed(4), (X - ix).toFixed(2), (Y - iy).toFixed(2), w.toFixed(2), h.toFixed(2),
+      opts.accent, opts.fill, opts.alpha].join('|');
+    let cv = paineis.get(key);
+    if (!cv) {
+      if (!vistos.has(key)) {
+        if (vistos.size > 400) vistos.clear();
+        vistos.add(key);
+        return moldura(ctx, x, y, w, h, opts);
+      }
+      if (pixels + cw * ch > PIXELS) { paineis.clear(); pixels = 0; }
+      cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+      const g = cv.getContext('2d');
+      g.setTransform(m.a, 0, 0, m.d, m.e - ix, m.f - iy);
+      moldura(g, x, y, w, h, opts);
+      paineis.set(key, cv); pixels += cw * ch;
+    }
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(cv, ix, iy);
+    ctx.restore();
+  }
+  function moldura(ctx, x, y, w, h, { accent = null, fill = '#1a2130', alpha = 0.94 } = {}) {
     const f = HD.hex2rgb(fill), u = 1 / SUB;
     ctx.save(); ctx.globalAlpha *= alpha;
     ctx.fillStyle = OUT; ctx.fillRect(x - 1, y, w + 2, h); ctx.fillRect(x, y - 1, w, h + 2);   // contorno sem os cantos

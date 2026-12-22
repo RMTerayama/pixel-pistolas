@@ -372,6 +372,23 @@
   }
 
   // ---------- desenho: chão (antes dos jogadores) ----------
+  // baforada de poeira assada por raio (em subpixels) e par de cores: bola achatada, com o topo mais claro
+  const baforadas = new Map();
+  function baforada(R, claro, cor) {
+    const key = R + claro + '|' + cor;
+    let cv = baforadas.get(key);
+    if (cv) return cv;
+    const h = Math.max(1, Math.round(R * 0.75)), g = (cv = document.createElement('canvas')).getContext('2d');
+    cv.width = R * 2; cv.height = h * 2;
+    for (let j = 0; j < h * 2; j++) {
+      const dy = (j + 0.5 - h) / h, hw = Math.round(R * Math.sqrt(Math.max(0, 1 - dy * dy)));
+      g.fillStyle = `rgb(${dy < 0.2 ? claro : cor})`;
+      g.fillRect(R - hw, j, hw * 2, 1);
+    }
+    if (baforadas.size > 200) baforadas.clear();
+    baforadas.set(key, cv);
+    return cv;
+  }
   function under(ctx, dt, t, info) {
     clock = t;
     lastInfo = info;
@@ -428,11 +445,10 @@
       if (d.life <= 0) { dust.splice(i, 1); continue; }
       // baforada em subpixels: abre e some; metade de cima mais clara
       const k = 1 - d.life / d.max, r = d.r * (0.8 + k * 0.9), al = Math.min(0.85, 1.7 * (1 - k)), q = v => Math.round(v * 3) / 3;
-      for (let j = -r; j <= r; j += 1 / 3) {
-        const hw = Math.sqrt(Math.max(0, r * r - j * j)); if (hw < 1 / 3) continue;
-        ctx.fillStyle = `rgba(${j < r * 0.2 ? d.claro : d.cor},${al.toFixed(2)})`;
-        ctx.fillRect(q(d.x - hw), q(d.y + j * 0.75), q(2 * hw), 1 / 3);
-      }
+      const img = baforada(Math.max(1, Math.round(r * 3)), d.claro, d.cor), ga = ctx.globalAlpha;
+      ctx.globalAlpha = ga * al;
+      ctx.drawImage(img, q(d.x - img.width / 6), q(d.y - img.height / 6), img.width / 3, img.height / 3);
+      ctx.globalAlpha = ga;
     }
     // rastro do dash
     for (let i = ghosts.length - 1; i >= 0; i--) {

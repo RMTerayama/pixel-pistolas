@@ -28,7 +28,7 @@ function fakeContext(canvas) {
     getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
   };
   return new Proxy(store, {
-    get: (t, k) => (k in special ? special[k] : k in t ? t[k] : typeof k === 'symbol' ? undefined : noop),
+    get: (t, k) => (k in t ? t[k] : k in special ? special[k] : typeof k === 'symbol' ? undefined : noop),
     set: (t, k, v) => { t[k] = v; return true; },
   });
 }
