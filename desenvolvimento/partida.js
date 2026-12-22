@@ -6,7 +6,6 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
   const { createRules, normalize } = require('./modos').forGame(G);
   game = normalize(game);
   G.loadMap(game.map);                 // mapa inicial escolhido na criação da sala
-  const train = require('./treino').forGame(G);
   const { Supplies, fire, advance } = require('./arsenal').forGame(G);
   let supplies = new Supplies();
   const Walls = require('./paredes').forGame(G);
@@ -15,13 +14,31 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
   const { pickSpawn, bearing } = require('./combate').forGame(G);
 
   const players = new Map();   // id -> player
-  // visual fixo da Faísca (eixos de OPTIONS em skins.js): moicano ruivo, moletom, cicatriz, tênis colorido e jetpack
-  const FAISCA = [2, 2, 4, 0, 4, 1, 4, 0, 5, 4];
   const ghosts = new Map();    // token da aba -> placar de quem caiu (para reconectar sem perder pontos)
   let bullets = [];
   let grenades = [];
   let puddles = [];                     // poças da bexiga: {x, y, r, life}
-  let bot = null;
+  // bots (bots.js): no treino, uma pessoa sozinha joga contra a Faísca
+  const bots = require('./bots')({
+    G, game, players, emit: e => events.push(e), rules: () => rules,
+    items: () => (rules.supplies ? supplies.items : null), hat: () => (chapeuOn() ? chapeu.hat : null),
+    addPlayer: name => addPlayer(name, null),
+    sendEmote: (p, i, now) => sendEmote(p, i, now),
+    startTraining() {
+      rules = makeRules();               // treino: todos contra todos, sem times
+      rules.start();
+      zone = newZone(0);
+      for (const p of players.values()) {
+        p.practiceKills = p.practiceDeaths = 0;
+        if (!p.alive) p.respawn = Math.min(p.respawn, G.RESPAWN_TIME);
+      }
+      events.push({ t: 'msg', text: 'Treino • Placar separado' });
+    },
+    endTraining() {
+      startMatch(G.mapIndex);            // chegou mais gente: partida nova valendo, mesmo mapa
+      if (players.size) events.push({ t: 'msg', text: 'Fim do treino • Valendo!' });
+    },
+  });
   // regras do modo (modos.js); no treino com o bot vale sempre "todos contra todos"
   const ctx = {
     players, emit: e => events.push(e), spawn: p => spawn(p),
@@ -31,7 +48,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
   let surprise = null;                 // índice em G.SURPRESAS ou null
   const sur = () => (surprise === null ? null : G.SURPRESAS[surprise]);
   const effective = () => sur() ? { ...game, mods: [...new Set([...game.mods, ...(sur().mods || [])])] } : game;
-  const makeRules = () => createRules(effective(), ctx, !!bot);
+  const makeRules = () => createRules(effective(), ctx, bots.training);
   let rules = makeRules();
   rules.start();
   let zoneIndex = 0;
@@ -74,7 +91,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
   // ---------- partida: 15 abates ou 5 minutos -> resultado + votação de mapa -> nova partida ----------
   const RESULTS_TIME = 15;
   const match = { phase: 'play', time: rules.def.time, next: 0, results: null, choices: [], votes: new Map() };
-  const realPlayers = () => [...players.values()].filter(p => p.sock);
+  const realPlayers = bots.people;
   function resetStats(p) {
     p.kills = p.deaths = p.shots = p.hits = p.streak = p.best = p.gkills = p.kkills = p.shieldsGot = p.bonus = p.hatTime = 0;
     p.practiceKills = p.practiceDeaths = 0; p.nemeses = new Set(); p.revenges = 0;
@@ -177,7 +194,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     try { return new Set(Object.keys(stats?.get(name)?.conquistas || {})); } catch { return new Set(); }
   }
   function unlock(p, id) {
-    if (!p || !p.sock || bot || !CONQ.has(id)) return;
+    if (!p || p.bot || bots.training || !CONQ.has(id)) return;
     p.conq ||= knownAchievements(p.name);
     if (p.conq.has(id)) return;
     p.conq.add(id);
@@ -268,7 +285,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
       if (result) endMatch(result);
       return;
     }
-    if (bot) return;                     // treino: sem relógio nem vitória
+    if (bots.training) return;           // treino: sem relógio nem vitória
     if (rules.def.time) match.time = Math.max(0, match.time - dt);
     const reason = rules.finished() || (rules.def.time && match.time <= 0 ? 'time' : null);
     if (reason) endMatch(reason);
@@ -289,7 +306,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     p.dest = null;
     p.ammo = G.MAG_SIZE; p.reload = 0; p.cool = 0; p.knife = 0; p.spawnProt = G.PROTECTION; p.jump = 0; p.jcd = 0; p.vx = p.vy = p.kx = p.ky = 0;
     // Só quem acaba de entrar pode ficar esperando sem participar da partida.
-    p.idle = !horde && !!p.sock && !players.has(p.id);
+    p.idle = !horde && !p.bot && !players.has(p.id);
     p.sleepT = 0;
     rules.spawned(p);
     const startGun = sur()?.gun ?? game.gun;
@@ -307,7 +324,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     const color = (ghost && !used.has(ghost.color) && ghost.color) ||
       COLORS.find(c => !used.has(c)) || G.corDistinta(used);
     const p = {
-      id: nextId++, name, color, sock,
+      id: nextId++, name, color, sock, bot: !sock,
       x: 0, y: 0, a: 0, hp: G.MAX_HP, alive: true,
       ammo: G.MAG_SIZE, reload: 0, cool: 0, respawn: 0, spawnProt: 0, jump: 0, jcd: 0,
       bits: 0, ack: 0, budget: 0.1, seen: Date.now(),
@@ -421,27 +438,26 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     p.alive = false; p.respawn = G.RESPAWN_TIME;
     p.killerId = owner === p.id ? null : owner;
     if (rules.supplies && p.id > 0) supplies.drop(p);
-    if (bot) p.practiceDeaths++;
+    if (bots.training) p.practiceDeaths++;
     else if (p.id > 0) p.deaths++;
     const k = shooter;
     p.streak = 0; p.revenges = 0;
     let revenge;
     if (k && k.id > 0 && k !== p) {
-      if (bot) k.practiceKills++;
+      if (bots.training) k.practiceKills++;
       else k.kills++;
       k.streak = (k.streak || 0) + 1; k.best = Math.max(k.best || 0, k.streak);
       if (blast && !projectile.gun) k.gkills = (k.gkills || 0) + 1;   // COVEIRO: só granada de mão
       if (knife) k.kkills = (k.kkills || 0) + 1;
-      if (!bot) { const w = weaponName(projectile, blast); k.armas ||= {}; k.armas[w] = (k.armas[w] || 0) + 1; }
+      if (!bots.training) { const w = weaponName(projectile, blast); k.armas ||= {}; k.armas[w] = (k.armas[w] || 0) + 1; }
       // vingança: abateu alguém que te abateu e ainda não levou o troco (dupla = segunda na mesma vida)
       if (p.id > 0) {                    // só entre jogadores (monstros da horda não guardam rancor)
         k.nemeses ||= new Set(); p.nemeses ||= new Set();
         if (k.nemeses.delete(p.id)) revenge = k.revenges = (k.revenges || 0) + 1;
         p.nemeses.add(k.id);
       }
-      if (k === bot && p.sock) say(bot, ['KKKKK', 'FÁCIL!', 'SENTIU?', 'VOLTA PRO TREINO', 'GG EZ'], true);
     }
-    if (p === bot) say(bot, ['VOLTO JÁ', 'FOI SORTE!', 'LAG!', 'AI AI AI', 'ME ESPERA...'], true);
+    bots.onKill(k, p);
     events.push({ t: 'kill', killer: k?.name || projectile.from || '?', kid: k ? k.id : 0,
       kc: k ? rules.colorOf(k) : '#fff', victim: p.name, vid: p.id, vc: rules.colorOf(p), x: p.x, y: p.y, blast, knife, w, bl,
       revenge, king: king && k && k !== p ? true : undefined, lost: lost >= 3 ? lost : undefined, slept: slept || undefined });
@@ -453,16 +469,9 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
 
   // líder isolado em abates (a coroa que o cliente desenha usa a mesma regra)
   function isKing(p) {
-    const score = q => (bot ? q.practiceKills : q.kills) || 0, mine = score(p);
+    const score = q => (bots.training ? q.practiceKills : q.kills) || 0, mine = score(p);
     return mine > 0 && [...players.values()].every(q => q === p || score(q) < mine);
   }
-  // Faísca falante (só existe no treino): balão de texto em cima dele
-  function say(who, lines, force = false) {
-    if (!who || (!force && who.sayCd > 0)) return;
-    who.sayCd = 2.5;
-    events.push({ t: 'say', id: who.id, text: lines[Math.floor(Math.random() * lines.length)] });
-  }
-
   function explode(g) {
     events.push({ t: 'blast', x: g.x, y: g.y });
     const thrower = players.get(g.owner);
@@ -516,49 +525,12 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     return g.fuse > 0;
   }
 
-  function updatePractice(dt) {
-    if (bot && players.size !== 2) {
-      players.delete(bot.id);
-      bot = null;
-      startMatch(G.mapIndex);            // chegou mais gente: partida nova valendo, mesmo mapa
-      if (players.size) events.push({ t: 'msg', text: 'Fim do treino • Valendo!' });
-    }
-    if (!bot && players.size === 1) {
-      bot = addPlayer('[BOT] Faísca', null);
-      bot.skin = FAISCA;
-      rules = makeRules();               // treino: todos contra todos, sem times
-      rules.start();
-      zone = newZone(0);
-      for (const p of players.values()) {
-        p.practiceKills = p.practiceDeaths = 0;
-        if (!p.alive) p.respawn = Math.min(p.respawn, G.RESPAWN_TIME);
-      }
-      events.push({ t: 'msg', text: 'Treino • Placar separado' });
-    }
-    if (bot) {
-      const human = [...players.values()].find(p => p !== bot);
-      train(bot, human, dt, { items: rules.supplies ? supplies.items : null, hat: chapeuOn() ? chapeu.hat : null });
-      bot.sayCd = Math.max(0, (bot.sayCd || 0) - dt);
-      // provoca quem fica parado
-      const still = human.alive && human.lastX !== undefined && Math.hypot(human.x - human.lastX, human.y - human.lastY) < 0.01;
-      human.stillT = still ? (human.stillT || 0) + dt : 0;
-      human.lastX = human.x; human.lastY = human.y;
-      if (human.stillT > 5 && bot.alive) { human.stillT = 0; say(bot, ['TÁ DORMINDO?', 'ACORDA!', 'CADÊ VOCÊ?', 'zzz...', 'BORA, PÔ!']); }
-      // eco do emote (coro com o jogador)
-      const now = Date.now();
-      if (bot.echo && now >= bot.echo.at) {
-        if (bot.alive && now - (bot.lastEmote || 0) > G.EMOTE_CD * 1000) sendEmote(bot, bot.echo.i, now);
-        bot.echo = null;
-      }
-    }
-  }
-
   function update(dt) {
     simulate(dt);
     if (conqDirty) { conqDirty = false; stats?.flush(); }   // conquista no meio da partida: agenda a gravação assíncrona
   }
   function simulate(dt) {
-    if (!horde) updatePractice(dt);
+    bots.update(dt);
     if (!players.size) {                 // sala vazia: a próxima turma começa uma partida do zero
       if (match.phase !== 'play' || match.time !== rules.def.time) { match.phase = 'play'; match.time = rules.def.time; match.results = null; }
       if (caos.current) caos.reset();
@@ -591,7 +563,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
       if (p.spawnProt > 0) p.spawnProt -= dt;
       // cliente que parou de mandar comandos (aba escondida, travou ou trapaça): o pulo não congela no ar
       // (invulnerável) e o último gatilho não fica apertado para sempre
-      if (p.sock && (p.cmdAge = (p.cmdAge || 0) + dt) > 0.25) {
+      if (!p.bot && (p.cmdAge = (p.cmdAge || 0) + dt) > 0.25) {
         p.bits = 0;
         if (p.jump > 0) p.jump = Math.max(0, p.jump - dt);
         if (p.jcd > 0) p.jcd = Math.max(0, p.jcd - dt);
@@ -603,7 +575,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
       p.grenade = Math.max(0, p.grenade - dt);
       p.boost = Math.max(0, p.boost - dt);
       p.knife = Math.max(0, p.knife - dt);
-      if (p === bot && (p.bits & B.KNIFE) && !p.knife) stab(p);
+      if (p.bot && (p.bits & B.KNIFE) && !p.knife && rules.canMelee(p)) stab(p);
       for (const item of pickups) {
         if (item.cd || Math.hypot(item.x - p.x, item.y - p.y) > 12) continue;
         const amount = Math.max(0, Math.min(G.HEAL, rules.hp - p.hp));
@@ -614,7 +586,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
         events.push({ t: 'pickup', id: p.id, x: item.x, y: item.y, boost: item.boost, amount });
       }
       // arma
-      if (p === bot && !p.special && rules.supplies) supplies.take(p, events);
+      if (p.bot && !p.special && rules.supplies) supplies.take(p, events);
       const bits = p.bits;
       p.cool -= dt;
       if (rules.infinite) {               // corrida: munição infinita, sem recarga
@@ -678,7 +650,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
       ts: now,
       p: [...players.values()].map(p => ({
         id: p.id, n: p.name, c: p.color, sk: p.skin || undefined, x: r2(p.x), y: r2(p.y), a: r2(p.a), hp: p.hp, al: p.alive ? 1 : 0,
-        k: bot ? p.practiceKills : p.kills, d: bot ? p.practiceDeaths : p.deaths,
+        k: bots.training ? p.practiceKills : p.kills, d: bots.training ? p.practiceDeaths : p.deaths,
         dc: r2(p.dc), shield: p.shield, am: p.ammo, rl: p.reload > 0 ? 1 : 0, rs: p.alive ? 0 : Math.ceil(p.respawn),
         m: (p.bits & B.AIM) ? 1 : 0, j: r2(p.jump), jc: r2(p.jcd), sp: r2(Math.max(0, p.spawnProt)), ip: p.idle && p.alive ? 1 : 0, zz: p.alive && p.sleepT >= G.SLEEP ? 1 : 0, qm: p.burn ? 1 : undefined,
         reloadLeft: r2(p.reload),
@@ -698,13 +670,13 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
       su: surprise ?? undefined,
       pd: puddles.length ? puddles.map(d => [d.x, d.y, d.r, Math.ceil(d.life * 10) / 10]) : undefined,
       hat: chapeuOn() ? chapeu.state() : undefined,
-      practice: !!bot, zone: [zone.x, zone.y, Math.ceil(zone.delay), Math.ceil(zone.time), r2(zone.progress / G.CAPTURE),
+      practice: bots.training, zone: [zone.x, zone.y, Math.ceil(zone.delay), Math.ceil(zone.time), r2(zone.progress / G.CAPTURE),
         zone.holder || 0, rules.zonePoints ? 1 : 0],
       md: rules.state(), horde: horde?.state(),
       items: pickups.map(i => [i.x, i.y, i.boost, Math.ceil(i.cd)]),
       map: G.mapIndex,
       cl: G.climaNormal() ? undefined : G.clima,
-      match: [match.phase === 'results' ? 2 : bot ? 1 : 0, Math.ceil(match.time), rules.def.limit, Math.ceil(match.next)],
+      match: [match.phase === 'results' ? 2 : bots.training ? 1 : 0, Math.ceil(match.time), rules.def.limit, Math.ceil(match.next)],
       res: match.phase === 'results' ? { ...match.results, choices: match.choices,
         votes: match.choices.map(i => [...match.votes.values()].filter(v => v === i).length),
         mine: Object.fromEntries(match.votes) } : undefined,
@@ -762,14 +734,13 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
       console.log(`[erro no navegador de ${player.name}] ${msg.msg.slice(0, 300).replace(/[\x00-\x1f\x7f]/g, ' ')}`);
     } else if (msg.t === 'vote' && player) {
       if (match.phase === 'results' && Number.isInteger(msg.map) && match.choices.includes(msg.map)) match.votes.set(player.id, msg.map);
-    } else if (msg.t === 'tutorial' && player && bot && player !== bot) {
-      bot.calm = !!msg.on;               // tutorial do treino aberto: a Faísca não ataca
+    } else if (msg.t === 'tutorial' && player) {
+      bots.calm(!!msg.on);
     } else if (msg.t === 'emote' && player) {
       const now = Date.now(), i = Number.isInteger(msg.i) ? msg.i : -1;
       if (i >= 0 && i < G.EMOTES.length && now - (player.lastEmote || 0) > G.EMOTE_CD * 1000) {
         sendEmote(player, i, now);
-        // no treino, a Faísca às vezes faz coro com você
-        if (bot && player !== bot && Math.random() < 0.5) bot.echo = { i, at: now + 250 + Math.random() * 500 };
+        bots.onEmote(player, i, now);
       }
     }
   }

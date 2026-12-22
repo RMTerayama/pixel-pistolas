@@ -4,9 +4,18 @@ function forGame(G) {
   const center = i => ({ x: (i % MAP_W + 0.5) * TILE, y: (Math.floor(i / MAP_W) + 0.5) * TILE });
 
   // Busca do alvo até o bot. Cada célula visitada aponta para o próximo passo.
+  // Com dois caminhos do mesmo tamanho, dois bots trocavam de lado ao mesmo tempo e ficavam num vaivém
+  // espelhado para sempre. Quem percebe que está indo e voltando escolhe um caminho e segue nele (bot.rota).
   function waypoint(bot, target) {
     const start = cell(bot), goal = cell(target);
-    if (start === goal) return target;
+    if (start === goal) { bot.rota = null; return target; }
+    if (bot.rota) {
+      const i = bot.rota.indexOf(start);
+      if (i >= 0 && i < bot.rota.length - 1 && !G.isWall(center(bot.rota[i + 1]).x, center(bot.rota[i + 1]).y)) return center(bot.rota[i + 1]);
+      bot.rota = null;
+    }
+    const trilha = bot.trilha = [...(bot.trilha || []).slice(-7), start];
+    const preso = trilha.length === 8 && new Set(trilha).size <= 3 && Math.random() < 0.5;
     const next = new Int16Array(MAP_W * MAP_H).fill(-1);
     next[goal] = goal;
     const queue = [goal];
@@ -15,7 +24,14 @@ function forGame(G) {
         if (next[j] !== -1) continue;
         const pos = center(j);
         if (G.isWall(pos.x, pos.y)) continue;
-        if (j === start) return center(i);
+        if (j === start) {
+          if (preso) {
+            const rota = [start];
+            for (let c = i, n = 8 + Math.random() * 16; rota.length < n; c = next[c]) { rota.push(c); if (c === goal) break; }
+            bot.rota = rota; bot.trilha = [];
+          }
+          return center(i);
+        }
         next[j] = i;
         queue.push(j);
       }
@@ -52,6 +68,7 @@ function forGame(G) {
       visible = !G.isWall(bot.x + dx * d / distance, bot.y + dy * d / distance);
     bot.a = Math.atan2(dy, dx);
     bot.reaction = visible ? (bot.reaction || 0) + dt : 0;
+    if (visible) bot.rota = null;         // achou o alvo: larga o caminho decorado
     bot.shotWait = Math.max(0, (bot.shotWait || 0) - dt);
     const canHit = !bot.calm && target.spawnProt <= 0 && !target.idle;   // calm: tutorial aberto, não ataca
     // lança-granadas de perto explode na própria cara: troca para a pistola e volta quando abrir distância
@@ -87,7 +104,7 @@ function forGame(G) {
     if (crate && (!visible || distance > 90 || bot.calm)) goal = crate;
     else if (hat && !hat.holder && (!visible || distance > 90 || bot.calm)) goal = hat;   // chapéu no chão
     const key = goal === target ? 't' : `${Math.round(goal.x)},${Math.round(goal.y)}`;
-    if (bot.goalKey !== key) { bot.goalKey = key; bot.dest = null; }
+    if (bot.goalKey !== key) { bot.goalKey = key; bot.dest = bot.rota = null; }
 
     bot.acc = (bot.acc || 0) + dt;
     while (bot.acc >= G.STEP) {

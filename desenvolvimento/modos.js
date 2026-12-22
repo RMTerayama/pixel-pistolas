@@ -41,7 +41,7 @@ function forGame(G) {
     const count = t => all().filter(p => p.team === t).length;
     const colorOf = p => (teams && (p.team === 0 || p.team === 1) ? G.TEAMS[p.team].color : p.color);
     const frozen = () => rounds && round && round.phase !== 'live';
-    const friendly = (a, b) => id === 'zombie' ? !!(a?.sock && b?.sock && a !== b) : teams && !!a && !!b && a !== b && a.team === b.team;
+    const friendly = (a, b) => id === 'zombie' ? !!(a?.id > 0 && b?.id > 0 && a !== b) : teams && !!a && !!b && a !== b && a.team === b.team;
 
     // ---------- times ----------
     function assign(p, wanted) {
@@ -231,7 +231,7 @@ function forGame(G) {
       },
       finished() {
         if (done || champion) return 'limit';
-        if (id === 'ffa') return all().some(p => p.sock && p.kills + (p.bonus || 0) >= def.limit) ? 'limit' : null;
+        if (id === 'ffa') return all().some(p => p.kills + (p.bonus || 0) >= def.limit) ? 'limit' : null;
         if (id === 'dominio') return all().some(p => p.score >= def.limit) ? 'limit' : null;
         if (teams && !rounds) return score.some(s => s >= def.limit) ? 'limit' : null;
         return null;
