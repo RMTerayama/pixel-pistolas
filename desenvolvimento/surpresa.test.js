@@ -19,6 +19,8 @@ function sala(game, n = 2) {
   // termina a partida, todos votam em `map` e espera a próxima começar
   function votarEAvancar(map) {
     match.tick(G.modeOf(game.mode).time + 1, Date.now());
+    tick();
+    if (map === 'normal') map = seen.state.res.choices.find(i => i >= 0);   // só vale voto em mapa oferecido
     for (const p of ps) match.receive(p, { t: 'vote', map });
     for (let t = 0; t < 30 && seen.state.res; t += 1 / 60) tick();
   }
@@ -34,7 +36,7 @@ test('cartão SURPRESA vence: mapa sorteado (outro) e uma surpresa só na próxi
   assert.equal(seen.state.su, start.su);
   assert.notEqual(seen.state.map, 2, 'outro mapa');
   // a seguinte, votando num mapa normal, volta ao normal
-  votarEAvancar((seen.state.map + 1) % G.MAPS.length);   // qualquer mapa diferente do atual
+  votarEAvancar('normal');
   assert.equal(seen.state.su, undefined);
   assert.equal(seen.state.cl, undefined);
   assert.equal(seen.state.md.mods.length, 0);
