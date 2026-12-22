@@ -8,7 +8,7 @@
   const { quadro, SUB, M } = O, { tabuas, deitadas, palha, gasta, musgo } = O.pecas;
   const T = 48, PER = 2, VOLTA = T * PER;                    // 48 subpixels por quadradinho; as texturas repetem a cada 2
   const mod = (a, n) => ((a % n) + n) % n;
-  const rnd = (x, y = 0) => { const v = Math.sin(77 * x + 19 * y + 3.7) * 7351; return v - Math.floor(v); };
+  const rnd = HD.sorteio;
   // tijolos e pedras que continuam no quadradinho vizinho (larg divide 96)
   const blocos = (larg, alt, s = 0) => (x, y) => {
     const j = Math.floor(y / alt), X = mod(x + (mod(j, 2) ? larg / 2 : 0), VOLTA), q = Math.floor(X / larg), v = y - j * alt, u = X - q * larg, k = rnd(q + s, j);

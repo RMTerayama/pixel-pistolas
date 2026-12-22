@@ -84,12 +84,7 @@
     if (line) out.push(line);
     return out;
   }
-  function text(ctx, s, x, y, color, size = 8, align = 'left') {
-    ctx.font = `bold ${size}px "Courier New", monospace`; ctx.textAlign = align;
-    ctx.fillStyle = '#000'; ctx.fillText(s, x + 1, y + 1);
-    ctx.fillStyle = color; ctx.fillText(s, x, y);
-    ctx.textAlign = 'left';
-  }
+  const text = (ctx, s, x, y, color, size = 8, align = 'left') => { Texto.sombra(ctx, s, x, y, color, size, align); ctx.textAlign = 'left'; };
   function hud(ctx, dt, t) {
     if (finished > 0) {
       finished -= dt;

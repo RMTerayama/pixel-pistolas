@@ -9,12 +9,7 @@
   const BOX = { w: 192, h: 112 };        // janela do replay (canto inferior direito)
   let cam = null;
 
-  function text(ctx, s, x, y, color, size = 8, align = 'center') {
-    ctx.font = `bold ${size}px "Courier New", monospace`; ctx.textAlign = align;
-    ctx.fillStyle = '#000'; ctx.fillText(s, x + 1, y + 1);
-    ctx.fillStyle = color; ctx.fillText(s, x, y);
-    ctx.textAlign = 'left';
-  }
+  const text = (ctx, s, x, y, color, size = 8, align = 'center') => { Texto.sombra(ctx, s, x, y, color, size, align); ctx.textAlign = 'left'; };
   // nome da arma do abate (o evento kill traz w = arma de fogo, bl = lâmina, knife, blast)
   function weaponOf(e, G) {
     if (e.kid === 0 && e.killer === 'O CÉU') return 'CHUVA DE GRANADAS';

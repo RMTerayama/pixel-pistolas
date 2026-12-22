@@ -6,7 +6,7 @@
   const node = typeof window === 'undefined';
   const HD = node ? require('./hd2d') : window.HD2D, V = node ? require('./volume') : window.Volume;
   const SUB = 3, M = 24;                                     // margem em subpixels (8 px do mundo)
-  const rnd = (x, y = 0) => { const v = Math.sin(77 * x + 19 * y + 3.7) * 7351; return v - Math.floor(v); };
+  const rnd = HD.sorteio;
   const rampas = new Map();
   const tons = c => { if (Array.isArray(c)) return c; let r = rampas.get(c); if (!r) rampas.set(c, r = HD.tons(c, { l: 0.28, h: 0.52 })); return r; };
 

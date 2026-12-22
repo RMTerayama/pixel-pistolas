@@ -197,7 +197,12 @@
     return cv;
   }
 
-  const api = { lin, tons, volume, LIGHT, SHADE, LINE, hex2rgb, mix, mul, ramp, grid, finish, shadow };
+  // números "ao acaso" sempre iguais para o mesmo ponto (0 a 1), para o cenário não mudar a cada quadro.
+  // São duas contas diferentes: trocar uma pela outra muda o desenho dos mapas.
+  const ruido = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };       // chão, água, luzes
+  const sorteio = (x, y = 0) => { const v = Math.sin(77 * x + 19 * y + 3.7) * 7351; return v - Math.floor(v); };       // objetos e paredes
+
+  const api = { ruido, sorteio, lin, tons, volume, LIGHT, SHADE, LINE, hex2rgb, mix, mul, ramp, grid, finish, shadow };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.HD2D = api;
 })();

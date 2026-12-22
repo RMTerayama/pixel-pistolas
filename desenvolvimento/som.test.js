@@ -50,7 +50,7 @@ test('cada chão de mapa tem passo próprio', () => {
 
 test('todo som pedido pelo jogo existe; a granada (armada e explosão) continua com o som antigo', () => {
   const dir = path.join(__dirname, 'public');
-  const src = ['game.js', 'visuals.js', 'audio.js', 'action.js', 'tutorial.js', 'sons.html'].map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
+  const src = ['game.js', 'visuals.js', 'caos-visual.js', 'emotes.js', 'resultado.js', 'audio.js', 'action.js', 'tutorial.js', 'sons.html'].map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
   const pedidos = new Set();
   for (const m of src.matchAll(/Som\.play\('([^']+)'/g)) pedidos.add(m[1]);
   for (const m of src.matchAll(/actionSound\([^,]+,\s*'([^']+)'/g)) pedidos.add(m[1]);

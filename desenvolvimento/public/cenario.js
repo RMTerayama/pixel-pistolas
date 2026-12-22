@@ -11,7 +11,7 @@
 const Cenario = (() => {
   const HD = typeof window !== 'undefined' ? window.HD2D : require('./hd2d');
   const SUB = 3;
-  const hash = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const hash = HD.ruido;
 
   // ---------- luz do lugar ----------
   // dx, dy: deslocamento da sombra projetada (px do mundo); a: força; col: cor da sombra (rgb); tall: objetos altos

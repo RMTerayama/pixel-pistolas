@@ -587,7 +587,7 @@ function fxInfo(view) {
 }
 
 // ---------- mapa pré-renderizado ----------
-function rnd(x, y) { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); }
+const rnd = HD2D.ruido;
 const mapLayer = document.createElement('canvas');
 function paintMap(g) {                 // camadas do mapa (tiles, decoração e tema); o clip de quem chama limita onde pinta
   for (let ty = 0; ty < MAP.length; ty++) for (let tx = 0; tx < MAP[0].length; tx++) {
@@ -987,11 +987,7 @@ function drawBackBlade(p, px, py, flip) {
   ctx.restore();
 }
 
-function txt(s, x, y, c = '#fff', align = 'left', size = 8) {
-  ctx.font = `bold ${size}px "Courier New", monospace`; ctx.textAlign = align;
-  ctx.fillStyle = '#000'; ctx.fillText(s, x + 1, y + 1);
-  ctx.fillStyle = c; ctx.fillText(s, x, y);
-}
+const txt = (s, x, y, c = '#fff', align = 'left', size = 8) => Texto.sombra(ctx, s, x, y, c, size, align);
 
 let lastT = performance.now();
 function frame(now) {

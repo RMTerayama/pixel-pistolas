@@ -46,9 +46,9 @@ function apertar(b, i) {
   const k = seq[i % seq.length];
   b.key(k, 'keydown');
   if (i % 3 === 0) b.key(k, 'keyup');
-  if (i % 5 === 0) { b.mouse('mousemove', { clientX: 300 + i % 600, clientY: 200 + i % 300 }); b.mouse('mousedown'); }
+  if (i % 5 === 0) { b.mouse('pointermove', { clientX: 300 + i % 600, clientY: 200 + i % 300 }); b.mouse('mousedown'); }
   if (i % 7 === 0) b.mouse('mouseup');
-  if (i % 11 === 0) { b.key('KeyT', 'keydown'); b.mouse('mousemove', { clientX: 700, clientY: 300 }); b.key('KeyT', 'keyup'); }
+  if (i % 11 === 0) { b.key('KeyT', 'keydown'); b.mouse('pointermove', { clientX: 700, clientY: 300 }); b.key('KeyT', 'keyup'); }
 }
 
 for (const [nome, game, extras] of [
