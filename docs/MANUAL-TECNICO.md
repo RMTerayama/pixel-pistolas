@@ -38,6 +38,7 @@ Não há dependências externas: o servidor HTTP e o WebSocket (RFC 6455, parser
 | `chapeu.js` | Chapéu roubável (modificador `chapeu`): aparece, é pego, roubado no abate, cai no chão; dá `rules.bonus` a cada `C.HAT.every` s e soma `hatTime`. |
 | `png.js` | PNG para o Node: `encode({width, height, data})` (RGBA 8 bits) e `decode(buffer)` (reaproveita `public/png-leitor.js`). Usado por `skins.js` no Node, pelos testes e pelas ferramentas. |
 | `ferramentas/` | Ferramentas de arte (não rodam no jogo): `molde.js`, `importar-arte.js`, `ver-personagens.js`, `medir-contraste.js` (quanto os bonecos se destacam em cada mapa; precisa de um Playwright instalado fora do projeto), `exportar-personagens.js` (com `personagem-v3.js`, o estilo atual desenhado por código, e `personagem-v2.js` e `personagem-procedural.js`, os desenhos antigos) e `arte-comum.js`. Ver [`ARTE-PERSONAGENS.md`](ARTE-PERSONAGENS.md). |
+| `fogo.js` | Queimadura do lança-chamas (`C.BURN`: 3 de vida a cada 0,25 s por 1,5 s depois do último acerto). Não acumula, vale para jogadores e zumbis (`alvo.burn`), dá o abate a quem acendeu, não conta como tiro certeiro e apaga na água (mar da Praia ou poça, com os pés no chão). |
 | `caos.js` | Eventos do caos (modificador `caos`): ciclo espera → aviso → evento → fim, clima da física (`G.setClima`) e chuva de granadas. |
 
 **Cliente (`desenvolvimento/public/`)**
@@ -144,7 +145,7 @@ Limites por computador (IP): **12 conexões simultâneas** e **4 salas criadas**
 |---|---|
 | `q` | Último comando deste jogador aplicado pelo servidor |
 | `ts` | Relógio do servidor (ms) |
-| `p` | Jogadores: `id, n` (nome), `c` (cor), `sk` (visual), `x, y, a` (ângulo), `hp, al` (vivo), `k, d` (abates e mortes; no treino, os do treino), `dc` (recarga do dash), `shield, am` (munição da pistola), `rl` (recarregando), `reloadLeft, rs` (segundos para renascer), `m` (mirando), `j, jc` (pulo e recarga), `sp` (proteção de nascimento), `ip` (protegido por inatividade), `zz` (dorminhoco: `C.SLEEP` s sem tecla, botão nem giro da mira), `gc` (recarga da granada), `boost, kn` (recarga da faca ou lâmina), `gun, special, rounds`, `bl, bu` (lâmina da caixa e usos restantes; ausentes com a faca), `tm` (time 0/1), `sc` (pontuação do modo), `kf` (só faca na mão), `hv` (carregando bandeira), `vx, vy` (velocidade; só quando escorrega: clima ou poça no mapa), `kx, ky` (empurrão da bexiga, enquanto dura) |
+| `p` | Jogadores: `id, n` (nome), `c` (cor), `sk` (visual), `x, y, a` (ângulo), `hp, al` (vivo), `k, d` (abates e mortes; no treino, os do treino), `dc` (recarga do dash), `shield, am` (munição da pistola), `rl` (recarregando), `reloadLeft, rs` (segundos para renascer), `m` (mirando), `j, jc` (pulo e recarga), `sp` (proteção de nascimento), `ip` (protegido por inatividade), `zz` (dorminhoco: `C.SLEEP` s sem tecla, botão nem giro da mira), `qm` (1 = queimando), `gc` (recarga da granada), `boost, kn` (recarga da faca ou lâmina), `gun, special, rounds`, `bl, bu` (lâmina da caixa e usos restantes; ausentes com a faca), `tm` (time 0/1), `sc` (pontuação do modo), `kf` (só faca na mão), `hv` (carregando bandeira), `vx, vy` (velocidade; só quando escorrega: clima ou poça no mapa), `kx, ky` (empurrão da bexiga, enquanto dura) |
 | `b` | Balas: `[id, x, y, vx, vy, arma]` |
 | `drops` | Armas e caixas no chão: `[x, y, item, munição ou usos, queda, vida, usada]`. `item` ≥ 0 é arma (`C.GUNS`); negativo é lâmina (`C.BLADES[-item]`). Use `C.itemOf(item)` |
 | `nextDrop` | Segundos até a próxima caixa |
@@ -170,8 +171,9 @@ Limites por computador (IP): **12 conexões simultâneas** e **4 salas criadas**
 |---|---|
 | `shot`, `spark` | Disparo; bala batendo na parede (`slap` no chinelo; o lança-chamas e a bexiga não soltam faísca) |
 | `splash` | Bexiga estourou em `x, y` (`owner`); `ids` = quem foi empurrado |
-| `hit` | Dano: `id` (vítima), `owner`, `amount`, `angle`, `blast`, `knife` (golpe de lâmina), `sh` (dano que o escudo segurou; o cliente toca o "TONG!"), `w` (arma de fogo que acertou), `bl` (lâmina da caixa) |
+| `hit` | Dano: `id` (vítima), `owner`, `amount`, `angle`, `blast`, `knife` (golpe de lâmina), `sh` (dano que o escudo segurou; o cliente toca o "TONG!"), `w` (arma de fogo que acertou), `bl` (lâmina da caixa), `bn` (1 = dano da queimadura: sem `angle`, sem tranco) |
 | `kill` | Abate: `killer, kc, victim, vc` (nomes e cores; cores do time nos modos com times) e `kid, vid` (ids do matador e da vítima; monstros da horda têm id negativo; `kid = 0` para granada do céu ou matador sem id). O cliente usa `kid`/`vid` para sequência, abate múltiplo, `killedBy` e câmera de abate; os nomes ficam só na exibição. `blast`, `knife`, `revenge` (1 vingança, 2+ vingança dupla; só entre jogadores, nunca com monstros da horda), `king` (a vítima era a única líder em abates), `lost` (sequência perdida, quando ≥ 3), `slept` (a vítima estava dormindo), `w`, `bl` (arma ou lâmina do abate; o feed mostra a `tag`) |
+| `apagou` | A água apagou a queimadura de `id`, em `x, y` |
 | `slash` | Golpe de faca ou lâmina (`hit` se acertou alguém; `w` = lâmina da caixa) |
 | `broke` | A lâmina `bl` do jogador `id` acabou e ele voltou para a faca |
 | `throw`, `blast` | Granada lançada; explosão |
@@ -396,7 +398,8 @@ Rode `node --test` dentro de `desenvolvimento/`. Os testes não usam rede nem na
 | `bexiga.test.js` | Bexiga sem dano empurra o alvo e deixa poça; poça escorrega e seca; quem joga encostado leva o banho; predição com `kx, ky` e poças igual ao servidor |
 | `chapeu.test.js` | Chapéu desligado por padrão e só nos modos certos; aparece em lugar aberto; pegar; +1 a cada 30 s; roubo no abate; queda ao morrer sozinho ou sair; ponto para o time; fim de partida pelos pontos e prêmio REI DO CHAPÉU |
 | `caos.test.js` | Caos desligado por padrão; ciclo aviso/evento/fim com clima só durante o evento; saco com todos os eventos; fim de partida limpa o clima; chuva de granadas em lugar aberto e abate do CÉU; gelo, mola e café no `step`; predição no gelo igual ao servidor |
-| `balanco.test.js` | Tempo para abater de cada arma que machuca e de cada lâmina, medido no servidor (faixas largas); alcance do lança-chamas; pente e usos suficientes |
+| `fogo.test.js` | Queimadura: duração e ritmo, não acumula, água apaga (pulando, não), dono do abate, dono que saiu, renascer, zumbi queimando com o dano próprio (`mob`) |
+| `balanco.test.js` | Tempo para abater de cada arma que machuca e de cada lâmina, medido no servidor (faixas largas); alcance do lança-chamas e duelo com a pistola (encostado ganha, a 60 px perde); pente e usos suficientes |
 | `estatisticas.test.js` | Soma, gravação e leitura, duas instâncias no mesmo arquivo, arquivo quebrado (também na leitura assíncrona), nomes anônimos, falha de disco, debounce/uma escrita por vez/tmp+rename, `flushSync`, pasta `.dados`, Hall da Vergonha; partida de verdade grava vitória, abates por arma (facada), prêmio e lanterna; empate nos times; treino não grava |
 | `desenho.test.js` | Teto de comandos de desenho por quadro em três cenas (medido com `ferramentas/medir-desenho.js`), para o jogo não voltar a ficar pesado |
 | `resultado.test.js` | Clique depois do resultado não vota. Miniaturas da votação pintadas no máximo uma por quadro (juntas travavam o jogo no fim da partida) |

@@ -55,6 +55,7 @@ const Queda = (() => {
   function onEvent(e) {
     if (e.t === 'matchstart') { limpa(); return; }
     if (e.t === 'hit') {
+      if (e.bn) return;                  // queimadura não empurra ninguém
       const g = golpes.get(e.id) || { dor: -9 }, t = agora();
       if (golpes.size > 200) golpes.clear();
       g.a = Number.isFinite(e.angle) ? e.angle + Math.PI : null; g.t = t; g.blast = !!e.blast; g.knife = !!e.knife;

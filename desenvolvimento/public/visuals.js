@@ -220,6 +220,7 @@
         dg.fillStyle = 'rgba(20,16,30,.5)'; dg.fillRect(e.x - 1, e.y - 1, 2, 2);
         break;
       case 'hit':
+        if (e.bn) { if (e.id === myId) dmg = Math.max(dmg, 0.2); break; }   // queimadura: só a borda da tela avisa
         hitFlash.set(e.id, 0.1);
         splat(e.x, e.y, 5, 5);
         if (e.id === myId) dmg = 0.45;
@@ -427,7 +428,9 @@
   function over(ctx, dt, t, info) {
     const cur = info.view.bullets || [];
     const look = (typeof Temas !== 'undefined' && G && Temas.look(G.MAPS[G.mapIndex].theme)) || { dark: 'rgba(10,8,28,0.30)', light: '255,190,90', mote: '200,255,170' };
+    const fogos = queimando(info);
     capsulas(ctx, dt);
+    chamas(ctx, t, fogos);
     almas(ctx, dt);
     rastros(ctx, dt, cur);
     aneis(ctx, dt, info);
@@ -436,9 +439,38 @@
     dorminhocos(ctx, dt, info);
     lider(ctx, dt, t, info);
     escuridao(dt, t, info, cur, look);
-    brilhos(ctx, dt, t, info, cur, look);
+    brilhos(ctx, dt, t, info, cur, look, fogos);
     Caos.cafe(ctx, t, info);
     bordas(ctx, dt, t, info);
+  }
+  // quem está pegando fogo (lança-chamas): jogadores e zumbis, na posição em que estão desenhados
+  function queimando(info) {
+    const out = [];
+    for (const p of info.view.players) if (p.qm && p.al) {
+      const me = p.id === info.myId;
+      out.push({ id: p.id, x: me ? info.me.x : p.x, y: me ? info.me.y - info.myJz : p.y - p.jz });
+    }
+    for (const z of info.latest.horde?.list || []) if (z[7]) { const q = Painel.zumbi(z[0]); out.push({ id: z[0], x: q ? q.x : z[1], y: q ? q.y : z[2] }); }
+    return out;
+  }
+  // línguas de fogo no corpo, em terços de pixel: contorno escuro, laranja, amarelo e miolo claro
+  const LINGUAS = [[-4, 3, 6], [0, 4, 9], [4, 3, 6.5], [-6.5, -2, 4.5], [6.5, -2.5, 4.5]];       // x, y no corpo, altura
+  const CORES_FOGO = [['#a8260c', 1, 1], ['#ff6a14', 0.76, 0.8], ['#ffb52e', 0.5, 0.58], ['#fff0a0', 0.26, 0.34]];
+  function chamas(ctx, t, fogos) {
+    const U = 1 / 3;
+    for (const f of fogos) LINGUAS.forEach(([lx, ly, alt], i) => {
+      const fase = t * 11 + i * 2.1 + f.id * 1.7, h0 = alt * (0.8 + 0.25 * Math.sin(fase)), bal = Math.sin(fase * 0.7) * 1.3;
+      const x0 = f.x + lx, y0 = f.y + ly;
+      for (const [cor, larg, altura] of CORES_FOGO) {
+        const h = h0 * altura, w = 2.3 * larg;
+        ctx.fillStyle = cor;
+        for (let k = 0; k < 6; k++) {                    // seis fatias: barriga embaixo, ponta fina que balança
+          const a = k / 6, meia = Math.max(U / 2, w * Math.sin(Math.PI * (0.32 + a * 0.66)));
+          const x = Math.round((x0 + bal * a * a - meia) / U) * U, y = Math.round((y0 - h * (a + 1 / 6)) / U) * U;
+          ctx.fillRect(x, y, Math.max(U, Math.round(meia * 2 / U) * U), Math.ceil(h / 6 / U) * U);
+        }
+      }
+    });
   }
   // cápsulas (física simples com quique) — depois de paradas viram marca no chão
   function capsulas(ctx, dt) {
@@ -623,7 +655,7 @@
     for (const f of flashes) hole(f.x, f.y, f.r, Math.min(1, f.life / f.max + 0.2));
   }
   // brilho colorido por cima da camada de luz: sol, itens, rave, clarões, lâmpadas e tiros
-  function brilhos(ctx, dt, t, info, cur, look) {
+  function brilhos(ctx, dt, t, info, cur, look, fogos) {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(light, 0, 0, W, H);
@@ -648,6 +680,7 @@
     if (zone && !zone[2]) aura(zone[0], zone[1], '#1aafff', glow + 18);
     const hatNow = info.latest.hat;
     if (hatNow) aura(hatNow[0], hatNow[1] - (hatNow[2] ? 14 : 0), '#f1c40f', glow + (hatNow[2] ? 0 : 10));
+    for (const f of fogos) aura(f.x, f.y - 4, '#ff8a2a', 26 + Math.sin(t * 17 + f.id) * 3);
     Caos.rave(ctx, aura, t);
     for (let i = flashes.length - 1; i >= 0; i--) {
       const f = flashes[i]; f.life -= dt;

@@ -272,6 +272,8 @@ const Som = (() => {
       v.nz(0, { dur: 0.22, vol: 0.14, type: 'bandpass', f0: 3000, q: 2, am: 0.8, amRate: 45 }); v.osc(0.15, { type: 'sine', f0: 1760, dur: 0.3, vol: 0.05 }); }, 0.3],
     escudo: [v => { v.osc(0, { type: 'sine', f0: 1046, dur: 0.5, vol: 0.09, am: 0.3, amRate: 12 }); v.osc(0.04, { type: 'sine', f0: 1568, dur: 0.45, vol: 0.07 });
       v.osc(0.08, { type: 'sine', f0: 2093, dur: 0.4, vol: 0.05 }); v.nz(0, { dur: 0.25, vol: 0.06, type: 'highpass', f0: 7000, a: 0.03 }); }, 0.4],
+    // fogo apagado pela água: tsss que vai fechando
+    apagou: [v => { v.nz(0, { dur: 0.5, vol: 0.35, type: 'bandpass', f0: 5200, f1: 1800, q: 0.7, a: 0.01 }); v.nz(0.04, { dur: 0.7, vol: 0.14, type: 'highpass', f0: 3000, a: 0.05 }); }],
     splash: [v => { v.nz(0, { dur: 0.28, vol: 0.5, type: 'bandpass', f0: 900, f1: 500, q: 0.8 }); v.osc(0, { type: 'sine', f0: 700, f1: 180, dur: 0.12, vol: 0.25 });
       v.osc(0.12, { type: 'sine', f0: 1300, f1: 2000, dur: 0.05, vol: 0.08 }); v.osc(0.2, { type: 'sine', f0: 1500, f1: 2300, dur: 0.04, vol: 0.06 }); }, 0.2],
     // bandeira, rodada, anúncios
@@ -308,7 +310,7 @@ const Som = (() => {
   // ganho de cada som, calibrado pelo volume médio (RMS) renderizado: tiros perto da explosão antiga,
   // passos discretos, avisos de interface acima do "bip" antigo. Tiros: um valor por arma.
   const GAIN = { dano: 1.2, acerto: 2.2, abate: 1.4, 'abate-longe': 3, parede: 4, pulo: 2, dash: 2, foot: 2, ready: 3, slash: 2.2, stab: 2,
-    sword: 2, broke: 1.8, plaft: 2.2, equipar: 1.7, raio: 1.7, splash: 2.2, cura: 1.4, escudo: 1.3, roda: 2, contagem: 1.5,
+    sword: 2, broke: 1.8, plaft: 2.2, equipar: 1.7, raio: 1.7, splash: 2.2, apagou: 2, cura: 1.4, escudo: 1.3, roda: 2, contagem: 1.5,
     'bandeira-pega': 1.5, 'bandeira-volta': 1.5, 'bandeira-captura': 1.3, 'rodada-go': 1.3, 'rodada-fim': 1.4, fanfarra: 1.4, conquista: 1.3, vitoria: 1.2, boing: 1.4, bloop: 1.5 };
   const GUN_GAIN = [2, 1.1, 2.6, 1.3, 2, 1.8, 1, 0.75, 1.35, 2.1, 3, 1, 1.5, 2.2];
   // limitador de vozes: com 8 jogadores de SMG ou lança-chamas o áudio sozinho pesaria quase um núcleo.

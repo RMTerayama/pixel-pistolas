@@ -107,6 +107,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     supplies.deliver(events, zone, near, true);
   } }) : null;
   function targets() { return horde ? [...players.values(), ...horde.mobs.values()] : players.values(); }
+  const fogo = require('./fogo')({ G, damage, emit: e => events.push(e) });   // queimadura do lança-chamas
   // eventos do caos (modificador da sala)
   const caos = require('./caos').forGame(G)({
     emit: e => events.push(e), addGrenade: g => grenades.push(g),
@@ -282,7 +283,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     p.killerId = null;
     p.x = s.x; p.y = s.y; p.hp = p.maxHp = rules.hp; p.alive = true; p.hv = 0;
     p.grenade = p.boost = p.bits = 0;
-    p.dc = p.shield = 0;
+    p.dc = p.shield = 0; p.burn = null;
     p.gun = p.special = p.rounds = 0;
     p.blade = p.bladeUses = 0;
     p.dest = null;
@@ -406,7 +407,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     const shooter = players.get(owner) || horde?.mobs.get(owner);
     if (rules.friendly(shooter, p)) return false;         // sem fogo amigo
     if (rules.lethal && !blast) amount = p.hp + p.shield;  // modificador "um tiro mata"
-    if (shooter && shooter !== p && !knife && !blast && !projectile.volley?.hit) {
+    if (shooter && shooter !== p && !knife && !blast && !projectile.burn && !projectile.volley?.hit) {
       shooter.hits++;
       if (projectile.volley) projectile.volley.hit = true;
     }
@@ -414,7 +415,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     p.shield -= absorbed;
     p.hp = Math.max(0, p.hp - amount + absorbed);
     events.push({ t: 'hit', id: p.id, owner, amount, x: blast ? p.x : projectile.x,
-      y: blast ? p.y : projectile.y, angle: bearing(projectile, p, blast), blast, knife, sh: absorbed || undefined, w, bl });
+      y: blast ? p.y : projectile.y, angle: projectile.burn ? undefined : bearing(projectile, p, blast), blast, knife, sh: absorbed || undefined, w, bl, bn: projectile.burn ? 1 : undefined });
     if (p.hp) return true;
     const king = p.id > 0 && isKing(p), lost = p.streak || 0, slept = p.sleepT >= G.SLEEP;   // antes de mexer no placar (monstros têm id negativo)
     p.alive = false; p.respawn = G.RESPAWN_TIME;
@@ -653,7 +654,8 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
           if (Math.hypot(p.x - b.x, p.y - b.y) < G.RADIUS + 2) {
             if (gun.explode) return boom();
             if (gun.splash) return splash(b);
-            if (!damage(p, b, gun.damage)) continue;
+            if (!damage(p, b, (p.id < 0 && gun.mob) || gun.damage)) continue;
+            if (gun.flame) fogo.light(p, b);
             if (gun.pierce) {
               (b.struck ??= new Set()).add(p.id);
               if (b.struck.size <= gun.pierce) continue;
@@ -666,6 +668,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
       return b.life > 0 || end();
     });
     grenades = grenades.filter(g => moveGrenade(g, dt));
+    fogo.tick(dt, [...targets()]);
   }
 
   const r2 = v => Math.round(v * 100) / 100;
@@ -677,7 +680,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
         id: p.id, n: p.name, c: p.color, sk: p.skin || undefined, x: r2(p.x), y: r2(p.y), a: r2(p.a), hp: p.hp, al: p.alive ? 1 : 0,
         k: bot ? p.practiceKills : p.kills, d: bot ? p.practiceDeaths : p.deaths,
         dc: r2(p.dc), shield: p.shield, am: p.ammo, rl: p.reload > 0 ? 1 : 0, rs: p.alive ? 0 : Math.ceil(p.respawn),
-        m: (p.bits & B.AIM) ? 1 : 0, j: r2(p.jump), jc: r2(p.jcd), sp: r2(Math.max(0, p.spawnProt)), ip: p.idle && p.alive ? 1 : 0, zz: p.alive && p.sleepT >= G.SLEEP ? 1 : 0,
+        m: (p.bits & B.AIM) ? 1 : 0, j: r2(p.jump), jc: r2(p.jcd), sp: r2(Math.max(0, p.spawnProt)), ip: p.idle && p.alive ? 1 : 0, zz: p.alive && p.sleepT >= G.SLEEP ? 1 : 0, qm: p.burn ? 1 : undefined,
         reloadLeft: r2(p.reload),
         gc: Math.ceil(p.grenade * 10) / 10, boost: Math.ceil(p.boost), kn: r2(p.knife),
         gun: p.gun, special: p.special, rounds: p.rounds, bl: p.blade || undefined, bu: p.blade ? p.bladeUses : undefined,

@@ -101,5 +101,5 @@ module.exports = function horde(G, players, spawn, damage, emit, hooks = {}) {
     }
   }
   return {mobs,reset,tick,difficulty,toughness,state:()=>({wave,rest:Math.ceil(rest),left:queued+mobs.size,boost:Math.round((tough-1)*100),
-    list:Array.from(mobs.values(),z=>[z.id,Math.round(z.x),Math.round(z.y),z.kind,Math.ceil(100*z.hp/z.max),Math.round(z.a*100),z.cd>.63])})};
+    list:Array.from(mobs.values(),z=>[z.id,Math.round(z.x),Math.round(z.y),z.kind,Math.ceil(100*z.hp/z.max),Math.round(z.a*100),z.cd>.63,z.burn?1:0])})};
 };

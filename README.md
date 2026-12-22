@@ -94,7 +94,7 @@ Todo mundo começa com a **pistola** (8 balas, recarga sem limite), a **faca** e
 | Gêmeas | 16 | 22 × 2 | Dois tiros por vez |
 | Plasma | 10 | 34 | Quica 3 vezes e atravessa 1 alvo |
 | **Chinelo** | 5 | 40 | O chinelo da mãe: gira no ar, quica 3 vezes ("tlec") e acerta com "PLAFT!" |
-| **Lança-chamas** | 60 | 6 por chama | Jato curto de fogo que atravessa até 4 alvos |
+| **Lança-chamas** | 60 | 11 por chama (6 em zumbi) | Jato curto de fogo que atravessa até 4 alvos e deixa queimando: mais 3 de vida a cada 0,25 s por 1,5 s, sem acumular. Entrar no mar da Praia ou numa poça de bexiga apaga |
 | **Lança-granadas** | 4 | explosão | Granada que explode ao bater em alguém, na parede ou no fim do alcance (75% do dano da granada de mão) |
 | **Bexiga d'água** | 6 | nenhum | Estoura empurrando quem estiver perto (inclusive você) e deixa uma poça que escorrega por 8 s |
 

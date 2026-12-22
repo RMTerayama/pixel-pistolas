@@ -339,6 +339,13 @@ function onState(m) {
       const vol = Math.max(0.15, 1 - d / 300);
       if (!(window.Som && Som.play('splash', { vol, pan: self ? (e.x - self.x) / 120 : 0 }))) { noise(0.22, 0.3 * vol, 700); tone(700, 140, 0.16, 0.06 * vol, 'sine'); }
       if (e.ids && e.ids.includes(myId)) shake = Math.max(shake, 3);
+    } else if (e.t === 'apagou') {         // fogo apagado pela água: tsss e vapor
+      if (window.Impacto) Impacto.smoke(e.x, e.y - 6, { n: 6, size: 2.4, rise: 22, life: 0.7, spread: 5, col: '225,235,245' });
+      const self = meLatest(), d = self ? Math.hypot(e.x - self.x, e.y - self.y) : 0;
+      if (window.Som) Som.play('apagou', { vol: Math.max(0.1, 1 - d / 260), pan: self ? (e.x - self.x) / 120 : 0 });
+    } else if (e.t === 'hit' && e.bn) {    // queimadura: só brasas e o número; sem tranco, sangue nem som de tiro
+      for (let i = 0; i < 3; i++) particles.push(part(e.x, e.y - 6, i % 2 ? '#ff7a1a' : '#ffd84a', 35));
+      if (Painel.prefs.numbers && e.owner === myId && e.id !== myId) effects.push({ ...e, label: '-' + e.amount, color: '#ffb03c', life: 0.5 });
     } else if (e.t === 'hit') {
       if (e.id === myId && Number.isFinite(e.angle))
         threats.set(e.owner, { angle: e.angle, blast: e.blast, life: 1.05 });

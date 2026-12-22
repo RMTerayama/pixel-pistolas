@@ -89,10 +89,10 @@ function createGame() {
     { name: 'GÊMEAS', color: '#ff7587', ammo: 16, damage: 22, delay: 0.24, speed: 425, life: 0.55, spread: 0.13, pellets: 2 },
     { name: 'PLASMA', color: '#58f5ff', ammo: 10, damage: 34, delay: 0.4, speed: 285, life: 1.55, spread: 0.1, bounces: 3, pierce: 1 },
     // armas da zoeira (novas armas sempre no fim: salas, caixas e a arma inicial guardam o índice)
-    //   slap: faz "tlec" ao quicar; flame: chama curta que atravessa e não solta faísca; aimSpread: espalha mesmo mirando;
+    //   slap: faz "tlec" ao quicar; flame: chama curta que atravessa, não solta faísca e queima (C.BURN); mob: dano contra zumbis, se for outro; aimSpread: espalha mesmo mirando;
     //   explode: explode ao bater (power = fração do dano da granada); tag: rótulo no feed de abates.
     { name: 'CHINELO', color: '#ff5fa2', ammo: 5, damage: 40, delay: 0.55, speed: 300, life: 1.6, spread: 0.08, bounces: 3, slap: true, tag: 'CHINELO' },
-    { name: 'LANÇA-CHAMAS', color: '#ff7a1a', ammo: 60, damage: 6, delay: 0.06, speed: 190, life: 0.34, spread: 0.45, aimSpread: 0.6, pierce: 3, flame: true, tag: 'FOGO' },
+    { name: 'LANÇA-CHAMAS', color: '#ff7a1a', ammo: 60, damage: 11, mob: 6, delay: 0.06, speed: 190, life: 0.42, spread: 0.45, aimSpread: 0.6, pierce: 3, flame: true, tag: 'FOGO' },
     { name: 'LANÇA-GRANADAS', color: '#9bd34a', ammo: 4, damage: 0, delay: 0.9, speed: 250, life: 0.85, spread: 0.06, explode: true, power: 0.75 },
     //   splash: bexiga d'água, não machuca; estoura empurrando quem estiver perto e deixa uma poça que escorrega (C.SPLASH)
     { name: 'BEXIGA', color: '#4fc3ff', ammo: 6, damage: 0, delay: 0.6, speed: 240, life: 0.85, spread: 0.05, splash: true, tag: 'BEXIGA' },
@@ -333,6 +333,8 @@ function createGame() {
   C.CLIMA = { slip: 0, jump: 1, speed: 1 };
   // bexiga: raio do estouro, empurrão (px/s no centro), raio e duração da poça, escorregão dentro dela
   C.SPLASH = { r: 34, push: 230, puddle: 20, life: 8, slip: 3 };
+  // queimadura do lança-chamas (fogo.js): dura time s depois do último acerto e tira damage a cada every s
+  C.BURN = { time: 1.5, every: 0.25, damage: 3 };
   C.puddles = [];                       // [[x, y, raio], ...]: o servidor manda em state.pd
   C.setPuddles = list => { C.puddles = list || []; };
   C.inPuddle = (x, y) => C.puddles.some(([px, py, r]) => (x - px) ** 2 + (y - py) ** 2 < r * r);

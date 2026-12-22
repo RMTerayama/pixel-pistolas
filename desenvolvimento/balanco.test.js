@@ -53,6 +53,12 @@ test('lança-chamas é de curto alcance: não mata a 120 px', () => {
   assert.equal(ttk({ gun: fogo }, 120), Infinity);
 });
 
+test('lança-chamas: encostado mata antes da pistola; a meia distância, depois', () => {
+  const fogo = G.GUNS.findIndex(g => g.flame), media = (gun, d) => [1, 2, 3, 4, 5].reduce((s) => s + ttk({ gun }, d), 0) / 5;
+  assert.ok(media(fogo, 20) <= media(0, 20) + 0.02, `${media(fogo, 20)} x ${media(0, 20)}`);
+  assert.ok(media(fogo, 60) > media(0, 60));
+});
+
 test('lâminas: todas matam em até 1,6 s; a faca em até 0,7 s', () => {
   G.BLADES.forEach((bl, i) => {
     const s = ttk({ blade: i }, 14);
