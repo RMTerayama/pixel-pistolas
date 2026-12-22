@@ -22,10 +22,11 @@ A arte já sai sombreada, por isso todas as folhas têm `"luz": false`. É o pon
 
 ## Formato de uma folha
 
-- **Colunas:** os 32 quadros, lado a lado, cada um com 33 px de largura, nesta ordem:
-  `idle0`–`idle5`, `piscar0`, `walk0`–`walk7`, `jump0 fall0 land0 dash0 up0 up1 laugh0 laugh1 dance0 dance1 sad0 sad1 dor0 voo0 voo1 caido0 caido1`
-  (respiração, piscada, corrida, pulo, queda, amortecer o pouso, dash, braço para cima, risada, dancinha, mão no
-  rosto, careta ao levar tiro, voando ao morrer, caindo no chão e estirado). Em `walk0` e `walk4` um pé toca o chão: é nesses quadros que o jogo solta a poeira. `piscar0` tem o corpo
+- **Colunas:** os 55 quadros, lado a lado, cada um com 33 px de largura, nesta ordem:
+  `idle0`–`idle5`, `piscar0`, `walk0`–`walk7`, `jump0 fall0 land0 dash0`, `up0`–`up3`, `laugh0`–`laugh3`, `dance0`–`dance5`, `sad0`–`sad3`, `chama0`–`chama2`, `calma0`–`calma2`,
+  `respeito0 respeito1`, `marra0`–`marra2`, `treme0 treme1`, `dor0 voo0 voo1 caido0 caido1`
+  (respiração, piscada, corrida, pulo, queda, amortecer o pouso, dash, comemorar, risada, dancinha, mão no rosto,
+  chamar, pedir calma, mão no peito, mostrar o muque, tremer, careta ao levar tiro, voando ao morrer, caindo no chão e estirado). Em `walk0` e `walk4` um pé toca o chão: é nesses quadros que o jogo solta a poeira. `piscar0` tem o corpo
   igual ao de `idle0`. Os quadros de morte (`voo`, `caido`) são desenhados **em pé**: o jogo gira o boneco, até 90° de
   costas para o chão, por isso a luz deles vem de outro lado (de cima e da direita em `caido`).
 - **Linhas:** uma por camada da categoria, cada uma com 54 px de altura:
@@ -78,7 +79,7 @@ desenha precisa só dos nove acima. Qualquer outra cor é usada como está.
 ## `personagens.json` (manifesto)
 
 - `grade`: `[33, 54]`.
-- `quadros`: os 32 nomes, na ordem das colunas.
+- `quadros`: os 55 nomes, na ordem das colunas.
 - `ombro`: posição `[x, y]` da faixa do time em cada quadro.
 - `marcadores`: `{cor, canal, a, k}`. `canal` é `roupa`, `pele`, `cabelo` ou `fixo` (cor fixa trocada por `k`).
 - `risco`: camadas que, em arte já sombreada, escurecem a borda do que está embaixo delas (o risco de contato entre

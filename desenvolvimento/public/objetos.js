@@ -1020,7 +1020,7 @@
   // prepara um desenho que o mapa ainda não tem; true = fez um agora (chame de novo no próximo quadro)
   function adianta(def) {
     for (const [idx, [, , w, h, kind]] of (def.props || []).entries()) if (tem(kind) && !cache.has(chave(kind, w * 16, h * 16, idx))) { pronto(kind, w * 16, h * 16, idx); return true; }
-    return false;
+    return !!window.Paredes && Paredes.adianta(def);         // e depois os muros e cercas
   }
   // Deixa os desenhos prontos aos poucos na tela inicial (cada um leva de 2 a 30 ms), para o mapa não demorar a abrir.
   // Durante a partida espera. primeiro = mapa que tem pressa; feito = chamado quando ele estiver completo
@@ -1045,6 +1045,6 @@
     };
     passo();
   }
-  const api = { desenha, tem, pinta, adianta, aquece, pressa, TIPOS: Object.keys(D), M, SUB };
+  const api = { quadro, pecas: { tabuas, deitadas, palha, gasta, musgo }, desenha, tem, pinta, adianta, aquece, pressa, TIPOS: Object.keys(D), M, SUB };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else window.Objetos = api;
 })();

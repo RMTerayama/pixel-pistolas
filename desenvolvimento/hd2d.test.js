@@ -70,7 +70,7 @@ test('pose: dash > pulo (subindo/caindo) > amortece > emote > andar (8 quadros) 
   assert.equal(S.poseOf({ emote: 3 }).k, 'dance');
   assert.equal(S.poseOf({ emote: 0 }).k, 'up');
   assert.equal(S.poseOf({ emote: 6 }).k, 'sad');
-  assert.equal(S.poseOf({ emote: 9 }).k, 'idle', 'emote sem pose (caveira) não mexe o corpo');
+  assert.equal(S.poseOf({ emote: 99 }).k, 'idle', 'emote desconhecido não mexe o corpo');
   const walk = new Set([0, 0.1, 0.2, 0.3].map(t => S.poseOf({ moving: true, t }).f));
   assert.equal(walk.size, 4);
   const corrida = back => Array.from({ length: 8 }, (_, i) => S.poseOf({ moving: true, back, t: i / 20 + 0.01 }).f);
@@ -86,6 +86,15 @@ test('pose: dash > pulo (subindo/caindo) > amortece > emote > andar (8 quadros) 
   assert.equal(S.passoDe(7, 10.4) - S.passoDe(7, 10), 2, 'dois passos por volta de 0,4 s');
   assert.equal(S.poseOf({ moving: true, look: -1 }).look, -1);
   assert.notEqual(S.poseOf({ t: 0 }).f, S.poseOf({ t: 0.7 }).f, 'respiração alterna');
+  // emotes: todos têm animação, só com quadros que existem nas folhas, e partem do começo
+  const existem = new Set(S.QUADROS.map(q => q.join('')));
+  for (let i = 0; i < 12; i++) {
+    const a = S.EMOTE_ANIM[i]; assert.ok(a, 'emote ' + i);
+    for (const f of a.seq) assert.ok(existem.has(a.k + f), a.k + f);
+    if (a.pulo) assert.equal(a.pulo.length, a.seq.length);
+    assert.equal(S.poseOf({ emote: i, emoteT: 0, t: 7.77 }).f, a.seq[0]);
+    assert.ok(new Set(Array.from({ length: 60 }, (_, q) => S.poseOf({ emote: i, emoteT: q / 25 }).f)).size >= 2, 'mexe');
+  }
   for (const i of Object.keys(S.EMOTE_POSE)) assert.ok(+i >= 0 && +i < 12);
 });
 
@@ -151,4 +160,15 @@ test('armas: o sombreado em 5 tons mantém o contorno da peça e os detalhes, e 
   assert.deepEqual(v.px[3 * 8 + 3], [255, 255, 255]);
   assert.ok(soma(1 * 8 + 4) > soma(4 * 8 + 4) && soma(4 * 8 + 4) > soma(6 * 8 + 4));
   assert.ok(v.det.every(Boolean), 'não recebe luz de novo');
+});
+
+test('fio claro: só nos mapas de chão escuro, e o jogo passa a força para o desenho', () => {
+  const T = require('./public/temas'), G = require('./public/shared');
+  const com = G.MAPS.filter(m => T.fio(m.theme) > 0).map(m => m.theme).sort();
+  assert.deepEqual(com, ['cemetery', 'city', 'port']);
+  for (const m of G.MAPS) assert.ok(T.fio(m.theme) >= 0 && T.fio(m.theme) <= 1);
+  const b = require('./navegador-falso').abrir();
+  const forca = b.eval(`(() => { return typeof Temas !== 'undefined' && Temas.fio('cemetery'); })()`);
+  assert.ok(forca > 0, 'Temas visível para game.js no navegador');
+  for (const arq of ['game.js', 'killcam.js', 'painel.js']) assert.ok(!/window\.Temas/.test(require('node:fs').readFileSync(__dirname + '/public/' + arq, 'utf8')), arq + ': Temas é const, não está em window');
 });

@@ -750,14 +750,14 @@ function drawPlayer(p, t) {
   const step = jz ? 1 : moving ? (Math.floor(t * 8) % 2) : 0;
   // personagem personalizado (skins.js); se faltar, usa o boneco simples antigo
   const flashT = window.FX && FX.flashOf ? FX.flashOf(p.id) : 0;
-  const pose = { moving, back: mem.back, t, jz, rising, land: t - mem.land < 0.11, dash: dashing, dor: !!window.Queda && Queda.dor(p.id, t), look, emote, flip, team: teamColor(p) };
+  const pose = { moving, back: mem.back, t, jz, rising, land: t - mem.land < 0.11, dash: dashing, dor: !!window.Queda && Queda.dor(p.id, t), look, emote, emoteT: window.FX && FX.emoteT ? FX.emoteT(p.id) : 0, flip, team: teamColor(p), fio: typeof Temas !== 'undefined' ? Temas.fio(G.MAPS[G.mapIndex].theme) : 0 };
   // rastro do dash: cópias translúcidas entre o ponto de partida e o de chegada
   if (mem.dash && window.SKINS) {
     const ga = ctx.globalAlpha;
     for (let i = 1; i <= 3; i++) {
       const f = i / 4;
       ctx.globalAlpha = ga * (0.1 + 0.1 * i) * (mem.dash.life / 0.22);
-      SKINS.draw(ctx, p, Math.round(mem.dash.x + (px - mem.dash.x) * f), Math.round(mem.dash.y + (py - mem.dash.y) * f), { ...pose, flash: 0 });
+      SKINS.draw(ctx, p, Math.round(mem.dash.x + (px - mem.dash.x) * f), Math.round(mem.dash.y + (py - mem.dash.y) * f), { ...pose, flash: 0, fio: 0 });
     }
     ctx.globalAlpha = ga;
   }

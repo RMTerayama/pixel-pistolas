@@ -41,16 +41,26 @@ function posar(k, f) {
     jump: { by: -1, atraso: 2, onda: 2, pes: [[4, 7, -0.25], [-4, 5, 0.6]], mao: [3, 23] },
     fall: { by: -1, atraso: -2, onda: 4, pes: [[6, 2, 0.35], [-6, 3, 0.7]], mao: [2, 21] },
     dash: { by: 2, lean: 4, atraso: -1, onda: 3, vento: 1.6, pes: [[8, 0, -0.35], [-10, 1.5, 0.9]], mao: [4, 35] },
-    up: { by: -f, atraso: -f, mao: [4, 9 - f], braco: 10 },
-    laugh: { by: f, hdy: f ? 0 : -1, atraso: f, mao: [18, 37], frente: true, braco: 7 },
-    dance: { by: f, lean: f ? 1.5 : -1.5, atraso: f ? 1 : -1, pes: f ? [[4, 3, 0.4], [-5, 0, 0]] : [[4, 0, 0], [-5, 3, 0.4]], mao: f ? [3, 21] : [9, 39] },
+    // ---- emotes (a ordem e a velocidade dos quadros estão em EMOTE_ANIM, skins.js)
+    up: [{ by: 3, hdy: 1, atraso: 2, mao: [3, 25], braco: 8, pes: [[5, 0, 0], [-6, 0, 0]] }, { by: -0.5, atraso: 1.4, mao: [4, 11], braco: 10, pes: [[4, 1.5, 0.3], [-5, 1.5, 0.4]] },
+      { by: -1, atraso: -2, onda: 2, vento: 0.4, mao: [5, 8], braco: 10, pes: [[6, 5, -0.3], [-5, 6, 0.7]] }, { by: 1.6, hdy: 0.6, atraso: 2, mao: [3, 13], braco: 9, pes: [[5, 0, 0], [-6, 0, 0]] }][f],
+    laugh: [{ lean: -2, hdy: -1.5, atraso: -1, mao: [18, 36], frente: true, braco: 7 }, { by: 1.2, lean: -2.4, hdy: -0.6, atraso: 1, mao: [18.5, 37], frente: true, braco: 7 },
+      { by: 3.2, lean: 2.6, hdy: 1.8, atraso: 2, mao: [20, 42], frente: true, braco: 8 }, { by: 2, lean: 2.4, hdy: 0.8, atraso: -0.6, mao: [19, 39], frente: true, braco: 7.6 }][f],
+    chama: [{ mao: [0.5, 21], braco: 7.6, lean: -0.6 }, { mao: [3, 14], braco: 7.6, by: 0.4, atraso: 0.6 }, { mao: [7, 11], braco: 8, lean: 1.2, by: 0.8, hdy: 0.4, atraso: 1 }][f],
+    calma: [{ mao: [0.5, 24], braco: 7 }, { mao: [0.5, 29], braco: 7, by: 0.6, hdy: 0.3 }, { mao: [1, 34], braco: 7, by: 1.2, hdy: 0.6, atraso: 0.6 }][f],
+    respeito: { by: 0.4 + f * 0.6, hdy: 1.6 + f, atraso: 0.8 + f * 0.6, mao: [18.5, 31], frente: true, braco: 6.6 },
+    marra: { by: 1.4 - f * 0.7, resp: f * 0.7, hdy: -f * 0.2, lean: -0.6, mao: [5 + f * 0.6, 17 - f], braco: 7.2, pes: [[6, 0, 0], [-6, 0, 0]] },
+    treme: { by: 2.2, hdy: 1.2, lean: f ? 0.9 : -0.9, atraso: f ? 0.8 : -0.8, mao: [19, 27], frente: true, braco: 7, pes: [[2.5, 0, 0.35], [-2.5, 0, -0.35]] },
+    dance: [{ by: 1, lean: -2, atraso: -1, mao: [2, 20], pes: [[8, 4, -0.4], [-5, 0, 0]] }, { by: -0.8, atraso: -1.6, onda: 1, mao: [5, 12], braco: 9, pes: [[4, 1.5, 0.3], [-4, 1.5, 0.3]] },
+      { by: 1, lean: 2, atraso: 1, onda: 2, mao: [10, 39], pes: [[5, 0, 0], [-9, 4, 0.7]] }, { by: 2.4, lean: 2.6, atraso: 2, onda: 3, mao: [4, 31], pes: [[8, 0, 0], [-7, 0, 0]] },
+      { by: -0.8, atraso: -1.6, onda: 4, mao: [3, 14], braco: 9, pes: [[4, 1.5, 0.3], [-4, 1.5, 0.3]] }, { by: 2.4, lean: -2.6, atraso: 2, onda: 5, mao: [9, 39], pes: [[7, 0, 0], [-8, 0, 0]] }][f],
     // levou tiro; voando para trás ao morrer; e no chão (caido0 = a pancada, caido1 = estirado). Os de morte são
     // desenhados em pé e o jogo deita (queda.js); "deita" = quanto vão girar, para a luz continuar vindo de cima
     dor: { by: 1.4, lean: -3.4, hdy: -1, atraso: -2.4, onda: 2, vento: -0.4, pes: [[7, 2.5, -0.45], [-5, 0, 0]], mao: [6, 23] },
     voo: { lean: -1.5, hdy: 1, atraso: -3, onda: 3, vento: -0.5, deita: 45, pes: f ? [[10, 6, -0.7], [6, 11, -0.2]] : [[9, 11, -0.4], [7, 5, -0.8]], mao: f ? [25, 25] : [23, 19] },
     caido: f ? { hdy: 0.5, atraso: 0.6, onda: 1, vento: -0.6, deita: 90, pes: [[6, 5, -0.1], [-2, -0.5, 0.15]], mao: [7, 38] }
       : { by: 1, hdy: 1.5, atraso: -2, onda: 2, vento: -0.3, deita: 90, pes: [[11, 9, -0.5], [8, 4, -0.3]], mao: [24, 24] },
-    sad: { hdy: 2, by: 1, atraso: 1, mao: [21.5, 22], frente: true, braco: 7.5 },
+    sad: { mao: [21.5, 22], frente: true, braco: 7.5, ...[{ hdy: 2, by: 1, atraso: 1 }, { hdy: 2.6, by: 1.4, lean: 1, atraso: 1.4 }, { hdy: 2.6, by: 2.4, lean: -0.6, atraso: 1.8 }, { hdy: 2, by: 0.8, lean: 0.4, atraso: -0.4 }][f] },
   }[k] || {};
   return { ...base, ...q };
 }
@@ -61,6 +71,7 @@ const TC = [-0.1, 0.32, 0.72, 0.98];                                            
 
 function buildSlots(sk, cores, pose) {
   const [, hair, , beard, outfit, pants, acc, hat, shoes, back] = sk, k = pose.k, f = pose.f | 0;
+  const ergue = ['up', 'jump', 'fall', 'chama', 'calma', 'marra', 'dance'].includes(k);
   const Q = posar(k, f), at = Q.atraso, gira = (Q.deita || 0) * Math.PI / 180;
   const luz = gira ? [LUZ[0] * Math.cos(gira) - LUZ[1] * Math.sin(gira), LUZ[0] * Math.sin(gira) + LUZ[1] * Math.cos(gira), LUZ[2]] : LUZ;
   const { slots, slot, part, p, sobre, fila } = tela(W, H, pose.camadas, luz);
@@ -165,7 +176,7 @@ function buildSlots(sk, cores, pose) {
 
   // ================= braço de trás (vai para a frente de tudo na risada e na mão no rosto)
   {
-    const sx = px - (Q.frente || k === 'up' || k === 'jump' || k === 'fall' ? 5.4 : 3.4), sy = py - 2.6, [ex, ey, mx, my] = osso(sx, sy, Q.mao[0] + Q.lean * 0.6, Q.mao[1], Q.braco, Q.braco, Q.frente ? 1 : k === 'up' ? 1 : -1);
+    const sx = px - (Q.frente || ergue && Q.mao[1] < 36 ? 5.4 : 3.4), sy = py - 2.6, [ex, ey, mx, my] = osso(sx, sy, Q.mao[0] + Q.lean * 0.6, Q.mao[1], Q.braco, Q.braco, Q.frente || k === 'up' && f || k === 'dance' && Q.braco > 8 || k === 'marra' || k === 'chama' ? 1 : -1);
     const t = r => Q.frente ? r : tras(r), d = Q.frente ? 0 : 0.14;
     slot('mao');
     if (!longa) part(caps(ex, ey, 2.5, mx, my, 2.1), t(pele), { d }); if (regata) part(caps(sx, sy, 3, ex, ey, 2.6), t(pele), { d });
@@ -254,13 +265,16 @@ function buildSlots(sk, cores, pose) {
   for (const [a, b] of [[0, 4], [1, 4], [8, 4]]) sobre(X + a, Y + b, lin(pele[2], 0.7, [255, 80, 80], 0.3));                               // bochecha
   part(elip(X + 6.2, Y + 3, 1.9, 1.6), pele, { d: 0.18, linha: false }); p(X + 6, Y + 5, pele[1]); p(X + 7, Y + 5, pele[0]);              // nariz
   const boca = () => {
-    if (k === 'laugh') { fila(X + 2, X + 7, Y + 5, DENTE); for (const j of [6, 7]) fila(X + 2, X + 7, Y + j, '#5a1020'); fila(X + 3, X + 6, Y + 8, '#ff6a78'); }
+    if (k === 'laugh' && f % 2) { fila(X + 2, X + 7, Y + 5, DENTE); fila(X + 3, X + 6, Y + 6, '#5a1020'); fila(X + 4, X + 6, Y + 7, '#ff6a78'); }
+    else if (k === 'laugh') { fila(X + 2, X + 7, Y + 5, DENTE); for (const j of [6, 7]) fila(X + 2, X + 7, Y + j, '#5a1020'); fila(X + 3, X + 6, Y + 8, '#ff6a78'); }
     else if (k === 'sad') { fila(X + 4, X + 6, Y + 6, '#5a1020'); p(X + 3, Y + 7, '#5a1020'); p(X + 7, Y + 7, '#5a1020'); }
+    else if (k === 'respeito') fila(X + 3, X + 7, Y + 6, '#5a1020');
+    else if (k === 'treme') for (let a = 2; a <= 8; a++) { p(X + a, Y + 6 + (a + f) % 2, '#5a1020'); p(X + a, Y + 7 - (a + f) % 2, DENTE); }                       // batendo os dentes
     else if (k === 'dor' || (k === 'caido' && !f)) {                                  // dentes cerrados
       for (const j of [5, 6, 7, 8]) fila(X + 2, X + 8, Y + j, j === 5 || j === 8 ? '#5a1020' : DENTE); for (const a of [2, 8]) { p(X + a, Y + 6, '#5a1020'); p(X + a, Y + 7, '#5a1020'); } for (const a of [4, 6]) p(X + a, Y + 7, '#c9b0b8');
     } else if (k === 'voo') { fila(X + 3, X + 7, Y + 5, '#5a1020'); fila(X + 2, X + 7, Y + 6, '#5a1020'); fila(X + 2, X + 7, Y + 7, '#5a1020'); fila(X + 3, X + 7, Y + 8, '#ff6a78'); fila(X + 4, X + 6, Y + 9, '#5a1020'); fila(X + 4, X + 6, Y + 5, DENTE); }
     else if (k === 'caido') { fila(X + 3, X + 8, Y + 6, '#5a1020'); fila(X + 6, X + 8, Y + 7, '#ff6a78'); fila(X + 6, X + 9, Y + 8, '#ff6a78'); fila(X + 7, X + 8, Y + 9, '#d8405a'); }   // língua de fora
-    else if (k === 'jump' || k === 'fall' || k === 'dash') { fila(X + 3, X + 7, Y + 6, DENTE); fila(X + 3, X + 7, Y + 7, '#5a1020'); fila(X + 4, X + 6, Y + 8, '#c83a4c'); }
+    else if (k === 'jump' || k === 'fall' || k === 'dash' || k === 'up' && f && f < 3 || k === 'chama' && f === 1 || k === 'dance' && f % 3 === 1 || k === 'marra' && f === 2) { fila(X + 3, X + 7, Y + 6, DENTE); fila(X + 3, X + 7, Y + 7, '#5a1020'); fila(X + 4, X + 6, Y + 8, '#c83a4c'); }
     else { p(X + 2, Y + 5, pele[0]); p(X + 8, Y + 5, pele[0]); fila(X + 3, X + 7, Y + 6, DENTE); fila(X + 4, X + 6, Y + 7, '#7a1c2c'); p(X + 3, Y + 7, pele[0]); p(X + 7, Y + 7, pele[0]); }
   };
   boca();
@@ -268,18 +282,18 @@ function buildSlots(sk, cores, pose) {
   slot('olhos');
   const ey = Y + (pose.look | 0);
   if (k === 'laugh') for (const a of [2, 7]) { p(X + a, ey + 1, PRETO); p(X + a + 1, ey, PRETO); if (a === 2) { p(X + 3, ey, PRETO); p(X + 4, ey + 1, PRETO); } }
-  else if (k === 'sad') { fila(X + 2, X + 4, ey + 1, PRETO); fila(X + 7, X + 8, ey + 1, PRETO); p(X + 2, ey + 3, '#8ae0ff'); p(X + 2, ey + 4, '#4fb4ff'); }
-  else if (k === 'piscar') { fila(X + 2, X + 4, ey + 1, PRETO); fila(X + 7, X + 8, ey + 1, PRETO); }
+  else if (k === 'sad') { fila(X + 2, X + 4, ey + 1, PRETO); fila(X + 7, X + 8, ey + 1, PRETO); const g = f % 2 ? 2 : 0; p(X + 2, ey + 3 + g, '#8ae0ff'); p(X + 2, ey + 4 + g, '#4fb4ff'); if (f > 1) { p(X + 8, ey + 4 - g, '#8ae0ff'); p(X + 8, ey + 5 - g, '#4fb4ff'); } }
+  else if (k === 'piscar' || k === 'respeito' || k === 'calma') { fila(X + 2, X + 4, ey + 1, PRETO); fila(X + 7, X + 8, ey + 1, PRETO); }
   else if (k === 'dor' || (k === 'caido' && !f)) for (const [a, b] of [[1, -1], [2, 0], [3, 0], [4, 1], [3, 2], [2, 2], [1, 3], [9, -1], [8, 0], [7, 1], [8, 2], [9, 3]]) p(X + a, ey + b, PRETO);   // > <
   else if (k === 'caido') for (const a of [1, 6]) for (let j = 0; j < 3; j++) { p(X + a + j, ey + j, PRETO); p(X + a + 2 - j, ey + j, PRETO); }   // X X
-  else if (k === 'voo') for (const [a, l] of [[1, 4], [7, 3]]) {                      // olhos arregalados
+  else if (k === 'voo' || k === 'treme') for (const [a, l] of [[1, 4], [7, 3]]) {                      // olhos arregalados
     fila(X + a, X + a + l - 1, ey - 2, PRETO); for (let j = -1; j < 4; j++) fila(X + a, X + a + l - 1, ey + j, '#fffdf6'); p(X + a + (l >> 1), ey + 1, PRETO); p(X + a + (l >> 1), ey + 2, PRETO); }
   else for (const [a, l] of [[2, 3], [7, 2]]) {
     fila(X + a, X + a + l - 1, ey - 1, PRETO); for (let j = 0; j < 3; j++) { fila(X + a, X + a + l - 1, ey + j, '#fffdf6'); p(X + a + l - 1, ey + j, PRETO); }
     if (l > 2) { p(X + a + 1, ey + 1, PRETO); p(X + a + 1, ey + 2, PRETO); p(X + a + 1, ey, '#7ad0ff'); }
   }
   for (const [a, b] of k === 'sad' ? [[1, -2], [2, -3], [3, -3], [4, -4], [7, -4], [8, -3]] : k === 'dor' ? [[1, -4], [2, -4], [3, -3], [4, -2], [7, -2], [8, -3], [9, -4]]
-    : k === 'voo' ? [[1, -5], [2, -5], [3, -5], [4, -4], [7, -5], [8, -4]] : k === 'dash' ? [[1, -4], [2, -3], [3, -3], [4, -2], [7, -2], [8, -3]] : [[1, -3], [2, -4], [3, -4], [4, -3], [7, -4], [8, -3]]) p(X + a, ey + b, cab[0]);
+    : k === 'voo' || k === 'treme' ? [[1, -5], [2, -5], [3, -5], [4, -4], [7, -5], [8, -4]] : k === 'dash' || k === 'marra' ? [[1, -4], [2, -3], [3, -3], [4, -2], [7, -2], [8, -3]] : [[1, -3], [2, -4], [3, -4], [4, -3], [7, -4], [8, -3]]) p(X + a, ey + b, cab[0]);
 
   // ================= barba
   slot('barba');

@@ -64,6 +64,7 @@ const Cenario = (() => {
     const semQuina = new Set();                      // objetos com volume próprio (objetos.js): sem o filete de luz de bloco
     if (typeof window !== 'undefined' && window.Objetos) for (const [i, j, w, h, kind] of props) if (Objetos.tem(kind))
       for (let b = j; b < j + h; b++) for (let a = i; a < i + w; a++) semQuina.add(a + ',' + b);
+    if (typeof window !== 'undefined' && window.Paredes && Paredes.tem(def.theme)) for (const [i, j] of Paredes.lista(def, MAP)) (Paredes.solta(def, i, j) ? soft : semQuina).add(i + ',' + j);
     const solid = (i, j) => wall(i, j) && !soft.has(i + ',' + j);
     // 1) sombra projetada em duas camadas (penumbra): silhueta deslocada menos a própria silhueta
     if (g.canvas && g.canvas.width) {

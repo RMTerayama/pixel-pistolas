@@ -36,7 +36,7 @@ test('objetos: cobrem o tamanho de colisão, não batem na borda da grade e são
 test('objetos: adianta faz um por vez até o mapa ficar pronto; o mapa pinta sem erro', () => {
   const b = abrir();
   const n = b.eval('(() => { const d = GAME.MAPS.find(m => m.theme === "west"); let n = 0; while (Objetos.adianta(d)) n++; return [n, Objetos.adianta(d)]; })()');
-  assert.ok(n[0] < 40 && n[1] === false);
+  assert.ok(n[0] < 80 && n[1] === false);
   for (let i = 0; i < G.MAPS.length; i++) b.eval(`Ambiente.preview(document.createElement('canvas'), ${i})`);
   assert.deepEqual(b.errors, []);
 });

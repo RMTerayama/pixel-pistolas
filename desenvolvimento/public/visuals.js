@@ -868,8 +868,9 @@
       const pos = posOf(info, id);
       if (!pos) continue;
       const e = b.text ? { text: b.text, col: b.col } : emoteOf(b.i);
-      const age = b.max - b.life, pop = age < 0.12 ? 0.6 + age / 0.12 * 0.4 : 1;
-      const x = Math.round(pos.x), y = Math.round(pos.y - 34 - (b.i === 3 ? 0 : Math.sin(age * 10) * 0.6));
+      const age = b.max - b.life, pop = age < 0.1 ? 0.5 + age * 6.5 : age < 0.2 ? 1.15 - (age - 0.1) * 1.5 : 1;   // abre passando um pouco do tamanho
+      const ri = (b.i === 1 || b.i === 5) && age < 1.8 ? Math.sin(age * 45) * 0.7 : b.i === 9 ? Math.sin(age * 60) * 0.5 : 0;   // risada e medo sacodem o balão
+      const x = Math.round((pos.x + ri) * 3) / 3, y = Math.round((pos.y - 34 - Math.sin(age * 10) * 0.6) * 3) / 3;
       ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop);
       ctx.globalAlpha = Math.min(1, b.life * 3);
       ctx.font = 'bold 9px "Courier New", monospace'; ctx.textAlign = 'center';
@@ -879,23 +880,60 @@
       if (e.icon) drawIcon(ctx, e.icon, 0, -4);
       else { ctx.fillStyle = e.col === '#f1c40f' ? '#b08a00' : e.col; ctx.fillText(e.text, 0, 1); }
       ctx.restore(); ctx.globalAlpha = 1;
-      // notas musicais da dancinha
-      if (b.i === 3 && Math.random() < dt * 6) notes.push({ x: pos.x + (Math.random() - 0.5) * 10, y: pos.y - 12, life: 1 });
+      soltaPedacinhos(b, age, dt, pos);
     }
     for (let k = notes.length - 1; k >= 0; k--) {
-      const n = notes[k]; n.life -= dt; n.y -= dt * 14; n.x += Math.sin(n.life * 9) * dt * 8;
+      const n = notes[k]; n.life -= dt;
       if (n.life <= 0) { notes.splice(k, 1); continue; }
-      ctx.globalAlpha = n.life; ctx.fillStyle = '#c79bff';
-      const x = Math.round(n.x), y = Math.round(n.y);
-      ctx.fillRect(x, y, 2, 2); ctx.fillRect(x + 1, y - 4, 1, 4); ctx.fillRect(x + 2, y - 4, 2, 1);
-      ctx.globalAlpha = 1;
+      n.vy += n.g * dt; n.x += (n.vx + Math.sin(n.life * 9) * n.zig) * dt; n.y += n.vy * dt;
+      ctx.globalAlpha = Math.min(1, n.life / n.max * 2); desenhaPedacinho(ctx, n); ctx.globalAlpha = 1;
     }
+  }
+  // ---- pedacinhos que cada emote solta em volta do jogador (alinhados em 1/3 de pixel do mundo)
+  // por emote: [tipo, por segundo, espalha x, altura de onde sai, vx, vy, gravidade, ziguezague, vida, no começo de uma vez]
+  const PEDACINHOS = {
+    0: ['confete', 14, 14, 14, 34, -46, 95, 6, 1, 16], 1: ['ha', 4.5, 20, 12, 16, -16, 0, 0, 0.9, 2], 2: ['vento', 9, 22, 8, -30, 0, 0, 0, 0.4, 2],
+    3: ['nota', 5, 20, 9, 6, -17, 0, 12, 1.1, 2], 4: ['petala', 4, 26, 19, 3, 11, 0, 10, 1.5, 3], 5: ['ha', 4, 20, 12, 16, -16, 0, 0, 0.9, 1],
+    6: ['suor', 4, 13, 14, 18, -16, 75, 0, 0.6, 1], 7: ['raio', 8, 22, 5, 0, -30, 0, 0, 0.5, 5], 8: ['onda', 1.6, 0, -4, 0, 0, 0, 0, 1, 1],
+    9: ['suor', 7, 13, 14, 28, -18, 75, 0, 0.5, 3], 10: ['fogo', 30, 18, 0, 3, -28, -10, 14, 0.65, 8], 11: ['caco', 3, 14, 13, 20, -22, 75, 0, 0.9, 5],
+  };
+  function soltaPedacinhos(b, age, dt, pos) {
+    const d = PEDACINHOS[b.i]; if (!d) return;
+    const [tipo, taxa, esp, alt, vx, vy, g, zig, vida, comeco] = d, leve = Painel.prefs.lightFx;
+    let n = Math.random() < dt * taxa * (leve ? 0.4 : 1) ? 1 : 0;
+    if (!b.solto) { b.solto = true; n += leve ? Math.ceil(comeco / 3) : comeco; }
+    if (b.life < 0.4) return;                                   // para de soltar quando o balão está sumindo
+    while (n-- > 0) {
+      const a = Math.random() - 0.5, lado = tipo === 'fogo' || tipo === 'petala' ? a : a / 2 + Math.sign(a) * 0.25, sinal = lado * 2;                        // sai dos lados: não cobre o rosto nem o nome
+      notes.push({ tipo, x: pos.x + lado * esp, y: pos.y + 7 - alt - (tipo === 'fogo' ? 0 : Math.random() * 5), vx: vx * sinal, vy: vy * (0.7 + Math.random() * 0.6), g, zig, life: vida, max: vida, q: Math.floor(Math.random() * 5) });
+    }
+  }
+  const CONFETE = ['#ff4f6a', '#ffd23e', '#3fc8ff', '#5ae07a', '#c86aff'];
+  const MAPINHAS = {                                            // x = cor cheia, o = contorno, b = brilho
+    nota: ['..xxxx', '..xbbx', '..x..x', '..x..x', 'xxx.xx', 'xxx.xx', '.x....'], ha: ['x.x..x.', 'x.x.x.x', 'xxx.xxx', 'x.x.x.x', 'x.x.x.x'],
+    suor: ['.x.', '.x.', 'xbx', 'xxx', '.x.'], petala: ['.xx', 'xbx', 'xx.'], raio: ['..x', '.x.', 'xxx', '.x.', 'x..'], caco: ['x.x.', 'xbx.', 'xxxx', '.xx.', '..x.'],
+  };
+  const COR_P = { nota: ['#c79bff', '#ffffff'], ha: ['#ffd23e', '#fff'], suor: ['#5ac0ff', '#eafaff'], petala: ['#ff9ab8', '#fff0f5'], raio: ['#ffe14a', '#fff'], caco: ['#ff4f6a', '#ffd0d8'] };
+  function desenhaPedacinho(ctx, n) {
+    const u = 2 / 3, x = Math.round(n.x * 3) / 3, y = Math.round(n.y * 3) / 3, k = n.life / n.max;
+    if (n.tipo === 'confete') { ctx.fillStyle = CONFETE[n.q]; const vira = Math.floor(n.life * 12 + n.q) % 2; ctx.fillRect(x, y, vira ? 5 / 3 : 1, vira ? 1 : 5 / 3); return; }
+    if (n.tipo === 'vento') { ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, 6 * k + 1, u); return; }
+    if (n.tipo === 'fogo') { const r = Math.max(u, Math.round(9 * k) / 3); ctx.fillStyle = k > 0.88 ? '#fff0a0' : k > 0.6 ? '#ffb02e' : k > 0.3 ? '#ff6a2a' : '#a03a3a'; ctx.fillRect(x - r / 2, y - r / 2, r, r); return; }
+    if (n.tipo === 'onda') {                                    // anel que se abre no chão
+      ctx.strokeStyle = '#8af0d8'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, y - 4, 5 + (1 - k) * 13, 2 + (1 - k) * 5, 0, 0, Math.PI * 2); ctx.stroke(); return;
+    }
+    const m = MAPINHAS[n.tipo], [c, b] = COR_P[n.tipo], w = m[0].length;
+    ctx.fillStyle = '#2a1430';                                  // contorno escuro: lê em qualquer chão
+    for (let j = 0; j < m.length; j++) for (let i = 0; i < w; i++) if (m[j][i] !== '.') ctx.fillRect(x + i * u - 1 / 3, y + j * u - 1 / 3, u + 2 / 3, u + 2 / 3);
+    for (let j = 0; j < m.length; j++) for (let i = 0; i < w; i++) if (m[j][i] !== '.') { ctx.fillStyle = m[j][i] === 'b' ? b : c; ctx.fillRect(x + i * u, y + j * u, u, u); }
   }
   // emote em andamento (índice de C.EMOTES) para a pose do corpo em skins.js
   function activeEmote(id) { const b = balloons.get(id); return b && b.i >= 0 ? b.i : undefined; }
+  // segundos desde que o emote começou (a sequência de quadros parte daí)
+  function emoteT(id) { const b = balloons.get(id); return b ? b.max - b.life : 0; }
   function bobOf(id, t) {
-    const b = balloons.get(id);
-    if (b && b.i === 3) return Math.abs(Math.sin(t * 11)) * 3;
+    const b = balloons.get(id), q = b && b.i >= 0 && window.SKINS && SKINS.quadroEmote ? SKINS.quadroEmote(b.i, b.max - b.life) : null;
+    if (q && q.pulo) return q.pulo;
     return caosOn('rave') ? Math.abs(Math.sin((t - beatAt) * Math.PI / 0.43)) * 2 : 0;
   }
 
@@ -1398,5 +1436,5 @@
     for (const [arr, max] of [[flashes, 120], [casings, 80], [souls, 40], [dust, 200], [ghosts, 120], [rings, 60], [trails, 300], [zs, 60], [notes, 80], [rain, 150]])
       if (arr.length > max) arr.splice(0, arr.length - max);
   }
-  window.FX = { poeira, decorateMap, onEvent, under, over, screen, mapChanged, trim, bobOf, activeEmote, drawBucket, zoeiraOn, flashOf: id => hitFlash.get(id) || 0 };
+  window.FX = { poeira, decorateMap, onEvent, under, over, screen, mapChanged, trim, bobOf, activeEmote, emoteT, drawBucket, zoeiraOn, flashOf: id => hitFlash.get(id) || 0 };
 })();

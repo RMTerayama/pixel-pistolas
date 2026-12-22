@@ -1118,6 +1118,10 @@ const Temas = (() => {
     barraca: (W, H) => [[W / 2, H - 6, 36]],
   };
   const look = theme => LOOK[theme] || null;
+  // Força do fio claro em volta dos bonecos (skins.js) onde o chão é escuro como o contorno deles. Os valores saíram de
+  // ferramentas/medir-contraste.js; nos outros mapas o contorno escuro já basta
+  const FIO = { cemetery: 0.6, port: 0.4, city: 0.4 };
+  const fio = theme => FIO[theme] || 0;
   const lights = def => {
     const out = [];
     for (const [idx, [i, j, w, h, kind]] of (def.props || []).entries()) for (const [dx, dy, r] of GLOW[kind] ? GLOW[kind](w * 16, h * 16, idx) : [])
@@ -1133,14 +1137,17 @@ const Temas = (() => {
     const intact = (def.props || []).filter(([i, j, w, h]) => grid.slice(j, j + h).every(row => row.slice(i, i + w) === '#'.repeat(w)));
     const under = new Set();
     for (const [i, j, w, h] of intact) for (let b = j; b < j + h; b++) for (let a = i; a < i + w; a++) under.add(a + ',' + b);
+    // muros e cercas com volume (paredes.js) vão por cima do chão pronto; sem ele, o desenho simples do tema
+    const volume = typeof window !== 'undefined' && window.Paredes && Paredes.tem(def.theme);
     grid.forEach((line, j) => [...line].forEach((tile, i) => {
       const c = { x: i * 16, y: j * 16, i, j, n: noise(i, j), def,
         row: lanes.rows.find(([a, b]) => j >= a && j <= b), col: lanes.cols.find(([a, b]) => i >= a && i <= b) };
       const border = !i || !j || i === line.length - 1 || j === grid.length - 1;
-      if (tile === '#' && (border || !under.has(i + ',' + j))) { th.wall(k, c); return; }
+      if (tile === '#' && (border || !under.has(i + ',' + j)) && !volume) { th.wall(k, c); return; }
       th.floor(k, c);
-      if (grid[j - 1]?.[i] === '#' && !under.has(i + ',' + (j - 1))) k.r('#0a102440', c.x, c.y, 16, 4);
+      if (grid[j - 1]?.[i] === '#' && !under.has(i + ',' + (j - 1)) && !(volume && Paredes.solta(def, i, j - 1))) k.r('#0a102440', c.x, c.y, 16, 4);
     }));
+    if (volume) for (const [i, j] of Paredes.lista(def, grid)) Paredes.pinta(g, def, grid, i, j);
     // de cima para baixo: o que está mais embaixo fica na frente
     const order = (def.props || []).map((p, idx) => [p, idx]).filter(([p]) => intact.includes(p)).sort(([a], [b]) => a[1] + a[3] - b[1] - b[3]);
     for (const [[i, j, w, h, kind], idx] of order) {
@@ -1154,6 +1161,6 @@ const Temas = (() => {
     return true;
   }
   const kinds = theme => T[theme] ? Object.keys(T[theme].props) : null;
-  return { paint, fauna, kinds, look, lights };
+  return { paint, fauna, kinds, look, lights, fio };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Temas;

@@ -85,7 +85,7 @@ const Painel = (() => {
         // sombra oval, a mesma dos jogadores (maior no brutamontes)
         if(window.HD2D) HD2D.shadow(g,px,py+6.5,big?8:5.5,0);
         else { g.fillStyle='rgba(0,0,0,.35)'; g.fillRect(px-(big?7:5),py+(big?6:5),big?14:10,2); }
-        const h=window.SKINS?.zombie?SKINS.zombie(g,{kind,v},px+ex,py+ey,{frame,flip,flash:p.flash}):16;
+        const h=window.SKINS?.zombie?SKINS.zombie(g,{kind,v},px+ex,py+ey,{frame,flip,flash:p.flash,fio:typeof Temas!=='undefined'?Temas.fio(GAME.MAPS[GAME.mapIndex].theme):0}):16;
         if(hp<100||big) {
           const top=py+7-h-4;
           g.fillStyle='#000';g.fillRect(px-8,top,16,3);

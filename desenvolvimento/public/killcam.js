@@ -183,7 +183,7 @@
         if (!(window.Queda && Queda.replay(ctx, p, x, y, rt - caidos.get(p.id), team))) { ctx.fillStyle = '#c0392b'; ctx.fillRect(x - 4, y + 2, 8, 3); }
         continue;
       }
-      if (window.SKINS) SKINS.draw(ctx, p, x, y, { moving: p.mv, t, jz, flip: Math.cos(p.a) < 0, team });
+      if (window.SKINS) SKINS.draw(ctx, p, x, y, { moving: p.mv, t, jz, flip: Math.cos(p.a) < 0, team, fio: typeof Temas !== 'undefined' ? Temas.fio(window.GAME.MAPS[window.GAME.mapIndex].theme) : 0 });
       else { ctx.fillStyle = p.c || '#fff'; ctx.fillRect(x - 3, y - 6, 6, 10); }
     }
     ctx.restore();
