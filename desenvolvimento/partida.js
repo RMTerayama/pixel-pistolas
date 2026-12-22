@@ -22,7 +22,8 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
   const bots = require('./bots')({
     G, game, players, emit: e => events.push(e), rules: () => rules,
     items: () => (rules.supplies ? supplies.items : null), hat: () => (chapeuOn() ? chapeu.hat : null),
-    addPlayer: name => addPlayer(name, null),
+    mobs: () => (horde ? [...horde.mobs.values()] : null), zone: () => zone,
+    addPlayer: name => addPlayer(name, null), removePlayer: p => leave(p, true),
     sendEmote: (p, i, now) => sendEmote(p, i, now),
     startTraining() {
       rules = makeRules();               // treino: todos contra todos, sem times
@@ -92,9 +93,11 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
   const RESULTS_TIME = 15;
   const match = { phase: 'play', time: rules.def.time, next: 0, results: null, choices: [], votes: new Map() };
   const realPlayers = bots.people;
+  const everyone = () => [...players.values()];
   function resetStats(p) {
     p.kills = p.deaths = p.shots = p.hits = p.streak = p.best = p.gkills = p.kkills = p.shieldsGot = p.bonus = p.hatTime = 0;
     p.practiceKills = p.practiceDeaths = 0; p.nemeses = new Set(); p.revenges = 0;
+    p.botKills = p.botDeaths = p.clean = p.cleanBest = 0;   // contra bots; e a sequência só contra gente (estatísticas)
     p.armas = {};                        // abates por arma nesta partida (estatísticas)
     p.stabs = p.throws = 0;              // para a conquista PACIFISTA
   }
@@ -143,11 +146,11 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     return null;
   }
   const chapeu = require('./chapeu').forGame(G)({
-    emit: e => { events.push(e); if (e.act === 'steal') unlock(players.get(e.id), 'chapeleiro'); }, players, openSpot, bonus: (p, n) => rules.bonus(p, n),
+    emit: e => { events.push(e); if (e.act === 'steal' && !players.get(e.from)?.bot) unlock(players.get(e.id), 'chapeleiro'); }, players, openSpot, bonus: (p, n) => rules.bonus(p, n),
   });
   const chapeuOn = () => !horde && rules.mods.includes('chapeu');
   function endMatch(reason) {
-    const ranked = realPlayers().sort(rules.rank);
+    const ranked = everyone().sort(rules.rank);      // os bots da sala aparecem na tabela e podem vencer
     const win = !horde ? rules.winner(ranked) : reason === 'victory'
       ? {n:'A EQUIPE',c:'#67f1c7'} : {n:'A HORDA',c:'#ff7587'};
     match.phase = 'results'; match.next = RESULTS_TIME;
@@ -158,11 +161,13 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
       unit: rules.def.unit, rows: ranked.map(p => ({
         id: p.id, n: p.name, c: p.color, sk: p.skin || undefined, k: p.kills, d: p.deaths, tm: p.team, sc: rules.score(p),
         acc: accuracy(p), best: p.best || 0, gk: p.gkills || 0 })) };
-    const awards = awardsOf(ranked);
+    const awards = awardsOf(ranked.filter(p => !p.bot));
     match.results.awards = awards.map(({ who, ...a }) => a);
     // quem entrou e não fez nada até o fim não "jogou" a partida (nem fica de lanterna)
-    const played = ranked.filter(p => !p.idle);
-    if (stats) record(played, win, awards, reason);
+    const played = ranked.filter(p => !p.idle && !p.bot);
+    // uma pessoa só contra bots não vale para o Hall, as estatísticas nem as conquistas (na horda, vale)
+    if (played.length < 2 && !horde && ranked.some(p => p.bot)) { /* só diversão */ }
+    else if (stats) record(played, win, awards, reason);
     else endAchievements(played, reason);
     bullets = []; grenades = []; caos.reset(); chapeu.reset();
     events.push({ t: 'matchend', winner: win?.n || '?', wc: win?.c || '#fff', reason });
@@ -178,8 +183,8 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
         d.horda = { partidas: 1, vitorias: reason === 'victory' ? 1 : 0, zumbis: p.kills || 0, mortes: p.deaths || 0, melhorOnda: horde.state().wave };
       } else {
         const won = win && (rules.teams ? win.team !== undefined && win.team === p.team : win.n === p.name);
-        Object.assign(d, { partidas: 1, vitorias: won ? 1 : 0, abates: p.kills || 0, mortes: p.deaths || 0, tiros: p.shots || 0,
-          acertos: p.hits || 0, melhorSequencia: p.best || 0, armas: p.armas, modos: { [game.mode]: 1 },
+        Object.assign(d, { partidas: 1, vitorias: won ? 1 : 0, abates: (p.kills || 0) - p.botKills, mortes: (p.deaths || 0) - p.botDeaths, tiros: p.shots || 0,
+          acertos: p.hits || 0, melhorSequencia: game.bots ? p.cleanBest : p.best || 0, armas: p.armas, modos: { [game.mode]: 1 },
           lanterna: !rules.teams && ranked.length >= 3 && i === ranked.length - 1 ? 1 : 0 });
         for (const a of awards) if (a.who.includes(p)) (d.premios ||= {})[a.t] = 1;
       }
@@ -203,7 +208,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
   }
   function endAchievements(ranked, reason) {
     ranked.forEach((p, i) => {
-      if ((p.deaths || 0) >= 10) unlock(p, 'queijo');
+      if ((p.deaths || 0) - p.botDeaths >= 10) unlock(p, 'queijo');
       if (!p.shots && !p.stabs && !p.throws) unlock(p, 'pacifista');
       if (!horde && !rules.teams && ranked.length >= 3 && i === ranked.length - 1) unlock(p, 'lanterna');
       if (horde && reason === 'victory') unlock(p, 'sobrevivente');
@@ -213,14 +218,14 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     });
   }
   function killAchievements(k, p, projectile, blast, info) {
-    if (k && k !== p && k.id > 0) {
+    if (k && k !== p && k.id > 0 && !p.bot) {          // abate em bot não dá conquista
       if (!firstBlood) { firstBlood = true; unlock(k, 'primeiro-sangue'); }
       const gun = !projectile.knife && G.GUNS[projectile.gun || 0]?.name;
       if (gun === 'CHINELO') unlock(k, 'chinelada');
       if (gun === 'LANÇA-CHAMAS') unlock(k, 'churrasco');
       if (info.revenge) unlock(k, 'troco');
       if (info.king) unlock(k, 'regicida');
-      if ((k.streak || 0) >= 5) unlock(k, 'imparavel');
+      if ((game.bots ? k.clean : k.streak || 0) >= 5) unlock(k, 'imparavel');
     }
     if (p.id > 0) {
       if (k === p && blast) unlock(p, 'tiro-no-pe');
@@ -441,7 +446,8 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     if (bots.training) p.practiceDeaths++;
     else if (p.id > 0) p.deaths++;
     const k = shooter;
-    p.streak = 0; p.revenges = 0;
+    p.streak = p.clean = 0; p.revenges = 0;
+    if (k?.bot && !bots.training) p.botDeaths++;
     let revenge;
     if (k && k.id > 0 && k !== p) {
       if (bots.training) k.practiceKills++;
@@ -449,7 +455,8 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
       k.streak = (k.streak || 0) + 1; k.best = Math.max(k.best || 0, k.streak);
       if (blast && !projectile.gun) k.gkills = (k.gkills || 0) + 1;   // COVEIRO: só granada de mão
       if (knife) k.kkills = (k.kkills || 0) + 1;
-      if (!bots.training) { const w = weaponName(projectile, blast); k.armas ||= {}; k.armas[w] = (k.armas[w] || 0) + 1; }
+      if (p.id > 0 && !bots.training) { if (p.bot) k.botKills++; else k.cleanBest = Math.max(k.cleanBest, ++k.clean); }
+      if (!bots.training && !p.bot) { const w = weaponName(projectile, blast); k.armas ||= {}; k.armas[w] = (k.armas[w] || 0) + 1; }
       // vingança: abateu alguém que te abateu e ainda não levou o troco (dupla = segunda na mesma vida)
       if (p.id > 0) {                    // só entre jogadores (monstros da horda não guardam rancor)
         k.nemeses ||= new Set(); p.nemeses ||= new Set();
@@ -503,7 +510,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
     puddles.push({ x: Math.round(b.x), y: Math.round(b.y), r: S.puddle, life: S.life });
     if (puddles.length > 12) puddles.shift();
     events.push({ t: 'splash', x: Math.round(b.x), y: Math.round(b.y), owner: b.owner, ids: wet.length ? wet : undefined });
-    if (wet.filter(id => id !== b.owner).length >= 3) unlock(players.get(b.owner), 'banho');
+    if (wet.filter(id => id !== b.owner && !players.get(id).bot).length >= 3) unlock(players.get(b.owner), 'banho');
     return false;
   }
 
@@ -570,7 +577,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
       }
       if (p.idle && p.bits) p.idle = false;          // qualquer ação (andar, atirar, mirar, pular...) encerra a proteção
       // dorminhoco: nenhuma tecla, nenhum botão e a mira parada (a proteção de quem acabou de entrar não conta)
-      const awake = p.bits || p.idle || p.sleepA === undefined || Math.abs(p.a - p.sleepA) > 0.01;
+      const awake = p.bot || p.bits || p.idle || p.sleepA === undefined || Math.abs(p.a - p.sleepA) > 0.01;
       p.sleepT = awake ? 0 : (p.sleepT || 0) + dt; p.sleepA = p.a;
       p.grenade = Math.max(0, p.grenade - dt);
       p.boost = Math.max(0, p.boost - dt);
@@ -691,7 +698,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
   const ghostOf = p => ({
     id:p.id, color:p.color, team:p.team, score:p.score, level:p.level, at: Date.now(),
     stats:{ ...Object.fromEntries(['kills','deaths','shots','hits','best','streak','gkills','kkills','shieldsGot','practiceKills','practiceDeaths',
-      'bonus','hatTime','stabs','throws','revenges'].map(key=>[key,p[key]])), armas: { ...(p.armas || {}) }, nemeses: new Set(p.nemeses || []) },
+      'botKills','botDeaths','clean','cleanBest','bonus','hatTime','stabs','throws','revenges'].map(key=>[key,p[key]])), armas: { ...(p.armas || {}) }, nemeses: new Set(p.nemeses || []) },
     survivor:{alive:p.alive,hp:p.hp,x:p.x,y:p.y,spawnProt:p.spawnProt,gun:p.gun,special:p.special,rounds:p.rounds,shield:p.shield}
   });
 
@@ -782,7 +789,7 @@ module.exports = function createMatch(wsSend, game, opts = {}) {
   return {
     join, leave, receive, realPlayers,
     game,
-    _caos: caos, _chapeu: chapeu,        // para os testes forçarem um evento ou mexerem no chapéu
+    _caos: caos, _chapeu: chapeu, _bots: bots,   // para os testes forçarem um evento, mexerem no chapéu ou olharem os bots
     _startMatch: (map, su) => startMatch(map, su),
     info: () => ({ count: realPlayers().length, map: G.mapName, mapIndex: G.mapIndex, results: match.phase === 'results',
       mode: G.modeOf(game.mode).name, mods: game.mods }),

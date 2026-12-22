@@ -46,7 +46,7 @@ module.exports = function horde(G, players, spawn, damage, emit, hooks = {}) {
     const kind=wave%3===0 && !queued ? 2 : wave>=2 && -serial%4===1 ? 1 : 0;
     const hp=Math.round(([48,32,180][kind]+wave*6)*tough);
     const id=--serial;
-    mobs.set(id,{...pos,id,kind,hp,max:hp,alive:true,shield:0,cd:0,a:0,
+    mobs.set(id,{...pos,id,kind,hp,max:hp,alive:true,shield:0,spawnProt:0,cd:0,a:0,
       name:['Zumbi','Corredor','Brutamontes'][kind],color:'#aaca62'});
   }
   function tick(dt) {

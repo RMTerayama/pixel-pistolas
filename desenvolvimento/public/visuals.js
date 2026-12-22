@@ -856,8 +856,8 @@
     else {
       // líder individual: pela pontuação do modo (arma, pontos) ou por abates
       const by = p => (p.sc !== undefined ? p.sc : p.k);
-      const top = ps.filter(p => !String(p.n).startsWith('[BOT]')).reduce((a, p) => (!a || by(p) > by(a) ? p : a), null);
-      const lead = md.ts ? '' : top && by(top) > 0 ? `  •  LÍDER ${top.n} ${md.id === 'corrida' ? 'arma ' : ''}${by(top)}` : '';
+      const top = ps.reduce((a, p) => (!a || by(p) > by(a) ? p : a), null);
+      const lead = md.ts ? '' : top && by(top) > 0 ? `  •  LÍDER ${String(top.n).replace('[BOT] ', '')} ${md.id === 'corrida' ? 'arma ' : ''}${by(top)}` : '';
       label = `${def.short}  •  ${fmt(time)}  •  META ${limit} ${def.unit}  •  ${G2.mapName}${lead}`;
     }
     ctx.font = 'bold 8px "Courier New", monospace';

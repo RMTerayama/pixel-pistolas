@@ -98,6 +98,7 @@
   #roomMods label.off { opacity:.4; cursor:not-allowed; }
   #roomMods input { width:auto; margin:0; accent-color:#67f1c7; }
   .settingsRow{display:grid;grid-template-columns:1fr 1.35fr 1.35fr;gap:6px}
+  .settingsRow.dois, #waiting .settingsRow.dois { grid-template-columns:1fr 1fr; }
   .settingsRow select{font-size:14px;padding:6px 3px}
   #waiting {width:min(730px,95vw);background:linear-gradient(125deg,#172640,#101326)}
   #waiting header {border-bottom:1px solid #3d5175;padding-bottom:12px}
@@ -340,6 +341,10 @@
         <label>Vagas<select id="capacity"><option>2</option><option>4</option><option>6</option><option>8</option><option>12</option><option selected>16</option></select></label>
         <label>Tempo<select id="duration"><option value="0">Padrão</option><option value="180">3 min</option><option value="300">5 min</option><option value="420">7 min</option><option value="600">10 min</option></select></label>
         <label>Meta<select id="goal"><option value="1">Normal</option><option value="0.5">Metade</option><option value="2">Dobro</option></select></label>
+      </div>
+      <div class="settingsRow dois">
+        <label>Completar com bots<select id="bots"><option value="0">Não</option><option value="4">Até 4 na sala</option><option value="6">Até 6 na sala</option></select></label>
+        <label>Nível dos bots<select id="botLevel"></select></label>
       </div></div>
     <p>Os jogadores se reúnem no lobby. Quem cria a sala pode ajustar as regras antes de começar.</p>
     <button type="submit">CRIAR E ENTRAR</button>

@@ -15,7 +15,9 @@ function roomMenu(enter, exit) {
     label.append(box, m.name);
     modsEl.append(label);
   }
-  const gun=el('startGun'),capacity=el('capacity'),duration=el('duration'),goal=el('goal');
+  const gun=el('startGun'),capacity=el('capacity'),duration=el('duration'),goal=el('goal'),bots=el('bots'),level=el('botLevel');
+  for (const l of G.BOT_LEVELS) level.append(new Option(l.name, l.id));
+  level.value='normal';
   G.GUNS.forEach((item,i)=>gun.append(new Option(item.name,i)));
   modsEl.addEventListener('change',syncMode);
   function syncMode() {
@@ -31,15 +33,17 @@ function roomMenu(enter, exit) {
     if(def.id==='corrida' || modsEl.querySelector('input[value=faca]:checked')) gun.value='0';
     duration.disabled=modeEl.disabled || !def.time;
     goal.disabled=modeEl.disabled || ['corrida','zombie'].includes(def.id);
+    bots.disabled=modeEl.disabled;
+    level.disabled=modeEl.disabled || !+bots.value;
     if(!def.time) duration.value='0';
     if(['corrida','zombie'].includes(def.id)) goal.value='1';
     if(+goal.value!==1) el('modeDesc').textContent='Meta ajustada para '+Math.ceil(def.limit*goal.value)+' '+def.unit+'.';
     if(!modeEl.disabled) localStorage.setItem('pp_mode', modeEl.value);
   }
   modeEl.value = G.modeOf(localStorage.getItem('pp_mode')).id;
-  modeEl.onchange = goal.onchange = syncMode;
+  modeEl.onchange = goal.onchange = bots.onchange = syncMode;
   syncMode();
-  const chosenGame = () => ({ mode: modeEl.value, gun:+gun.value, capacity:+capacity.value, time:+duration.value, goal:+goal.value, map: +mapEl.value, mods: [...modsEl.querySelectorAll('input:checked')].map(b => b.value) });
+  const chosenGame = () => ({ mode: modeEl.value, gun:+gun.value, capacity:+capacity.value, time:+duration.value, goal:+goal.value, bots:+bots.value, level:level.value, map: +mapEl.value, mods: [...modsEl.querySelectorAll('input:checked')].map(b => b.value) });
   const modsText = ids => (ids || []).map(id => (G.MODS.find(m => m.id === id) || {}).name).filter(Boolean).join(', ');
   function open(create) {
     clearInterval(timer); request?.abort();
@@ -94,7 +98,7 @@ function roomMenu(enter, exit) {
           list.append(button);
         }
         button.querySelector('small').textContent = r.count + '/' + (r.game.capacity||16) + (r.count === 1 ? ' jogador' : ' jogadores') + ' · ' + (r.mode || 'Todos contra todos') +
-          (r.mods && r.mods.length ? ' (' + modsText(r.mods) + ')' : '') + ' · ' + r.map + (r.waiting ? ' · Lobby' : r.results ? ' · Votação' : ' · Em jogo');
+          (r.mods && r.mods.length ? ' (' + modsText(r.mods) + ')' : '') + ' · ' + r.map + (r.game.bots ? ' · com bots' : '') + (r.waiting ? ' · Lobby' : r.results ? ' · Votação' : ' · Em jogo');
         old.delete(r.id);
       }
       for (const node of old.values()) node.remove();
@@ -165,11 +169,13 @@ function roomMenu(enter, exit) {
       modeEl.disabled=mapEl.disabled=modsEl.disabled=!admin;
       for(const b of modsEl.querySelectorAll('input')) b.checked=m.game.mods.includes(b.value);
       gun.value=m.game.gun||0; goal.value=m.game.goal||1; duration.value=m.game.time||0;
+      bots.value=m.game.bots||0; level.value=m.game.level||'normal';
       capacity.disabled=!admin;capacity.value=m.game.capacity||16;
       for(const opt of capacity.options) opt.disabled=+opt.value<m.members.length;
       syncMode();
       el('launch').hidden=!admin;
       el('hint').textContent=!admin ? 'Aguardando o administrador iniciar…' :
+        m.game.bots && m.members.length<m.game.bots ? 'Bots ocupam as vagas até '+m.game.bots+' jogadores e saem quando chega gente.' :
         m.members.length===1 && m.game.mode!=='zombie' ? 'Sozinho, você treina com a Faísca até alguém entrar.' : 'Todos entram juntos. Esc abre as preferências.';
       const miniatura = () => Ambiente.preview(el('preview'),m.game.map);
       if (window.Objetos) Objetos.pressa(G.MAPS[m.game.map] || G.MAPS[0], miniatura); else miniatura();

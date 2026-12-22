@@ -1,6 +1,10 @@
 # Roteiro do teste com pessoas
 
-Pergunta que o teste responde: **o cenário detalhado atrapalha enxergar os jogadores?**
+Perguntas que o teste responde:
+
+1. **O cenário detalhado atrapalha enxergar os jogadores?**
+2. **Os bots deixam a sala pequena mais divertida, ou atrapalham?**
+3. **O lança-chamas vale a pena pegar, sem ficar forte demais?**
 
 ## Antes
 
@@ -8,9 +12,9 @@ Pergunta que o teste responde: **o cenário detalhado atrapalha enxergar os joga
 - A prévia local (porta 37300) só abre no próprio computador. Para jogar com outras pessoas, a versão precisa estar na sala
   principal, e só o Richard decide a publicação.
 - Uma pessoa não joga: só observa e anota.
-- Não diga que o assunto é enxergar os jogadores. Diga só "joguem normalmente" e pergunte no fim.
+- Não diga que os assuntos são enxergar os jogadores, os bots e o lança-chamas. Diga só "joguem normalmente" e pergunte no fim.
 
-## Partidas (cerca de 25 minutos)
+## Partidas (cerca de 35 minutos)
 
 | Ordem | Mapa | Modo | Por que este mapa |
 |---|---|---|---|
@@ -19,6 +23,12 @@ Pergunta que o teste responde: **o cenário detalhado atrapalha enxergar os joga
 | 3 | Cidade | times | Asfalto escuro e muitos objetos |
 | 4 | Porto | times | Asfalto escuro e contêineres coloridos |
 | 5 | Cemitério | horda | Zumbis no escuro |
+| 6 | Velho Oeste | todos contra todos, **só 2 pessoas**, sem bots | Base de comparação dos bots |
+| 7 | Velho Oeste | as mesmas 2 pessoas, "Completar com bots": 4, nível normal | O caso para o qual os bots foram feitos |
+| 8 | Praia | times, 2 ou 3 pessoas, bots até 6, nível normal | Bot como parceiro de time; mar para apagar o fogo |
+
+Nas partidas 6 e 7, quem sobrar pode assistir. Na 8, peça para uma pessoa entrar no meio e outra sair: o bot deve dar e
+retomar a vaga sem ninguém reclamar.
 
 ## O que o observador anota
 
@@ -33,6 +43,18 @@ Um risco para cada vez que alguém:
 | Reclamou de travada | | | | | |
 | Usou emote (e alguém reagiu) | | | | | |
 
+Bots e lança-chamas (partidas 6 a 8; para o lança-chamas, vale em todas):
+
+| Situação | Partida 6 | Partida 7 | Partida 8 | Outras |
+|---|---|---|---|---|
+| Ficou mais de 10 s sem achar ninguém | | | | |
+| Riu ou xingou um bot | | | | |
+| Bot parado, preso ou andando sem sentido (anote o mapa e o lugar) | | | | |
+| Pegou o lança-chamas da caixa | | | | |
+| Abateu com o lança-chamas | | | | |
+| Trocou o lança-chamas por outra arma, ou reclamou dele | | | | |
+| Correu para a água para apagar o fogo | | | | |
+
 ## Perguntas no fim (cada um responde sozinho, antes de conversar)
 
 1. Em qual mapa foi mais difícil enxergar os outros? E em qual foi mais fácil?
@@ -40,6 +62,11 @@ Um risco para cada vez que alguém:
 3. Alguma coisa do cenário parecia jogador, item ou passagem, mas não era?
 4. Alguma parede não parecia parede?
 5. Se pudesse tirar uma coisa da tela, o que tiraria?
+6. Com 2 pessoas, qual partida foi melhor: sem bots ou com bots? Por quê?
+7. O bot estava fácil demais, no ponto ou difícil demais? O que ele fez de mais estranho?
+8. Você jogaria de novo com bots no seu time?
+9. Qual arma você quer que venha na caixa? E qual dá vontade de largar?
+10. Quando você pegou fogo, entendeu o que estava acontecendo e como apagar?
 
 ## Como decidir
 
@@ -48,7 +75,12 @@ Um risco para cada vez que alguém:
 - **Mexer em um objeto:** duas ou mais pessoas citam o mesmo objeto nas perguntas 3 ou 4.
 - **Deixar como está:** nota média 4 ou mais na pergunta 2 e nenhum dos casos acima.
 
-O que é mais simples de mexer: a força do fio claro (`FIO`, em `temas.js`), a luz do lugar (`LOOK`, em `temas.js`) e, por
+- **Bots:** se a maioria preferir a partida 7 à 6, a opção fica (e dá para discutir se vem ligada). "Difícil demais" ou "fácil demais"
+  de duas ou mais pessoas: mexer em `C.BOT_LEVELS` (`shared.js`). Bot preso no mesmo lugar duas vezes: é defeito, corrigir.
+- **Lança-chamas:** ninguém quer (pergunta 9) e menos de 1 abate a cada 2 caixas pegas: subir o alcance (`life`). Duas ou mais
+  pessoas reclamam de morrer para ele: baixar `C.BURN.damage` de 3 para 2. Ninguém entendeu que a água apaga: avisar na tela.
+
+O que é mais simples de mexer no cenário: a força do fio claro (`FIO`, em `temas.js`), a luz do lugar (`LOOK`, em `temas.js`) e, por
 último, as cores do chão.
 
 ## O que já foi medido (21/12/2026)

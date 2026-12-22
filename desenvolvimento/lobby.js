@@ -103,7 +103,7 @@ class Lobby {
     room.match.leave(player);
     if (room.admin === session) room.admin = room.members.values().next().value;
     if (disconnected && !room.waiting && (room.members.size===0 ||
-        (room.members.size===1 && room.match.game.mode!=='zombie'))) {
+        (room.members.size===1 && room.match.game.mode!=='zombie' && !room.match.game.bots))) {
       room.until = Date.now()+15000;
       for (const m of room.members) this.send(m.player.sock,JSON.stringify({t:'pause'}));
     } else if (!room.members.size) this.rooms.delete(room.id);

@@ -333,6 +333,14 @@ function createGame() {
   C.CLIMA = { slip: 0, jump: 1, speed: 1 };
   // bexiga: raio do estouro, empurrão (px/s no centro), raio e duração da poça, escorregão dentro dela
   C.SPLASH = { r: 34, push: 230, puddle: 20, life: 8, slip: 3 };
+  // "Completar com bots": total de jogadores que a sala mantém e os níveis.
+  //   reacao: segundos entre ver e atirar; ritmo: vezes o tempo entre tiros da arma; erro: desvio máximo da mira (rad)
+  C.BOT_TOTALS = [4, 6];
+  C.BOT_LEVELS = [
+    { id: 'facil', name: 'Fácil', reacao: 0.8, ritmo: 2.4, erro: 0.26 },
+    { id: 'normal', name: 'Normal', reacao: 0.5, ritmo: 1.6, erro: 0.13 },
+    { id: 'dificil', name: 'Difícil', reacao: 0.3, ritmo: 1.1, erro: 0.05 },
+  ];
   // queimadura do lança-chamas (fogo.js): dura time s depois do último acerto e tira damage a cada every s
   C.BURN = { time: 1.5, every: 0.25, damage: 3 };
   C.puddles = [];                       // [[x, y, raio], ...]: o servidor manda em state.pd

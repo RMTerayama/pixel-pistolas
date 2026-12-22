@@ -18,6 +18,10 @@ function forGame(G) {
     if (mode !== 'corrida' && !mods.includes('faca') && Number.isInteger(game?.gun) && game.gun>0 && game.gun<G.GUNS.length)
       config.gun=game.gun;
     if ([2,4,6,8,12,16].includes(game?.capacity)) config.capacity=game.capacity;
+    if (G.BOT_TOTALS.includes(game?.bots)) {
+      config.bots=game.bots;
+      config.level=G.BOT_LEVELS.some(l => l.id === game.level) ? game.level : 'normal';
+    }
     return config;
   }
 
@@ -160,6 +164,7 @@ function forGame(G) {
 
     const rules = {
       def, id, teams, practice, mods: [...mods],
+      flags: () => flags,                            // bandeira: os bots leem daqui
       hp: mods.has('vidabaixa') ? 50 : G.MAX_HP,
       lethal: mods.has('umtiro'),
       supplies: !knifeOnly && !mods.has('semcaixas') && !corrida,
